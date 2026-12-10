@@ -1,0 +1,298 @@
+import { existsSync, promises as fs } from "fs";
+import path from "path";
+import { factsLine, formatPrice, placeLine } from "./format";
+import { run } from "./proc";
+import { buildAss } from "./subtitles";
+import type { RenderRequest, VoiceResult } from "./types";
+
+export const W = 1080;
+export const H = 1920;
+const FPS = 30;
+const XFADE = 0.5; // crossfade between photos
+const END_CARD = 3.2; // seconds
+const VOICE_DELAY = 0.4; // voice starts after the first frame settles
+const MAX_TOTAL = 30; // alo.bg accepts uploaded videos up to 30 s
+const MIN_PER_PHOTO = 2.2;
+
+export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME || "Kadar";
+
+const FONT_BOLD = firstExisting([
+  process.env.FONT_BOLD,
+  "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+  "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+  "/Library/Fonts/Arial Bold.ttf",
+]);
+const FONT_REGULAR = firstExisting([
+  process.env.FONT_REGULAR,
+  "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+  "/usr/share/fonts/TTF/DejaVuSans.ttf",
+  "/Library/Fonts/Arial.ttf",
+]);
+
+function firstExisting(paths: (string | undefined)[]): string | null {
+  for (const p of paths) if (p && existsSync(p)) return p;
+  return null;
+}
+
+/** Font option for drawtext: a file if we found one, else let fontconfig resolve it. */
+function font(bold: boolean): string {
+  const f = bold ? FONT_BOLD : FONT_REGULAR;
+  return f ? `fontfile='${f}'` : `font='DejaVu Sans${bold ? " Bold" : ""}'`;
+}
+
+function ffColor(hex: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  return m ? `0x${m[1]}` : "0x1e6fd9";
+}
+
+function luminance(hex: string): number {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return 0.3;
+  const n = parseInt(m[1], 16);
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+
+async function probeSize(file: string): Promise<{ w: number; h: number }> {
+  const out = await run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", file]);
+  const [w, h] = out.trim().split(",").map(Number);
+  if (!w || !h) throw new Error(`Could not read image size of ${path.basename(file)}`);
+  return { w, h };
+}
+
+const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
+
+export interface Plan {
+  perPhoto: number;
+  slideshow: number;
+  total: number;
+  warnings: string[];
+}
+
+/** Work out timings: the slideshow lasts as long as the voice, photos share it evenly. */
+export function plan(photoCount: number, voiceDuration: number): Plan {
+  const warnings: string[] = [];
+  const n = photoCount;
+  let slideshow = Math.max(voiceDuration + VOICE_DELAY + 0.6, n * MIN_PER_PHOTO - (n - 1) * XFADE, 6);
+  const maxSlideshow = MAX_TOTAL - END_CARD + XFADE;
+  if (slideshow > maxSlideshow) {
+    if (voiceDuration + VOICE_DELAY > maxSlideshow) {
+      warnings.push(
+        `Гласът е ${voiceDuration.toFixed(1)} сек., затова видеото е над 30 сек. alo.bg приема качени видеа до 30 сек.: съкратете текста.`,
+      );
+    } else {
+      slideshow = maxSlideshow;
+      warnings.push("Много снимки за 30 сек.: всяка се показва кратко. По-добре 6–10 снимки.");
+    }
+  }
+  // n clips of length d overlapping by XFADE: n*d - (n-1)*XFADE = slideshow
+  const perPhoto = (slideshow + (n - 1) * XFADE) / n;
+  const total = slideshow + END_CARD - XFADE;
+  return { perPhoto, slideshow, total, warnings };
+}
+
+/** Camera move for photo i: alternate zoom in, pan, zoom out, so the video doesn't feel repetitive. */
+function motion(i: number, frames: number): { z: string; x: string; y: string } {
+  const p = `(on/${Math.max(1, frames - 1)})`;
+  const centre = { x: "iw/2-(iw/zoom/2)", y: "ih/2-(ih/zoom/2)" };
+  switch (i % 4) {
+    case 0:
+      return { z: `1+0.10*${p}`, ...centre };
+    case 1:
+      return { z: "1.10", x: `(iw-iw/zoom)*${p}`, y: "ih/2-(ih/zoom/2)" };
+    case 2:
+      return { z: `1.10-0.10*${p}`, ...centre };
+    default:
+      return { z: "1.10", x: `(iw-iw/zoom)*(1-${p})`, y: "ih/2-(ih/zoom/2)" };
+  }
+}
+
+/**
+ * Pad music for when no track is supplied: a slow I–vi–IV–V progression of soft sines.
+ * Generated, so it is royalty-free. Drop real royalty-free tracks into public/music to replace it.
+ */
+function synthMusicFilter(duration: number): string {
+  const chords = [
+    [220.0, 277.18, 329.63],
+    [185.0, 220.0, 277.18],
+    [146.83, 185.0, 220.0],
+    [164.81, 207.65, 246.94],
+  ];
+  const sel = (k: number) =>
+    `if(eq(c,0),${chords[0][k]},if(eq(c,1),${chords[1][k]},if(eq(c,2),${chords[2][k]},${chords[3][k]})))`;
+  // c is the chord index; aevalsrc has no variables, so inline it.
+  const c = "floor(mod(t,16)/4)";
+  const f = (k: number) => sel(k).replace(/\bc\b/g, c);
+  const env = "(0.55+0.45*sin(PI*mod(t,4)/4))";
+  const expr = `0.09*${env}*(sin(2*PI*(${f(0)})*t)+0.8*sin(2*PI*(${f(1)})*t)+0.7*sin(2*PI*(${f(2)})*t)+0.5*sin(PI*(${f(0)})*t))`;
+  return `aevalsrc='${expr}':s=44100:d=${duration.toFixed(2)},lowpass=f=1800,aecho=0.8:0.7:120|240:0.25|0.15`;
+}
+
+async function pickMusic(): Promise<string | null> {
+  if (process.env.MUSIC_PATH && existsSync(process.env.MUSIC_PATH)) return process.env.MUSIC_PATH;
+  const dir = path.join(/*turbopackIgnore: true*/ process.cwd(), "public", "music");
+  try {
+    const files = (await fs.readdir(dir)).filter((f) => /\.(mp3|m4a|aac|wav|ogg)$/i.test(f));
+    if (!files.length) return null;
+    return path.join(dir, files[Math.floor(Math.random() * files.length)]);
+  } catch {
+    return null;
+  }
+}
+
+export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDir: string, outFile: string): Promise<{ duration: number; warnings: string[] }> {
+  const photos = req.photoPaths;
+  if (!photos.length) throw new Error("No photos");
+  const pl = plan(photos.length, voice.duration);
+  const frames = Math.round(pl.perPhoto * FPS);
+  const brand = ffColor(req.agency.brandColor);
+  const highlight = luminance(req.agency.brandColor) > 0.35 ? req.agency.brandColor : "#ffd54a";
+
+  // Text goes through files so we never have to escape it inside the filter graph.
+  const txt = async (name: string, value: string) => {
+    await fs.writeFile(path.join(workDir, name), value, "utf8");
+    return name;
+  };
+  const price = formatPrice(req.property.priceEur);
+  const facts = factsLine(req.property, req.lang);
+  const place = placeLine(req.property);
+  await txt("t_price.txt", price || req.property.type || " ");
+  await txt("t_facts.txt", facts || " ");
+  await txt("t_place.txt", place || " ");
+  await txt("t_agency.txt", req.agency.name || " ");
+  await txt("t_phone.txt", req.agency.phone || " ");
+  await txt("t_cta.txt", req.lang === "bg" ? "За оглед:" : "Viewings:");
+  await txt("t_tag.txt", req.lang === "bg" ? `Създадено с ${APP_NAME}` : `Made with ${APP_NAME}`);
+
+  const marginV = 560;
+  await fs.writeFile(
+    path.join(workDir, "subs.ass"),
+    buildAss(voice.words, { offset: VOICE_DELAY, highlight, width: W, height: H, marginV }),
+    "utf8",
+  );
+
+  const args: string[] = ["-y", "-hide_banner", "-loglevel", "error"];
+  const filters: string[] = [];
+
+  // ---- Photo clips: blurred backdrop + the full photo with a slow camera move ----
+  for (let i = 0; i < photos.length; i++) {
+    args.push("-i", photos[i]);
+    const { w, h } = await probeSize(photos[i]);
+    let fgW = W;
+    let fgH = even((W * h) / w);
+    if (fgH > H) fgH = H; // tall photo: crop to the frame
+    const m = motion(i, frames);
+    filters.push(
+      `[${i}:v]format=yuv420p,split[a${i}][b${i}]`,
+      `[a${i}]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=40:2,eq=brightness=-0.12:saturation=0.8,` +
+        `loop=loop=${frames - 1}:size=1:start=0,setpts=N/${FPS}/TB[bg${i}]`,
+      `[b${i}]scale=${fgW * 2}:${fgH * 2}:force_original_aspect_ratio=increase,crop=${fgW * 2}:${fgH * 2},` +
+        `zoompan=z='${m.z}':x='${m.x}':y='${m.y}':d=${frames}:s=${fgW}x${fgH}:fps=${FPS},setpts=N/${FPS}/TB[fg${i}]`,
+      `[bg${i}][fg${i}]overlay=x=0:y=(H-h)/2:shortest=1,fps=${FPS},settb=AVTB,format=yuv420p,setsar=1[p${i}]`,
+    );
+  }
+
+  // ---- Crossfade the photos into one slideshow ----
+  let last = "p0";
+  for (let i = 1; i < photos.length; i++) {
+    const offset = i * (pl.perPhoto - XFADE);
+    const out = `x${i}`;
+    filters.push(`[${last}][p${i}]xfade=transition=fade:duration=${XFADE}:offset=${offset.toFixed(3)}[${out}]`);
+    last = out;
+  }
+
+  // ---- Price / facts / place overlay on the slideshow ----
+  const showUntil = (pl.slideshow - XFADE).toFixed(2);
+  const on = `enable='between(t,0.3,${showUntil})'`;
+  const fadeIn = "alpha='min(1,max(0,(t-0.3)/0.4))'";
+  filters.push(
+    `[${last}]drawbox=x=0:y=200:w=iw:h=170:color=${brand}@0.92:t=fill:${on},` +
+      `drawtext=${font(true)}:textfile=t_price.txt:fontsize=92:fontcolor=white:x=(w-text_w)/2:y=232:${fadeIn}:${on},` +
+      `drawbox=x=0:y=370:w=iw:h=${place ? 170 : 96}:color=black@0.55:t=fill:${on},` +
+      `drawtext=${font(false)}:textfile=t_facts.txt:fontsize=48:fontcolor=white:x=(w-text_w)/2:y=392:${fadeIn}:${on}` +
+      (place ? `,drawtext=${font(false)}:textfile=t_place.txt:fontsize=44:fontcolor=white@0.9:x=(w-text_w)/2:y=462:${fadeIn}:${on}` : "") +
+      `[show]`,
+  );
+
+  // ---- Branded end card ----
+  const endIdx = photos.length;
+  args.push("-f", "lavfi", "-t", END_CARD.toFixed(2), "-i", `color=c=${brand}:s=${W}x${H}:r=${FPS}`);
+  let endChain = `[${endIdx}:v]format=yuv420p`;
+  let nextInput = endIdx + 1;
+  if (req.logoPath) {
+    args.push("-i", req.logoPath);
+    const logoIdx = nextInput++;
+    filters.push(
+      `[${logoIdx}:v]scale=640:420:force_original_aspect_ratio=decrease,format=rgba,` +
+        `loop=loop=${Math.round(END_CARD * FPS)}:size=1:start=0,setpts=N/${FPS}/TB[logo]`,
+    );
+  }
+  const nameY = req.logoPath ? 900 : 720;
+  endChain +=
+    `,drawtext=${font(true)}:textfile=t_agency.txt:fontsize=72:fontcolor=white:x=(w-text_w)/2:y=${nameY}` +
+    `,drawtext=${font(false)}:textfile=t_cta.txt:fontsize=50:fontcolor=white@0.85:x=(w-text_w)/2:y=${nameY + 140}` +
+    `,drawtext=${font(true)}:textfile=t_phone.txt:fontsize=96:fontcolor=white:x=(w-text_w)/2:y=${nameY + 210}`;
+  if (req.showTag) {
+    endChain += `,drawtext=${font(false)}:textfile=t_tag.txt:fontsize=36:fontcolor=white@0.75:x=(w-text_w)/2:y=h-260`;
+  }
+  endChain += `,fps=${FPS},settb=AVTB,setsar=1`;
+  if (req.logoPath) {
+    filters.push(`${endChain}[endbase]`, `[endbase][logo]overlay=x=(W-w)/2:y=${nameY - 480}:shortest=1,format=yuv420p[end]`);
+  } else {
+    filters.push(`${endChain},format=yuv420p[end]`);
+  }
+
+  // ---- Slideshow → end card, then burn in subtitles ----
+  filters.push(
+    `[show][end]xfade=transition=fade:duration=${XFADE}:offset=${(pl.slideshow - XFADE).toFixed(3)}[joined]`,
+    `[joined]subtitles=subs.ass${FONT_REGULAR ? `:fontsdir='${path.dirname(FONT_REGULAR)}'` : ""}[vout]`,
+  );
+
+  // ---- Audio: voiceover over quiet music, music comes up on the end card ----
+  const total = pl.total;
+  const voiceEnd = VOICE_DELAY + voice.duration;
+  const music = await pickMusic();
+  let musicLabel: string;
+  if (music) {
+    args.push("-stream_loop", "-1", "-i", music);
+    musicLabel = `[${nextInput++}:a]`;
+  } else {
+    filters.push(`${synthMusicFilter(total + 1)}[synth]`);
+    musicLabel = "[synth]";
+  }
+  const bed = voice.audioPath ? 0.12 : 0.35;
+  filters.push(
+    `${musicLabel}atrim=0:${total.toFixed(2)},asetpts=N/SR/TB,aformat=sample_rates=44100:channel_layouts=stereo,` +
+      `volume='if(lt(t,${voiceEnd.toFixed(2)}),${bed},0.35)':eval=frame,` +
+      `afade=t=in:d=0.6,afade=t=out:st=${Math.max(0, total - 1.5).toFixed(2)}:d=1.5[music]`,
+  );
+  if (voice.audioPath) {
+    args.push("-i", voice.audioPath);
+    const vIdx = nextInput++;
+    const delayMs = Math.round(VOICE_DELAY * 1000);
+    filters.push(
+      `[${vIdx}:a]aformat=sample_rates=44100:channel_layouts=stereo,adelay=${delayMs}|${delayMs},volume=1.0[voice]`,
+      `[voice][music]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95[aout]`,
+    );
+  } else {
+    filters.push(`[music]anull[aout]`);
+  }
+
+  const graphFile = path.join(workDir, "graph.txt");
+  await fs.writeFile(graphFile, filters.join(";\n"), "utf8");
+  args.push(
+    "-filter_complex_script", "graph.txt",
+    "-map", "[vout]", "-map", "[aout]",
+    "-t", total.toFixed(2),
+    "-r", String(FPS),
+    "-c:v", "libx264", "-preset", process.env.X264_PRESET || "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "160k",
+    "-movflags", "+faststart",
+    outFile,
+  );
+  await run("ffmpeg", args, { cwd: workDir });
+  return { duration: total, warnings: pl.warnings };
+}
