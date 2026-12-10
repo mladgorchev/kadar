@@ -14,14 +14,14 @@ export function formatSize(m2: number | null): string {
   return `${Math.round(m2 * 10) / 10} м²`;
 }
 
-/** Short facts line for the overlay, e.g. "85 м² · 3-стаен · ет. 3 от 6". */
+/** Short facts line for the overlay, e.g. "85 м²  /  3-стаен  /  ет. 3 от 6". */
 export function factsLine(p: Property, lang: Lang): string {
   const parts: string[] = [];
   const size = formatSize(p.sizeM2);
   if (size) parts.push(lang === "en" ? size.replace("м²", "m²") : size);
   if (p.rooms.trim()) parts.push(p.rooms.trim());
   if (p.floor.trim()) parts.push((lang === "en" ? "floor " : "ет. ") + p.floor.trim());
-  return parts.join("  ·  ");
+  return parts.join("  /  ");
 }
 
 export function placeLine(p: Property): string {

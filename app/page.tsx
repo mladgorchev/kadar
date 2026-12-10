@@ -340,11 +340,63 @@ export default function Home() {
   const rendering = !!job && job.status !== "done" && job.status !== "error";
 
   return (
-    <main className="wrap" style={{ ["--accent" as string]: agency.brandColor }}>
-      <header className="top">
-        <h1>{APP}</h1>
-        <p>Снимки → видео за обявата за около минута</p>
+    <>
+      <header className="site">
+        <div className="site-inner">
+          <a className="brand" href="/" aria-label={APP}>
+            <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+              <path d="M4 14.5 16 4l12 10.5V28H4z" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round" />
+              <path d="M13 12.5v9l7.5-4.5z" fill="var(--accent)" />
+            </svg>
+            <span>{APP.toLowerCase()}</span>
+          </a>
+          <button type="button" className="ghost" onClick={() => { setAgencyOpen(true); document.getElementById("agency")?.scrollIntoView({ behavior: "smooth" }); }}>
+            {agency.name || "Профил на агенцията"}
+          </button>
+        </div>
       </header>
+
+      <section className="hero">
+        <div className="hero-inner">
+          <h1>Видео за обявата за минута</h1>
+          <p>Поставете линк към обявата или качете снимките. Получавате вертикално видео с глас, субтитри и вашата марка.</p>
+          <form
+            className="panel"
+            onSubmit={(e) => {
+              e.preventDefault();
+              importListing();
+            }}
+          >
+            <div className="tabs" role="tablist">
+              <span className="tab on" role="tab" aria-selected="true">От обява в alo.bg</span>
+              <a className="tab" href="#property">Ръчно</a>
+            </div>
+            <div className="panel-body">
+              <input
+                value={importUrl}
+                onChange={(e) => setImportUrl(e.target.value)}
+                type="url"
+                inputMode="url"
+                placeholder="Поставете линк: https://www.alo.bg/…"
+                aria-label="Линк към обявата в alo.bg"
+                disabled={!!importing}
+              />
+              <button type="submit" className="primary" disabled={!!importing || !importUrl.trim()}>
+                {importing ? "Внасяме…" : "Попълни от обявата"}
+              </button>
+            </div>
+            {(importing || importError || importNotes.length > 0) && (
+              <div className="panel-notes">
+                {importing && <p className="muted">{importing}</p>}
+                {importError && <p className="err">{importError}</p>}
+                {importNotes.map((n) => <p key={n} className="muted">{n}</p>)}
+              </div>
+            )}
+          </form>
+        </div>
+      </section>
+
+      <main className="wrap">
 
       {needCode && (
         <section className="card">
@@ -368,7 +420,7 @@ export default function Home() {
         </section>
       )}
 
-      <section className="card">
+      <section className="card" id="agency">
         <details open={agencyOpen} onToggle={(e) => setAgencyOpen((e.target as HTMLDetailsElement).open)}>
           <summary>
             Агенция{agency.name ? `: ${agency.name}` : ""} <span className="muted">(запазва се на това устройство)</span>
@@ -403,36 +455,8 @@ export default function Home() {
         </details>
       </section>
 
-      <section className="card">
+      <section className="card" id="property">
         <h2><span className="step">1</span>Имот</h2>
-        <form
-          className="import"
-          onSubmit={(e) => {
-            e.preventDefault();
-            importListing();
-          }}
-        >
-          <label>
-            <span>Линк към обявата в alo.bg (по желание: попълва данните и снимките)</span>
-            <div className="row">
-              <input
-                value={importUrl}
-                onChange={(e) => setImportUrl(e.target.value)}
-                type="url"
-                inputMode="url"
-                placeholder="https://www.alo.bg/…"
-                style={{ flex: 1 }}
-                disabled={!!importing}
-              />
-              <button type="submit" disabled={!!importing || !importUrl.trim()}>
-                {importing ? "Внасяме…" : "Попълни от обявата"}
-              </button>
-            </div>
-          </label>
-          {importing && <p className="muted">{importing}</p>}
-          {importError && <p className="err">{importError}</p>}
-          {importNotes.map((n) => <p key={n} className="muted">{n}</p>)}
-        </form>
         <div className="grid">
           <label className="full">
             <span>Заглавие</span>
@@ -556,7 +580,7 @@ export default function Home() {
         <textarea value={script} onChange={(e) => setScript(e.target.value)} rows={5} placeholder="Генерирайте текст от данните за имота или напишете свой." />
         <div className="row" style={{ justifyContent: "space-between" }}>
           <span className={estSec > 26 ? "warn" : "muted"}>
-            {words} думи · ≈{estSec} сек.{estSec > 26 ? " Дълго е: alo.bg приема видео до 30 сек." : ""}
+            {words} думи / ≈{estSec} сек.{estSec > 26 ? " Дълго е: alo.bg приема видео до 30 сек." : ""}
           </span>
           {scriptNote && <span className="muted">{scriptNote}</span>}
         </div>
@@ -599,5 +623,6 @@ export default function Home() {
         )}
       </section>
     </main>
+    </>
   );
 }
