@@ -72,19 +72,33 @@ export function plan(photoCount: number, voiceDuration: number): Plan {
   return { perPhoto, slideshow, total, warnings };
 }
 
-/** Camera move for photo i: alternate zoom in, pan, zoom out, so the video doesn't feel repetitive. */
-function motion(i: number, frames: number): { z: string; x: string; y: string } {
+const MAX_ZOOM = 1.1;
+// The photo is scaled to this much larger than the frame before the camera moves over it,
+// so at full zoom it is still downscaled (sharp), never upscaled.
+const OVERSCAN = 1.12;
+
+/**
+ * Camera move for photo i: alternate zoom in, pan, zoom out, pan back, so the video doesn't
+ * feel repetitive. Returns the visible window in the overscanned photo as `perspective`
+ * expressions (W, H = its size, on = frame number). Unlike zoompan, perspective samples at
+ * fractional pixel positions, so slow moves glide instead of stepping a pixel at a time.
+ * Zoom is exponential (z = 1.1^p) so it looks like a constant speed.
+ */
+function motion(i: number, frames: number): { x: string; y: string; w: string; h: string } {
   const p = `(on/${Math.max(1, frames - 1)})`;
-  const centre = { x: "iw/2-(iw/zoom/2)", y: "ih/2-(ih/zoom/2)" };
+  const zoomIn = `pow(${MAX_ZOOM},${p})`;
+  const zoomOut = `pow(${MAX_ZOOM},1-${p})`;
+  const win = (z: string) => ({ w: `(W/${z})`, h: `(H/${z})` });
+  const centred = (z: string) => ({ ...win(z), x: `((W-W/${z})/2)`, y: `((H-H/${z})/2)` });
   switch (i % 4) {
     case 0:
-      return { z: `1+0.10*${p}`, ...centre };
+      return centred(zoomIn);
     case 1:
-      return { z: "1.10", x: `(iw-iw/zoom)*${p}`, y: "ih/2-(ih/zoom/2)" };
+      return { ...win(String(MAX_ZOOM)), x: `((W-W/${MAX_ZOOM})*${p})`, y: `((H-H/${MAX_ZOOM})/2)` };
     case 2:
-      return { z: `1.10-0.10*${p}`, ...centre };
+      return centred(zoomOut);
     default:
-      return { z: "1.10", x: `(iw-iw/zoom)*(1-${p})`, y: "ih/2-(ih/zoom/2)" };
+      return { ...win(String(MAX_ZOOM)), x: `((W-W/${MAX_ZOOM})*(1-${p}))`, y: `((H-H/${MAX_ZOOM})/2)` };
   }
 }
 
@@ -168,16 +182,20 @@ export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDi
   for (let i = 0; i < photos.length; i++) {
     args.push("-i", photos[i]);
     const { w, h } = await probeSize(photos[i]);
-    let fgW = W;
+    const fgW = W;
     let fgH = even((W * h) / w);
     if (fgH > H) fgH = H; // tall photo: crop to the frame
     const m = motion(i, frames);
     filters.push(
       `[${i}:v]format=yuv420p,split[a${i}][b${i}]`,
       `[a${i}]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=40:2,eq=brightness=-0.12:saturation=0.8,` +
-        `loop=loop=${frames - 1}:size=1:start=0,setpts=N/${FPS}/TB[bg${i}]`,
-      `[b${i}]scale=${fgW * 2}:${fgH * 2}:force_original_aspect_ratio=increase,crop=${fgW * 2}:${fgH * 2},` +
-        `zoompan=z='${m.z}':x='${m.x}':y='${m.y}':d=${frames}:s=${fgW}x${fgH}:fps=${FPS},setpts=N/${FPS}/TB[fg${i}]`,
+        `loop=loop=${frames - 1}:size=1:start=0,settb=AVTB,setpts=N/${FPS}/TB[bg${i}]`,
+      `[b${i}]scale=${even(fgW * OVERSCAN)}:${even(fgH * OVERSCAN)}:force_original_aspect_ratio=increase:flags=lanczos,` +
+        `crop=${even(fgW * OVERSCAN)}:${even(fgH * OVERSCAN)},` +
+        `loop=loop=${frames - 1}:size=1:start=0,settb=AVTB,setpts=N/${FPS}/TB,` +
+        `perspective=eval=frame:interpolation=cubic:sense=source:` +
+        `x0='${m.x}':y0='${m.y}':x1='${m.x}+${m.w}':y1='${m.y}':x2='${m.x}':y2='${m.y}+${m.h}':x3='${m.x}+${m.w}':y3='${m.y}+${m.h}',` +
+        `scale=${fgW}:${fgH}:flags=bicubic[fg${i}]`,
       `[bg${i}][fg${i}]overlay=x=0:y=(H-h)/2:shortest=1,fps=${FPS},settb=AVTB,format=yuv420p,setsar=1[p${i}]`,
     );
   }
@@ -209,7 +227,7 @@ export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDi
     const logoIdx = nextInput++;
     filters.push(
       `[${logoIdx}:v]scale=640:420:force_original_aspect_ratio=decrease,format=rgba,` +
-        `loop=loop=${Math.round(END_CARD * FPS)}:size=1:start=0,setpts=N/${FPS}/TB[logo]`,
+        `loop=loop=${Math.round(END_CARD * FPS)}:size=1:start=0,settb=AVTB,setpts=N/${FPS}/TB[logo]`,
     );
   }
   endChain += `,fps=${FPS},settb=AVTB,setsar=1`;
