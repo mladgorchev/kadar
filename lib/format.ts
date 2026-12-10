@@ -27,3 +27,8 @@ export function factsLine(p: Property, lang: Lang): string {
 export function placeLine(p: Property): string {
   return [p.neighbourhood.trim(), p.city.trim()].filter(Boolean).join(", ");
 }
+
+/** Bulgarian "в", which becomes "във" before a word starting with в or ф. */
+export function vuv(word: string): string {
+  return /^[вф]/i.test(word.trim()) ? "във" : "в";
+}

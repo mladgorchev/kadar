@@ -94,6 +94,10 @@ export default function Home() {
   const [importing, setImporting] = useState("");
   const [importNotes, setImportNotes] = useState<string[]>([]);
   const [importError, setImportError] = useState("");
+  const [caption, setCaption] = useState("");
+  const [captionNote, setCaptionNote] = useState("");
+  const [busyCaption, setBusyCaption] = useState(false);
+  const [copied, setCopied] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   // Agency profile lives in the browser until we add accounts.
@@ -206,6 +210,8 @@ export default function Home() {
       setProperty({ ...emptyProperty, ...data.property });
       setScript("");
       setScriptNote("");
+      setCaption("");
+      setCaptionNote("");
       setJob(null);
 
       const urls: string[] = data.photos.slice(0, MAX_PHOTOS);
@@ -263,6 +269,37 @@ export default function Home() {
       setError(e instanceof NeedsCode ? e.message : `Текстът не беше генериран: ${e instanceof Error ? e.message : e}`);
     } finally {
       setBusyScript(false);
+    }
+  };
+
+  const genCaption = async () => {
+    setBusyCaption(true);
+    setCaptionNote("");
+    setCopied(false);
+    try {
+      const res = await api("/api/caption", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ property: payloadProperty(), agency: payloadAgency(), lang }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Грешка");
+      setCaption(data.caption);
+      if (data.note) setCaptionNote(data.note);
+    } catch (e) {
+      setCaptionNote(e instanceof NeedsCode ? e.message : `Текстът не беше генериран: ${e instanceof Error ? e.message : e}`);
+    } finally {
+      setBusyCaption(false);
+    }
+  };
+
+  const copyCaption = async () => {
+    try {
+      await navigator.clipboard.writeText(caption);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCaptionNote("Копирането не успя: маркирайте текста и го копирайте ръчно.");
     }
   };
 
@@ -610,6 +647,23 @@ export default function Home() {
               <p className="ok">Готово: {job.durationSec?.toFixed(0)} сек., 1080×1920.</p>
               {job.warnings.map((w) => <p key={w} className="warn">{w}</p>)}
               <a className="btn primary" href={job.downloadUrl ?? job.videoUrl}>Изтегли MP4</a>
+              <div className="caption">
+                <p><strong>Текст за публикуване</strong> <span className="muted">(Facebook, Instagram, TikTok)</span></p>
+                {caption ? (
+                  <>
+                    <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={11} aria-label="Текст за публикуване" />
+                    <div className="row">
+                      <button type="button" className="primary" onClick={copyCaption}>{copied ? "Копирано" : "Копирай"}</button>
+                      <button type="button" onClick={genCaption} disabled={busyCaption}>{busyCaption ? "Пишем…" : "Нов вариант"}</button>
+                    </div>
+                  </>
+                ) : (
+                  <button type="button" onClick={genCaption} disabled={busyCaption}>
+                    {busyCaption ? "Пишем…" : "Генерирай текст с хаштагове"}
+                  </button>
+                )}
+                {captionNote && <p className="muted">{captionNote}</p>}
+              </div>
               <div className="howto">
                 <p><strong>Как да го добавите към обявата</strong></p>
                 <ol>

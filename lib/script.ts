@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { formatPrice, placeLine } from "./format";
+import { formatPrice, placeLine, vuv } from "./format";
 import type { Agency, Lang, Property } from "./types";
 
 const SYSTEM_PROMPT = `You write voiceover scripts for short real estate listing videos in Bulgaria.
@@ -13,7 +13,7 @@ Rules:
 - Plain spoken language, short sentences, no emojis, no hashtags, no headings, no quotation marks, no stage directions.
 - Output only the script text.`;
 
-function describe(p: Property, agency: Agency): string {
+export function describe(p: Property, agency: Agency): string {
   const lines = [
     `Title: ${p.title}`,
     `Type: ${p.type}`,
@@ -78,7 +78,7 @@ export function templateScript(p: Property, agency: Agency, lang: Lang): string 
   const s: string[] = [];
   if (lang === "bg") {
     const type = (p.type || "имот").trim();
-    s.push(`${cap(type)}${place ? ` в ${place}` : ""}.`);
+    s.push(`${cap(type)}${place ? ` ${vuv(place)} ${place}` : ""}.`);
     const facts: string[] = [];
     if (p.sizeM2) facts.push(`${p.sizeM2} квадратни метра`);
     if (p.rooms) facts.push(p.rooms);
