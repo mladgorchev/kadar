@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
-const APP = process.env.NEXT_PUBLIC_APP_NAME || "Kadar";
+const APP = process.env.NEXT_PUBLIC_APP_NAME || "Ogledom";
 
 export const metadata: Metadata = {
   title: `${APP} – видео за обявата за минута`,

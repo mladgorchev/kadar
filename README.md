@@ -1,6 +1,6 @@
-# Property video – prototype
+# Ogledom – property video prototype
 
-This app is for Bulgarian real estate agents. They fill in a property's details and upload its photos, and the app returns a vertical 1080×1920 MP4. The video has a slow zoom or pan on each real photo, crossfades, a price and facts band, a Bulgarian (or English) voiceover, karaoke-style subtitles, music and a branded end card. It covers the "First build session" in the MVP brief. There are no accounts yet: the agency profile is saved in the browser.
+This app is for Bulgarian real estate agents. They paste an alo.bg listing link, or fill in a property's details and upload its photos, and the app returns a vertical 1080×1920 MP4. The video has a slow zoom or pan on each real photo, crossfades, a price and facts band, a Bulgarian (or English) voiceover, karaoke-style subtitles, music and a branded end card. It covers the "First build session" in the MVP brief. There are no accounts yet: the agency profile is saved in the browser.
 
 ## Put it online (Supabase + Vercel)
 
@@ -65,6 +65,7 @@ To check the renderer without the UI, run `npm run test:render`. It uses `data/s
 
 | Step | File | Notes |
 |---|---|---|
+| Import from a listing link | `lib/listing-import.ts`, `POST /api/import`, `GET /api/import/photo` | alo.bg only. Reads the listing's facts table, description and full-size photos (up to 15, in page order). Photos pass through `/api/import/photo`, which only fetches `www.alo.bg/user_files/…_big.jpg`, so the browser can resize them like its own uploads. imot.bg is behind Cloudflare and blocks server requests, so the app tells the agent to fill in the form instead. |
 | Form, photos, reorder, cover | `app/page.tsx` | Photos are downscaled to 2400 px and re-encoded as JPEG in the browser. That keeps mobile uploads small and fixes EXIF rotation. |
 | Script | `lib/script.ts`, `POST /api/script` | Claude (`claude-opus-5-5`, low effort, server-side refusal fallback on), 50–70 words ≈ 22–26 s. Uses only the given facts. The template fallback is used when there is no key. |
 | Voiceover + word timings | `lib/tts.ts` | Google (exact timings via SSML marks), ElevenLabs (exact, from character alignment), Azure (estimated timings), espeak-ng, silent. |
@@ -78,9 +79,10 @@ Timing: the slideshow lasts as long as the voice, and the photos share that time
 
 - **Voice:** compare Google, Azure and ElevenLabs Bulgarian voices on 3–4 real scripts. This is open question 1 in the brief. Google and ElevenLabs give exact subtitle timing. Azure needs the Speech SDK's word-boundary events to get the same.
 - **Music:** put 3–5 royalty-free tracks in `public/music/`. The generated pad is only a placeholder.
-- **App name:** set `NEXT_PUBLIC_APP_NAME`. It appears in the UI and in the "Създадено с …" end-card tag. `SHOW_TAG=false` removes the tag.
+- **App name:** Ogledom by default. `NEXT_PUBLIC_APP_NAME` overrides it; it appears in the UI and in the "Създадено с …" end-card tag. `SHOW_TAG=false` removes the tag.
+- **Listing import:** only use it for listings of the agency the video is for. The photos belong to the agency or its photographer.
 - **Portal instructions:** check the attach-video steps on `app/page.tsx` against the current alo.bg and imot.bg listing editors. They are written from the brief, not from the portals' own help pages.
 
 ## Not built yet (from the brief's "Later" list)
 
-Accounts (Supabase Auth, replacing the shared access code), import from an imot.bg or alo.bg link, a 16:9 version, Bulgarian and English in one go, bulk generation, payments and credits.
+Accounts (Supabase Auth, replacing the shared access code), import from imot.bg (blocked by Cloudflare: needs the agent's browser, e.g. a bookmarklet), a 16:9 version, Bulgarian and English in one go, bulk generation, payments and credits.

@@ -30,7 +30,7 @@ interface JobView {
 
 class NeedsCode extends Error {}
 
-const APP = process.env.NEXT_PUBLIC_APP_NAME || "Kadar";
+const APP = process.env.NEXT_PUBLIC_APP_NAME || "Ogledom";
 const MAX_PHOTOS = 15;
 const MAX_SIDE = 2400;
 
@@ -51,7 +51,7 @@ const TYPES = ["едностаен апартамент", "двустаен ап
 const CONSTRUCTION = ["тухла", "панел", "ЕПК", "ПК", "гредоред", "монолит"];
 
 /** Downscale and re-encode on the device: smaller uploads on mobile data, EXIF rotation applied. */
-async function prepareImage(file: File): Promise<Blob> {
+async function prepareImage(file: Blob): Promise<Blob> {
   const bmp = await createImageBitmap(file);
   const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
   const w = Math.round(bmp.width * scale);
@@ -90,6 +90,10 @@ export default function Home() {
   const [accessCode, setAccessCode] = useState("");
   const [needCode, setNeedCode] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
+  const [importUrl, setImportUrl] = useState("");
+  const [importing, setImporting] = useState("");
+  const [importNotes, setImportNotes] = useState<string[]>([]);
+  const [importError, setImportError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
 
   // Agency profile lives in the browser until we add accounts.
@@ -182,6 +186,63 @@ export default function Home() {
       throw new NeedsCode("Въведете кода за достъп горе и опитайте отново.");
     }
     return res;
+  };
+
+  /** Fill the form from a listing link: its facts, then its photos (through our proxy, resized like uploads). */
+  const importListing = async () => {
+    if (!importUrl.trim()) return;
+    setImportError("");
+    setImportNotes([]);
+    setImporting("Четем обявата…");
+    try {
+      const res = await api("/api/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: importUrl }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Грешка");
+
+      setProperty({ ...emptyProperty, ...data.property });
+      setScript("");
+      setScriptNote("");
+      setJob(null);
+
+      const urls: string[] = data.photos.slice(0, MAX_PHOTOS);
+      const blobs: (Blob | null)[] = new Array(urls.length).fill(null);
+      let next = 0;
+      let done = 0;
+      setImporting(`Сваляме снимките… 0/${urls.length}`);
+      const worker = async () => {
+        while (next < urls.length) {
+          const i = next++;
+          try {
+            const r = await api(`/api/import/photo?url=${encodeURIComponent(urls[i])}`);
+            if (r.ok) blobs[i] = await prepareImage(await r.blob());
+          } catch (e) {
+            if (e instanceof NeedsCode) throw e;
+          }
+          setImporting(`Сваляме снимките… ${++done}/${urls.length}`);
+        }
+      };
+      await Promise.all([worker(), worker(), worker()]);
+
+      const got = blobs.filter((b): b is Blob => !!b);
+      setPhotos((ps) => {
+        ps.forEach((p) => URL.revokeObjectURL(p.url));
+        return got.map((blob) => ({ id: crypto.randomUUID(), blob, url: URL.createObjectURL(blob) }));
+      });
+
+      const notes: string[] = [`Внесени са данните и ${got.length} снимки от ${data.source}. Проверете ги, преди да създадете видеото.`];
+      if (data.photos.length > MAX_PHOTOS) notes.push(`Обявата има ${data.photos.length} снимки: взети са първите ${MAX_PHOTOS}. Махнете или пренаредете снимките по желание.`);
+      if (got.length < urls.length) notes.push(`${urls.length - got.length} снимки не можаха да бъдат свалени.`);
+      if (data.advertiser) notes.push(`Обява от: ${data.advertiser}. Ако правите видеото за тази агенция, сменете името, телефона и логото горе.`);
+      setImportNotes([...notes, ...data.notes]);
+    } catch (e) {
+      setImportError(e instanceof NeedsCode ? e.message : `Обявата не беше внесена: ${e instanceof Error ? e.message : e}`);
+    } finally {
+      setImporting("");
+    }
   };
 
   const genScript = async () => {
@@ -344,6 +405,34 @@ export default function Home() {
 
       <section className="card">
         <h2><span className="step">1</span>Имот</h2>
+        <form
+          className="import"
+          onSubmit={(e) => {
+            e.preventDefault();
+            importListing();
+          }}
+        >
+          <label>
+            <span>Линк към обявата в alo.bg (по желание: попълва данните и снимките)</span>
+            <div className="row">
+              <input
+                value={importUrl}
+                onChange={(e) => setImportUrl(e.target.value)}
+                type="url"
+                inputMode="url"
+                placeholder="https://www.alo.bg/…"
+                style={{ flex: 1 }}
+                disabled={!!importing}
+              />
+              <button type="submit" disabled={!!importing || !importUrl.trim()}>
+                {importing ? "Внасяме…" : "Попълни от обявата"}
+              </button>
+            </div>
+          </label>
+          {importing && <p className="muted">{importing}</p>}
+          {importError && <p className="err">{importError}</p>}
+          {importNotes.map((n) => <p key={n} className="muted">{n}</p>)}
+        </form>
         <div className="grid">
           <label className="full">
             <span>Заглавие</span>

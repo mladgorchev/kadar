@@ -114,3 +114,5 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(350%); } }
 
 details summary { cursor: pointer; font-weight: 600; }
+form.import { margin: 0 0 16px; padding-bottom: 16px; border-bottom: 1px solid var(--line, #e5e7eb); }
+form.import p { margin: 6px 0 0; }

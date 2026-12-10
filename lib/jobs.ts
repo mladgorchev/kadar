@@ -13,7 +13,7 @@ export async function processJob(id: string): Promise<void> {
   const store = getStore();
   const job = await store.getJob(id);
   if (!job) return;
-  const work = await fs.mkdtemp(path.join(os.tmpdir(), `kadar-${id.slice(0, 8)}-`));
+  const work = await fs.mkdtemp(path.join(os.tmpdir(), `ogledom-${id.slice(0, 8)}-`));
   const warnings: string[] = [];
   try {
     const { input } = job;

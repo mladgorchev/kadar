@@ -14,7 +14,7 @@ const VOICE_DELAY = 0.4; // voice starts after the first frame settles
 const MAX_TOTAL = 30; // alo.bg accepts uploaded videos up to 30 s
 const MIN_PER_PHOTO = 2.2;
 
-export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME || "Kadar";
+export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME || "Ogledom";
 
 /** Bundled fonts (DejaVu, Cyrillic coverage), so text looks the same locally and on Vercel. */
 const FONTS_DIR = process.env.FONTS_DIR || path.join(/*turbopackIgnore: true*/ process.cwd(), "fonts");
