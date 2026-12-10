@@ -1,14 +1,19 @@
 import { promises as fs } from "fs";
-import { getJob } from "@/lib/jobs";
+import path from "path";
+import { getStore, localJobDir } from "@/lib/store";
 
 export const runtime = "nodejs";
 
-/** Serves the MP4, with Range support (Safari/iOS won't play a <video> without it). */
+/** Local mode only (Supabase serves videos via signed URLs). Range support: Safari/iOS needs it. */
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  const job = getJob(id);
-  if (!job?.videoPath) return new Response("Not found", { status: 404 });
-  const buf = await fs.readFile(job.videoPath);
+  if (getStore().kind !== "local") return new Response("Not found", { status: 404 });
+  let buf: Buffer;
+  try {
+    buf = await fs.readFile(path.join(localJobDir(id), "video.mp4"));
+  } catch {
+    return new Response("Not found", { status: 404 });
+  }
   const size = buf.length;
   const download = new URL(req.url).searchParams.has("download");
   const base: Record<string, string> = {

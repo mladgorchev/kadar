@@ -2,9 +2,46 @@
 
 This app is for Bulgarian real estate agents. They fill in a property's details and upload its photos, and the app returns a vertical 1080×1920 MP4. The video has a slow zoom or pan on each real photo, crossfades, a price and facts band, a Bulgarian (or English) voiceover, karaoke-style subtitles, music and a branded end card. It covers the "First build session" in the MVP brief. There are no accounts yet: the agency profile is saved in the browser.
 
-## Run it
+## Put it online (Supabase + Vercel)
 
-You need Node 22+ and FFmpeg built with libass and freetype. The standard Ubuntu/Debian and Homebrew builds have both.
+Both have free plans that are enough for testing with the first agents. Total setup is about 15 minutes, all in the browser.
+
+**1. Supabase (database + file storage)**
+
+1. Create a project at supabase.com. Pick the **Frankfurt (eu-central-1)** region, closest to Bulgaria.
+2. Open **SQL Editor → New query**, paste the contents of `supabase/migrations/0001_jobs_and_storage.sql`, and click **Run**. This creates the `jobs` table and a private `kadar` storage bucket.
+3. Open **Project Settings → API** and copy the **Project URL** and the **secret key** (or the legacy `service_role` key). Keep the key private: it can read and write everything.
+
+**2. Vercel (the app)**
+
+1. At vercel.com, choose **Add New → Project** and import the `mladgorchev/kadar` GitHub repository. Leave the build settings as they are.
+2. Under **Environment Variables**, add:
+
+   | Name | Value |
+   |---|---|
+   | `SUPABASE_URL` | the Project URL |
+   | `SUPABASE_SECRET_KEY` | the secret key |
+   | `ACCESS_CODE` | any code you give to test agents (stops strangers spending your credits) |
+   | `ANTHROPIC_API_KEY` | for the script (optional: without it the template is used) |
+   | `GOOGLE_TTS_API_KEY` or the ElevenLabs/Azure keys | for the voice (without one there is no voiceover) |
+   | `NEXT_PUBLIC_APP_NAME` | the app's name (optional) |
+
+3. Click **Deploy**. Every push to `main` deploys again automatically. After changing environment variables, redeploy (Deployments → ⋯ → Redeploy).
+
+The functions run in Frankfurt (`vercel.json`), next to the database.
+
+**How it fits Vercel's limits**
+
+- **Uploads:** photos go from the phone straight to Supabase Storage with signed URLs, so they don't hit Vercel's 4.5 MB request limit.
+- **Rendering:** the render runs in the `/api/jobs/[id]/start` function after it responds (`after()`), within its 300-second limit, which is the most the Hobby plan allows. An 8-photo, 26-second video took about 45 seconds on one CPU in testing. If a render is ever cut off, the job shows an error after 6 minutes.
+- **Bundle:** FFmpeg ships with the function through the `ffmpeg-static` package (77 MB of the 250 MB allowed), with the fonts in `fonts/`.
+- **Plan:** Vercel's Hobby plan is meant for personal, non-commercial projects. Check their terms, and move to Pro once agencies are paying.
+
+**Storage:** uploaded photos are deleted once the video is made. Videos stay in the bucket, and their links are valid for 7 days. The Supabase free plan includes 1 GB of storage. A video is a few MB, so that holds a few hundred. Delete old videos in Storage, or add a scheduled cleanup, before that fills up.
+
+## Run it on your own computer
+
+You need Node 22+. FFmpeg comes from npm.
 
 ```bash
 npm install
@@ -18,14 +55,9 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Then open http://localhost:3000.
+Then open http://localhost:3000. Without the Supabase variables, jobs and files are kept in `data/jobs/` on disk. With them, the local app uses your Supabase project, the same as Vercel does.
 
-The app runs end to end without any keys:
-
-- **Script:** a built-in template that uses only the entered facts.
-- **Voice:** `espeak-ng` if it is installed (`apt install espeak-ng`). It sounds robotic, so use it only to test the pipeline. Without it the video has music and subtitles but no voice.
-
-For real videos, add `ANTHROPIC_API_KEY` for the script and one of the TTS providers in `.env.local`.
+The app runs end to end without any keys: a template script, and a robotic `espeak-ng` test voice if that is installed (`apt install espeak-ng`). For real videos, add `ANTHROPIC_API_KEY` and one TTS provider.
 
 To check the renderer without the UI, run `npm run test:render`. It uses `data/sample/p*.jpg` and `data/sample/logo.png`.
 
@@ -37,12 +69,10 @@ To check the renderer without the UI, run `npm run test:render`. It uses `data/s
 | Script | `lib/script.ts`, `POST /api/script` | Claude (`claude-opus-5-5`, low effort, server-side refusal fallback on), 50–70 words ≈ 22–26 s. Uses only the given facts. The template fallback is used when there is no key. |
 | Voiceover + word timings | `lib/tts.ts` | Google (exact timings via SSML marks), ElevenLabs (exact, from character alignment), Azure (estimated timings), espeak-ng, silent. |
 | Subtitles | `lib/subtitles.ts` | ASS, 2–4 words per line, each word highlights as it is spoken. |
-| Render | `lib/render.ts` | One FFmpeg pass: blurred backdrop with the full photo on top (landscape photos aren't cropped away), alternating zoom in, pan and zoom out, then the overlay band, end card, subtitles and mixed audio. |
-| Queue | `lib/jobs.ts`, `POST /api/render`, `GET /api/jobs/:id` | In memory, one render at a time. Job files are deleted after 24 h. |
+| Render | `lib/render.ts` | One FFmpeg pass: blurred backdrop with the full photo on top (landscape photos aren't cropped away), alternating zoom in, pan and zoom out, then the colour bands, end card and mixed audio. All text (price, facts, end card, subtitles) is drawn by libass from one `.ass` file. |
+| Jobs | `lib/jobs.ts`, `lib/store.ts` | `POST /api/jobs` creates a job and returns signed upload URLs; the browser uploads the photos; `POST /api/jobs/:id/start` renders; `GET /api/jobs/:id` reports progress and the video links. Stored in Supabase, or on disk when Supabase isn't configured. |
 
 Timing: the slideshow lasts as long as the voice, and the photos share that time evenly. The 3.2 s end card comes after it. The app warns when the video would be over 30 s, because alo.bg accepts uploads only up to 30 s.
-
-Rendering speed: on a small cloud container, 4 photos and a 22 s voice took about 18 s to render.
 
 ## Before showing it to agents
 
@@ -51,10 +81,6 @@ Rendering speed: on a small cloud container, 4 photos and a 22 s voice took abou
 - **App name:** set `NEXT_PUBLIC_APP_NAME`. It appears in the UI and in the "Създадено с …" end-card tag. `SHOW_TAG=false` removes the tag.
 - **Portal instructions:** check the attach-video steps on `app/page.tsx` against the current alo.bg and imot.bg listing editors. They are written from the brief, not from the portals' own help pages.
 
-## Deploying
-
-Rendering needs FFmpeg and a few CPU-seconds per video, so serverless functions aren't a good fit. A small VM or container works (Fly.io, Railway, Hetzner) with `npm run build && npm start` and FFmpeg installed. Keep one instance until the queue is moved to a database.
-
 ## Not built yet (from the brief's "Later" list)
 
-Accounts (Supabase), storage (R2), import from an imot.bg or alo.bg link, a 16:9 version, Bulgarian and English in one go, bulk generation, payments and credits.
+Accounts (Supabase Auth, replacing the shared access code), import from an imot.bg or alo.bg link, a 16:9 version, Bulgarian and English in one go, bulk generation, payments and credits.

@@ -19,14 +19,16 @@ interface AgencyState {
 
 interface JobView {
   id: string;
-  status: "queued" | "voice" | "rendering" | "done" | "error";
-  position?: number;
+  status: "uploading" | "queued" | "voice" | "rendering" | "done" | "error";
   error?: string;
   warnings: string[];
   durationSec?: number;
   voiceProvider?: string;
   videoUrl: string | null;
+  downloadUrl?: string | null;
 }
+
+class NeedsCode extends Error {}
 
 const APP = process.env.NEXT_PUBLIC_APP_NAME || "Kadar";
 const MAX_PHOTOS = 15;
@@ -85,12 +87,15 @@ export default function Home() {
   const [error, setError] = useState("");
   const [over, setOver] = useState(false);
   const [agencyOpen, setAgencyOpen] = useState(true);
+  const [accessCode, setAccessCode] = useState("");
+  const [needCode, setNeedCode] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   // Agency profile lives in the browser until we add accounts.
   useEffect(() => {
     try {
+      setAccessCode(localStorage.getItem("accessCode") ?? "");
       const saved = localStorage.getItem("agency");
       if (saved) {
         const a = JSON.parse(saved);
@@ -169,12 +174,22 @@ export default function Home() {
   });
   const payloadAgency = () => ({ name: agency.name, phone: agency.phone, brandColor: agency.brandColor });
 
+  /** fetch() to our API with the access code; a 401 asks the user for the code. */
+  const api = async (url: string, init: RequestInit = {}) => {
+    const res = await fetch(url, { ...init, headers: { ...(init.headers ?? {}), "x-access-code": accessCode } });
+    if (res.status === 401) {
+      setNeedCode(true);
+      throw new NeedsCode("Въведете кода за достъп горе и опитайте отново.");
+    }
+    return res;
+  };
+
   const genScript = async () => {
     setBusyScript(true);
     setScriptNote("");
     setError("");
     try {
-      const res = await fetch("/api/script", {
+      const res = await api("/api/script", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ property: payloadProperty(), agency: payloadAgency(), lang }),
@@ -184,7 +199,7 @@ export default function Home() {
       setScript(data.script);
       if (data.note) setScriptNote(data.note);
     } catch (e) {
-      setError(`Текстът не беше генериран: ${e instanceof Error ? e.message : e}`);
+      setError(e instanceof NeedsCode ? e.message : `Текстът не беше генериран: ${e instanceof Error ? e.message : e}`);
     } finally {
       setBusyScript(false);
     }
@@ -197,19 +212,44 @@ export default function Home() {
     setError("");
     if (!photos.length) return setError("Добавете поне една снимка.");
     if (!script.trim()) return setError("Генерирайте или напишете текст за видеото.");
-    const form = new FormData();
-    form.append("data", JSON.stringify({ property: payloadProperty(), agency: payloadAgency(), script, lang }));
-    photos.forEach((p, i) => form.append("photos", p.blob, `photo_${i}.jpg`));
-    if (agency.logoDataUrl) form.append("logo", dataUrlToBlob(agency.logoDataUrl), "logo");
-    setJob({ id: "", status: "queued", warnings: [], videoUrl: null });
+    const logo = agency.logoDataUrl ? dataUrlToBlob(agency.logoDataUrl) : null;
+    setJob({ id: "", status: "uploading", warnings: [], videoUrl: null });
     try {
-      const res = await fetch("/api/render", { method: "POST", body: form });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Грешка");
-      poll(data.id);
+      // 1. Create the job; the server returns one signed upload URL per file.
+      const res = await api("/api/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          data: { property: payloadProperty(), agency: payloadAgency(), script, lang },
+          photos: photos.map((p) => ({ type: p.blob.type, size: p.blob.size })),
+          logo: logo ? { type: logo.type, size: logo.size } : null,
+        }),
+      });
+      const created = await res.json();
+      if (!res.ok) throw new Error(created.error || "Грешка");
+
+      // 2. Upload the photos straight to storage, three at a time.
+      const blobs = [...photos.map((p) => p.blob), ...(logo ? [logo] : [])];
+      const uploads: { url: string; method: string; headers: Record<string, string> }[] = created.uploads;
+      let next = 0;
+      const worker = async () => {
+        while (next < uploads.length) {
+          const i = next++;
+          const u = uploads[i];
+          const r = await fetch(u.url, { method: u.method, headers: u.headers, body: blobs[i] });
+          if (!r.ok) throw new Error(`качването на файл ${i + 1} не успя (${r.status})`);
+        }
+      };
+      await Promise.all([worker(), worker(), worker()]);
+
+      // 3. Start the render, then poll for the result.
+      const started = await api(`/api/jobs/${created.id}/start`, { method: "POST" });
+      const st = await started.json();
+      if (!started.ok) throw new Error(st.error || "Грешка");
+      poll(created.id);
     } catch (e) {
       setJob(null);
-      setError(`Видеото не беше създадено: ${e instanceof Error ? e.message : e}`);
+      setError(e instanceof NeedsCode ? e.message : `Видеото не беше създадено: ${e instanceof Error ? e.message : e}`);
     }
   };
 
@@ -218,17 +258,18 @@ export default function Home() {
       const res = await fetch(`/api/jobs/${id}`);
       if (!res.ok) {
         setJob(null);
-        return setError("Задачата не е намерена (сървърът може да е рестартиран). Опитайте отново.");
+        return setError("Задачата не е намерена. Опитайте отново.");
       }
       const j: JobView = await res.json();
       setJob(j);
-      if (j.status !== "done" && j.status !== "error") setTimeout(tick, 1500);
+      if (j.status !== "done" && j.status !== "error") setTimeout(tick, 2000);
     };
     tick();
   };
 
   const statusText: Record<JobView["status"], string> = {
-    queued: "На опашка…",
+    uploading: "Качваме снимките…",
+    queued: "Започваме…",
     voice: "Записваме гласа…",
     rendering: "Сглобяваме видеото… (обикновено 20–60 секунди)",
     done: "Готово",
@@ -243,6 +284,28 @@ export default function Home() {
         <h1>{APP}</h1>
         <p>Снимки → видео за обявата за около минута</p>
       </header>
+
+      {needCode && (
+        <section className="card">
+          <label>
+            <span>Код за достъп</span>
+            <div className="row">
+              <input value={accessCode} onChange={(e) => setAccessCode(e.target.value.trim())} style={{ flex: 1 }} autoComplete="off" />
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  localStorage.setItem("accessCode", accessCode);
+                  setNeedCode(false);
+                  setError("");
+                }}
+              >
+                Запази
+              </button>
+            </div>
+          </label>
+        </section>
+      )}
 
       <section className="card">
         <details open={agencyOpen} onToggle={(e) => setAgencyOpen((e.target as HTMLDetailsElement).open)}>
@@ -423,7 +486,6 @@ export default function Home() {
             <div className="progress"><div /></div>
             <p className="muted">
               {statusText[job!.status]}
-              {job!.position && job!.position > 1 ? ` Пред вас има ${job!.position - 1}.` : ""}
             </p>
           </>
         )}
@@ -434,7 +496,7 @@ export default function Home() {
             <div>
               <p className="ok">Готово: {job.durationSec?.toFixed(0)} сек., 1080×1920.</p>
               {job.warnings.map((w) => <p key={w} className="warn">{w}</p>)}
-              <a className="btn primary" href={`${job.videoUrl}?download=1`}>Изтегли MP4</a>
+              <a className="btn primary" href={job.downloadUrl ?? job.videoUrl}>Изтегли MP4</a>
               <div className="howto">
                 <p><strong>Как да го добавите към обявата</strong></p>
                 <ol>

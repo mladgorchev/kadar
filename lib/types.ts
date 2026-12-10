@@ -43,16 +43,3 @@ export interface RenderRequest {
   logoPath: string | null;
   showTag: boolean; // "Създадено с …" on the end card (free videos)
 }
-
-export type JobStatus = "queued" | "voice" | "rendering" | "done" | "error";
-
-export interface Job {
-  id: string;
-  status: JobStatus;
-  createdAt: number;
-  error?: string;
-  videoPath?: string;
-  durationSec?: number;
-  voiceProvider?: string;
-  warnings: string[];
-}

@@ -51,13 +51,32 @@ export function groupWords(words: WordTiming[], maxWords = 4, maxChars = 26): Wo
   return cues;
 }
 
+/** A line of fixed on-screen text (price, facts, end card), drawn by libass like the subtitles. */
+export interface Overlay {
+  start: number;
+  end: number;
+  text: string;
+  y: number; // top of the text, in pixels
+  size: number;
+  bold?: boolean;
+  opacity?: number; // 0..1
+}
+
+function overlayLine(o: Overlay, width: number): string {
+  const alpha = Math.round((1 - (o.opacity ?? 1)) * 255)
+    .toString(16)
+    .padStart(2, "0")
+    .toUpperCase();
+  const tags = `{\\an8\\pos(${Math.round(width / 2)},${Math.round(o.y)})\\fs${o.size}\\b${o.bold ? 1 : 0}\\1a&H${alpha}&\\fad(400,0)}`;
+  return `Dialogue: 1,${ts(o.start)},${ts(o.end)},Overlay,,0,0,0,,${tags}${assText(o.text)}`;
+}
 /**
  * Karaoke-style ASS subtitles: each phrase appears when its first word is spoken,
- * and words fill with the highlight colour as they are said.
+ * and words fill with the highlight colour as they are said. Fixed overlay text goes in the same file.
  */
 export function buildAss(
   words: WordTiming[],
-  opts: { offset: number; highlight: string; width: number; height: number; marginV: number },
+  opts: { offset: number; highlight: string; width: number; height: number; marginV: number; overlays?: Overlay[] },
 ): string {
   const cues = groupWords(words);
   const lines: string[] = [];
@@ -89,10 +108,11 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Overlay,DejaVu Sans,60,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,8,0,0,0,1
 Style: Sub,DejaVu Sans,70,${assColor(opts.highlight)},&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,2,90,90,${opts.marginV},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-${lines.join("\n")}
+${[...(opts.overlays ?? []).filter((o) => o.text.trim()).map((o) => overlayLine(o, opts.width)), ...lines].join("\n")}
 `;
 }

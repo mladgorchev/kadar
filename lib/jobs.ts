@@ -1,95 +1,63 @@
-import { randomUUID } from "crypto";
 import { promises as fs } from "fs";
+import os from "os";
 import path from "path";
 import { renderVideo } from "./render";
+import { getStore, type JobRow } from "./store";
 import { synthesize } from "./tts";
-import type { Job, RenderRequest } from "./types";
 
-/**
- * In-memory job queue, one render at a time (renders take ~20–60 s and use all CPU).
- * Good enough for the prototype on a single server; swap for a real queue (e.g. a worker
- * reading from Postgres/Redis) when there is more than one machine.
- */
-const DATA_DIR = process.env.DATA_DIR || path.join(/*turbopackIgnore: true*/ process.cwd(), "data", "jobs");
+/** A render that hasn't finished after this long was cut off (Vercel stops functions at maxDuration). */
+export const STALE_AFTER_MS = 6 * 60 * 1000;
 
-type Store = { jobs: Map<string, Job>; queue: { job: Job; req: RenderRequest }[]; running: boolean };
-const g = globalThis as unknown as { __videoJobs?: Store };
-const store: Store = (g.__videoJobs ??= { jobs: new Map(), queue: [], running: false });
-
-export function jobDir(id: string): string {
-  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("bad job id");
-  return path.join(DATA_DIR, id);
-}
-
-export async function createJobDir(): Promise<{ id: string; dir: string }> {
-  const id = randomUUID();
-  const dir = jobDir(id);
-  await fs.mkdir(dir, { recursive: true });
-  return { id, dir };
-}
-
-export function enqueue(id: string, req: RenderRequest): Job {
-  const job: Job = { id, status: "queued", createdAt: Date.now(), warnings: [] };
-  store.jobs.set(id, job);
-  store.queue.push({ job, req });
-  void pump();
-  return job;
-}
-
-export function getJob(id: string): (Job & { position?: number }) | undefined {
-  const job = store.jobs.get(id);
-  if (!job) return undefined;
-  const pos = store.queue.findIndex((q) => q.job.id === id);
-  return pos >= 0 ? { ...job, position: pos + 1 } : job;
-}
-
-async function pump() {
-  if (store.running) return;
-  store.running = true;
+/** Download inputs, record the voice, render, upload the MP4. Runs inside one function call. */
+export async function processJob(id: string): Promise<void> {
+  const store = getStore();
+  const job = await store.getJob(id);
+  if (!job) return;
+  const work = await fs.mkdtemp(path.join(os.tmpdir(), `kadar-${id.slice(0, 8)}-`));
+  const warnings: string[] = [];
   try {
-    while (store.queue.length) {
-      const { job, req } = store.queue.shift()!;
-      const dir = jobDir(job.id);
-      try {
-        job.status = "voice";
-        const voice = await synthesize(req.script, req.lang, dir);
-        job.voiceProvider = voice.provider;
-        if (voice.provider === "silent") job.warnings.push("Няма настроен глас (TTS): видеото е с музика и субтитри, без глас.");
-        else if (!voice.exactTimings) job.warnings.push("Времето на субтитрите е приблизително за този доставчик на глас.");
-        job.status = "rendering";
-        const out = path.join(dir, "video.mp4");
-        const res = await renderVideo(req, voice, dir, out);
-        job.videoPath = out;
-        job.durationSec = res.duration;
-        job.warnings.push(...res.warnings);
-        job.status = "done";
-      } catch (err) {
-        job.status = "error";
-        job.error = err instanceof Error ? err.message : String(err);
-        console.error(`[job ${job.id}]`, err);
-      }
+    const { input } = job;
+    const photoPaths: string[] = [];
+    for (const name of input.photos) {
+      const dest = path.join(work, name);
+      await store.download(id, name, dest);
+      photoPaths.push(dest);
     }
+    let logoPath: string | null = null;
+    if (input.logo) {
+      logoPath = path.join(work, input.logo);
+      await store.download(id, input.logo, logoPath).catch(() => {
+        logoPath = null;
+        warnings.push("Логото не беше намерено и е пропуснато.");
+      });
+    }
+
+    await store.updateJob(id, { status: "voice" });
+    const voice = await synthesize(input.script, input.lang, work);
+    if (voice.provider === "silent") warnings.push("Няма настроен глас (TTS): видеото е с музика и субтитри, без глас.");
+    else if (!voice.exactTimings) warnings.push("Времето на субтитрите е приблизително за този доставчик на глас.");
+
+    await store.updateJob(id, { status: "rendering", voice_provider: voice.provider });
+    const out = path.join(work, "video.mp4");
+    const res = await renderVideo(
+      { property: input.property, agency: input.agency, script: input.script, lang: input.lang, photoPaths, logoPath, showTag: input.showTag },
+      voice,
+      work,
+      out,
+    );
+    warnings.push(...res.warnings);
+    await store.uploadVideo(id, out);
+    await store.updateJob(id, { status: "done", duration_sec: res.duration, warnings });
+    await store.removeInputs(id, [...input.photos, ...(input.logo ? [input.logo] : [])]).catch(() => {});
+  } catch (err) {
+    console.error(`[job ${id}]`, err);
+    const msg = err instanceof Error ? err.message : String(err);
+    await store.updateJob(id, { status: "error", error: msg.slice(0, 2000), warnings }).catch(() => {});
   } finally {
-    store.running = false;
+    await fs.rm(work, { recursive: true, force: true }).catch(() => {});
   }
-  cleanupOld().catch(() => {});
 }
 
-/** Delete job folders older than a day so the disk doesn't fill up. */
-async function cleanupOld() {
-  const cutoff = Date.now() - 24 * 3600 * 1000;
-  let names: string[] = [];
-  try {
-    names = await fs.readdir(DATA_DIR);
-  } catch {
-    return;
-  }
-  for (const n of names) {
-    const p = path.join(DATA_DIR, n);
-    const st = await fs.stat(p).catch(() => null);
-    if (st && st.mtimeMs < cutoff) {
-      await fs.rm(p, { recursive: true, force: true });
-      store.jobs.delete(n);
-    }
-  }
+export function isStale(job: JobRow): boolean {
+  return ["queued", "voice", "rendering"].includes(job.status) && Date.now() - Date.parse(job.updated_at) > STALE_AFTER_MS;
 }

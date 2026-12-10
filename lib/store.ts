@@ -1,0 +1,215 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { promises as fs } from "fs";
+import path from "path";
+import type { Agency, Lang, Property } from "./types";
+
+/**
+ * Where jobs and files live.
+ *  - Supabase (production / Vercel): a `jobs` table + a private Storage bucket. The browser uploads
+ *    photos straight to Storage with signed URLs, so they never pass through Vercel's 4.5 MB body limit.
+ *  - Local (no Supabase env): data/jobs/<id>/ on disk, for running on your own machine.
+ */
+
+export type JobStatus = "uploading" | "queued" | "voice" | "rendering" | "done" | "error";
+
+export interface JobInput {
+  property: Property;
+  agency: Agency;
+  script: string;
+  lang: Lang;
+  photos: string[]; // file names, in display order
+  logo: string | null;
+  showTag: boolean;
+}
+
+export interface JobRow {
+  id: string;
+  status: JobStatus;
+  created_at: string;
+  updated_at: string;
+  error: string | null;
+  warnings: string[];
+  duration_sec: number | null;
+  voice_provider: string | null;
+  input: JobInput;
+}
+
+export interface UploadTarget {
+  name: string;
+  url: string;
+  method: "PUT";
+  headers: Record<string, string>;
+}
+
+export interface Store {
+  kind: "supabase" | "local";
+  createJob(id: string, input: JobInput): Promise<void>;
+  getJob(id: string): Promise<JobRow | null>;
+  updateJob(id: string, patch: Partial<Omit<JobRow, "id" | "created_at" | "input">>): Promise<void>;
+  uploadTargets(id: string, files: { name: string; contentType: string }[]): Promise<UploadTarget[]>;
+  listFiles(id: string): Promise<string[]>;
+  download(id: string, name: string, dest: string): Promise<void>;
+  uploadVideo(id: string, file: string): Promise<void>;
+  videoUrls(id: string): Promise<{ play: string; download: string }>;
+  removeInputs(id: string, names: string[]): Promise<void>;
+}
+
+const objectPath = (id: string, name: string) => `jobs/${id}/${name}`;
+
+// ---------------- Supabase ----------------
+
+class SupabaseStore implements Store {
+  kind = "supabase" as const;
+  private db: SupabaseClient;
+  private bucket: string;
+
+  constructor(url: string, key: string) {
+    this.db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    this.bucket = process.env.SUPABASE_BUCKET || "kadar";
+  }
+
+  private files() {
+    return this.db.storage.from(this.bucket);
+  }
+
+  async createJob(id: string, input: JobInput) {
+    const { error } = await this.db.from("jobs").insert({ id, status: "uploading", input, warnings: [] });
+    if (error) throw new Error(`Database: ${error.message}`);
+  }
+
+  async getJob(id: string) {
+    const { data, error } = await this.db.from("jobs").select("*").eq("id", id).maybeSingle();
+    if (error) throw new Error(`Database: ${error.message}`);
+    return (data as JobRow) ?? null;
+  }
+
+  async updateJob(id: string, patch: Partial<JobRow>) {
+    const { error } = await this.db.from("jobs").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) throw new Error(`Database: ${error.message}`);
+  }
+
+  async uploadTargets(id: string, files: { name: string; contentType: string }[]) {
+    return Promise.all(
+      files.map(async (f) => {
+        const { data, error } = await this.files().createSignedUploadUrl(objectPath(id, f.name));
+        if (error || !data) throw new Error(`Storage: ${error?.message ?? "no upload URL"}`);
+        // Same request supabase-js makes in uploadToSignedUrl for a raw body.
+        return {
+          name: f.name,
+          url: data.signedUrl,
+          method: "PUT" as const,
+          headers: { "content-type": f.contentType, "x-upsert": "false", "cache-control": "max-age=3600" },
+        };
+      }),
+    );
+  }
+
+  async listFiles(id: string) {
+    const { data, error } = await this.files().list(`jobs/${id}`, { limit: 100 });
+    if (error) throw new Error(`Storage: ${error.message}`);
+    return (data ?? []).map((f) => f.name);
+  }
+
+  async download(id: string, name: string, dest: string) {
+    const { data, error } = await this.files().download(objectPath(id, name));
+    if (error || !data) throw new Error(`Storage: could not download ${name}: ${error?.message}`);
+    await fs.writeFile(dest, Buffer.from(await data.arrayBuffer()));
+  }
+
+  async uploadVideo(id: string, file: string) {
+    const buf = await fs.readFile(file);
+    const { error } = await this.files().upload(objectPath(id, "video.mp4"), buf, { contentType: "video/mp4", upsert: true });
+    if (error) throw new Error(`Storage: could not save the video: ${error.message}`);
+  }
+
+  async videoUrls(id: string) {
+    const p = objectPath(id, "video.mp4");
+    const week = 7 * 24 * 3600;
+    const [play, dl] = await Promise.all([
+      this.files().createSignedUrl(p, week),
+      this.files().createSignedUrl(p, week, { download: `video-${id.slice(0, 8)}.mp4` }),
+    ]);
+    if (play.error || dl.error) throw new Error(`Storage: ${(play.error ?? dl.error)!.message}`);
+    return { play: play.data.signedUrl, download: dl.data.signedUrl };
+  }
+
+  async removeInputs(id: string, names: string[]) {
+    if (names.length) await this.files().remove(names.map((n) => objectPath(id, n)));
+  }
+}
+
+// ---------------- Local disk ----------------
+
+const LOCAL_DIR = process.env.DATA_DIR || path.join(/*turbopackIgnore: true*/ process.cwd(), "data", "jobs");
+
+export function localJobDir(id: string): string {
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("bad job id");
+  return path.join(LOCAL_DIR, id);
+}
+
+class LocalStore implements Store {
+  kind = "local" as const;
+  private rowFile = (id: string) => path.join(localJobDir(id), "job.json");
+
+  async createJob(id: string, input: JobInput) {
+    await fs.mkdir(localJobDir(id), { recursive: true });
+    const now = new Date().toISOString();
+    const row: JobRow = { id, status: "uploading", created_at: now, updated_at: now, error: null, warnings: [], duration_sec: null, voice_provider: null, input };
+    await fs.writeFile(this.rowFile(id), JSON.stringify(row));
+  }
+
+  async getJob(id: string) {
+    try {
+      return JSON.parse(await fs.readFile(this.rowFile(id), "utf8")) as JobRow;
+    } catch {
+      return null;
+    }
+  }
+
+  async updateJob(id: string, patch: Partial<JobRow>) {
+    const row = await this.getJob(id);
+    if (!row) throw new Error("job not found");
+    await fs.writeFile(this.rowFile(id), JSON.stringify({ ...row, ...patch, updated_at: new Date().toISOString() }));
+  }
+
+  async uploadTargets(id: string, files: { name: string; contentType: string }[]) {
+    return files.map((f) => ({
+      name: f.name,
+      url: `/api/local-upload/${id}/${f.name}`,
+      method: "PUT" as const,
+      headers: { "content-type": f.contentType },
+    }));
+  }
+
+  async listFiles(id: string) {
+    return fs.readdir(path.join(localJobDir(id), "in")).catch(() => []);
+  }
+
+  async download(id: string, name: string, dest: string) {
+    await fs.copyFile(path.join(localJobDir(id), "in", name), dest);
+  }
+
+  async uploadVideo(id: string, file: string) {
+    await fs.copyFile(file, path.join(localJobDir(id), "video.mp4"));
+  }
+
+  async videoUrls(id: string) {
+    return { play: `/api/jobs/${id}/video`, download: `/api/jobs/${id}/video?download=1` };
+  }
+
+  async removeInputs(id: string) {
+    await fs.rm(path.join(localJobDir(id), "in"), { recursive: true, force: true });
+  }
+}
+
+let store: Store | null = null;
+
+export function getStore(): Store {
+  if (store) return store;
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (url && key) store = new SupabaseStore(url, key);
+  else if (process.env.VERCEL) throw new Error("Supabase is not configured: set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Vercel.");
+  else store = new LocalStore();
+  return store;
+}

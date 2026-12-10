@@ -1,8 +1,8 @@
 import { existsSync, promises as fs } from "fs";
 import path from "path";
 import { factsLine, formatPrice, placeLine } from "./format";
-import { run } from "./proc";
-import { buildAss } from "./subtitles";
+import { FFMPEG, probeMedia, run } from "./proc";
+import { buildAss, type Overlay } from "./subtitles";
 import type { RenderRequest, VoiceResult } from "./types";
 
 export const W = 1080;
@@ -16,29 +16,8 @@ const MIN_PER_PHOTO = 2.2;
 
 export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME || "Kadar";
 
-const FONT_BOLD = firstExisting([
-  process.env.FONT_BOLD,
-  "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-  "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
-  "/Library/Fonts/Arial Bold.ttf",
-]);
-const FONT_REGULAR = firstExisting([
-  process.env.FONT_REGULAR,
-  "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-  "/usr/share/fonts/TTF/DejaVuSans.ttf",
-  "/Library/Fonts/Arial.ttf",
-]);
-
-function firstExisting(paths: (string | undefined)[]): string | null {
-  for (const p of paths) if (p && existsSync(p)) return p;
-  return null;
-}
-
-/** Font option for drawtext: a file if we found one, else let fontconfig resolve it. */
-function font(bold: boolean): string {
-  const f = bold ? FONT_BOLD : FONT_REGULAR;
-  return f ? `fontfile='${f}'` : `font='DejaVu Sans${bold ? " Bold" : ""}'`;
-}
+/** Bundled fonts (DejaVu, Cyrillic coverage), so text looks the same locally and on Vercel. */
+const FONTS_DIR = process.env.FONTS_DIR || path.join(/*turbopackIgnore: true*/ process.cwd(), "fonts");
 
 function ffColor(hex: string): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
@@ -57,10 +36,9 @@ function luminance(hex: string): number {
 }
 
 async function probeSize(file: string): Promise<{ w: number; h: number }> {
-  const out = await run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", file]);
-  const [w, h] = out.trim().split(",").map(Number);
-  if (!w || !h) throw new Error(`Could not read image size of ${path.basename(file)}`);
-  return { w, h };
+  const { width, height } = await probeMedia(file);
+  if (!width || !height) throw new Error(`Could not read image size of ${path.basename(file)}`);
+  return { w: width, h: height };
 }
 
 const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
@@ -143,6 +121,30 @@ async function pickMusic(): Promise<string | null> {
   }
 }
 
+const END_NAME_Y = { logo: 900, noLogo: 720 };
+
+/** All fixed text: price band during the slideshow, agency details on the end card. */
+function overlays(req: RenderRequest, pl: Plan): Overlay[] {
+  const showFrom = 0.3;
+  const showUntil = pl.slideshow - XFADE;
+  const endFrom = pl.slideshow - XFADE;
+  const endUntil = pl.total + 1;
+  const price = formatPrice(req.property.priceEur);
+  const nameY = req.logoPath ? END_NAME_Y.logo : END_NAME_Y.noLogo;
+  const o: Overlay[] = [
+    { start: showFrom, end: showUntil, text: price || req.property.type, y: 226, size: 92, bold: true },
+    { start: showFrom, end: showUntil, text: factsLine(req.property, req.lang), y: 390, size: 48 },
+    { start: showFrom, end: showUntil, text: placeLine(req.property), y: 460, size: 44, opacity: 0.9 },
+    { start: endFrom, end: endUntil, text: req.agency.name, y: nameY, size: 72, bold: true },
+    { start: endFrom, end: endUntil, text: req.lang === "bg" ? "За оглед:" : "Viewings:", y: nameY + 140, size: 50, opacity: 0.85 },
+    { start: endFrom, end: endUntil, text: req.agency.phone, y: nameY + 210, size: 96, bold: true },
+  ];
+  if (req.showTag) {
+    o.push({ start: endFrom, end: endUntil, text: req.lang === "bg" ? `Създадено с ${APP_NAME}` : `Made with ${APP_NAME}`, y: H - 260, size: 36, opacity: 0.75 });
+  }
+  return o;
+}
+
 export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDir: string, outFile: string): Promise<{ duration: number; warnings: string[] }> {
   const photos = req.photoPaths;
   if (!photos.length) throw new Error("No photos");
@@ -151,26 +153,11 @@ export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDi
   const brand = ffColor(req.agency.brandColor);
   const highlight = luminance(req.agency.brandColor) > 0.35 ? req.agency.brandColor : "#ffd54a";
 
-  // Text goes through files so we never have to escape it inside the filter graph.
-  const txt = async (name: string, value: string) => {
-    await fs.writeFile(path.join(workDir, name), value, "utf8");
-    return name;
-  };
-  const price = formatPrice(req.property.priceEur);
-  const facts = factsLine(req.property, req.lang);
   const place = placeLine(req.property);
-  await txt("t_price.txt", price || req.property.type || " ");
-  await txt("t_facts.txt", facts || " ");
-  await txt("t_place.txt", place || " ");
-  await txt("t_agency.txt", req.agency.name || " ");
-  await txt("t_phone.txt", req.agency.phone || " ");
-  await txt("t_cta.txt", req.lang === "bg" ? "За оглед:" : "Viewings:");
-  await txt("t_tag.txt", req.lang === "bg" ? `Създадено с ${APP_NAME}` : `Made with ${APP_NAME}`);
-
   const marginV = 560;
   await fs.writeFile(
     path.join(workDir, "subs.ass"),
-    buildAss(voice.words, { offset: VOICE_DELAY, highlight, width: W, height: H, marginV }),
+    buildAss(voice.words, { offset: VOICE_DELAY, highlight, width: W, height: H, marginV, overlays: overlays(req, pl) }),
     "utf8",
   );
 
@@ -204,17 +191,12 @@ export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDi
     last = out;
   }
 
-  // ---- Price / facts / place overlay on the slideshow ----
+  // ---- Bands behind the price / facts text (the text itself is in subs.ass) ----
   const showUntil = (pl.slideshow - XFADE).toFixed(2);
   const on = `enable='between(t,0.3,${showUntil})'`;
-  const fadeIn = "alpha='min(1,max(0,(t-0.3)/0.4))'";
   filters.push(
     `[${last}]drawbox=x=0:y=200:w=iw:h=170:color=${brand}@0.92:t=fill:${on},` +
-      `drawtext=${font(true)}:textfile=t_price.txt:fontsize=92:fontcolor=white:x=(w-text_w)/2:y=232:${fadeIn}:${on},` +
-      `drawbox=x=0:y=370:w=iw:h=${place ? 170 : 96}:color=black@0.55:t=fill:${on},` +
-      `drawtext=${font(false)}:textfile=t_facts.txt:fontsize=48:fontcolor=white:x=(w-text_w)/2:y=392:${fadeIn}:${on}` +
-      (place ? `,drawtext=${font(false)}:textfile=t_place.txt:fontsize=44:fontcolor=white@0.9:x=(w-text_w)/2:y=462:${fadeIn}:${on}` : "") +
-      `[show]`,
+      `drawbox=x=0:y=370:w=iw:h=${place ? 170 : 96}:color=black@0.55:t=fill:${on}[show]`,
   );
 
   // ---- Branded end card ----
@@ -230,17 +212,9 @@ export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDi
         `loop=loop=${Math.round(END_CARD * FPS)}:size=1:start=0,setpts=N/${FPS}/TB[logo]`,
     );
   }
-  const nameY = req.logoPath ? 900 : 720;
-  endChain +=
-    `,drawtext=${font(true)}:textfile=t_agency.txt:fontsize=72:fontcolor=white:x=(w-text_w)/2:y=${nameY}` +
-    `,drawtext=${font(false)}:textfile=t_cta.txt:fontsize=50:fontcolor=white@0.85:x=(w-text_w)/2:y=${nameY + 140}` +
-    `,drawtext=${font(true)}:textfile=t_phone.txt:fontsize=96:fontcolor=white:x=(w-text_w)/2:y=${nameY + 210}`;
-  if (req.showTag) {
-    endChain += `,drawtext=${font(false)}:textfile=t_tag.txt:fontsize=36:fontcolor=white@0.75:x=(w-text_w)/2:y=h-260`;
-  }
   endChain += `,fps=${FPS},settb=AVTB,setsar=1`;
   if (req.logoPath) {
-    filters.push(`${endChain}[endbase]`, `[endbase][logo]overlay=x=(W-w)/2:y=${nameY - 480}:shortest=1,format=yuv420p[end]`);
+    filters.push(`${endChain}[endbase]`, `[endbase][logo]overlay=x=(W-w)/2:y=${END_NAME_Y.logo - 480}:shortest=1,format=yuv420p[end]`);
   } else {
     filters.push(`${endChain},format=yuv420p[end]`);
   }
@@ -248,7 +222,7 @@ export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDi
   // ---- Slideshow → end card, then burn in subtitles ----
   filters.push(
     `[show][end]xfade=transition=fade:duration=${XFADE}:offset=${(pl.slideshow - XFADE).toFixed(3)}[joined]`,
-    `[joined]subtitles=subs.ass${FONT_REGULAR ? `:fontsdir='${path.dirname(FONT_REGULAR)}'` : ""}[vout]`,
+    `[joined]subtitles=subs.ass:fontsdir='${FONTS_DIR}'[vout]`,
   );
 
   // ---- Audio: voiceover over quiet music, music comes up on the end card ----
@@ -293,6 +267,6 @@ export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDi
     "-movflags", "+faststart",
     outFile,
   );
-  await run("ffmpeg", args, { cwd: workDir });
+  await run(FFMPEG, args, { cwd: workDir });
   return { duration: total, warnings: pl.warnings };
 }
