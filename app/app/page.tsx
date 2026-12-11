@@ -307,7 +307,8 @@ export default function Home() {
   };
 
   const words = script.trim() ? script.trim().split(/\s+/).length : 0;
-  const estSec = Math.round(words / 2.5);
+  // Whole video: voice at about 2.1 words a second (measured with ElevenLabs), plus the start and end card.
+  const estSec = words ? Math.round(words / 2.1 + 3.7) : 0;
 
   const render = async () => {
     setError("");
@@ -630,8 +631,8 @@ export default function Home() {
         </div>
         <textarea value={script} onChange={(e) => setScript(e.target.value)} rows={5} placeholder="Генерирайте текст от данните за имота или напишете свой." />
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <span className={estSec > 26 ? "warn" : "muted"}>
-            {words} думи / ≈{estSec} сек.{estSec > 26 ? " Дълго е: alo.bg приема видео до 30 сек." : ""}
+          <span className={estSec > 30 ? "warn" : "muted"}>
+            {words} думи / видео ≈{estSec} сек.{estSec > 30 ? " Дълго е: alo.bg приема видео до 30 сек. Съкратете до около 52 думи." : ""}
           </span>
           {scriptNote && <span className="muted">{scriptNote}</span>}
         </div>

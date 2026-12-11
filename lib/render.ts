@@ -10,6 +10,7 @@ export const H = 1920;
 const FPS = 30;
 const XFADE = 0.5; // crossfade between photos
 const END_CARD = 3.2; // seconds
+const MIN_END_CARD = 2.0; // shortened down to this to keep a slightly long video within 30 s
 const VOICE_DELAY = 0.4; // voice starts after the first frame settles
 const MAX_TOTAL = 30; // alo.bg accepts uploaded videos up to 30 s
 const MIN_PER_PHOTO = 2.2;
@@ -46,6 +47,7 @@ const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 export interface Plan {
   perPhoto: number;
   slideshow: number;
+  endCard: number;
   total: number;
   warnings: string[];
 }
@@ -54,10 +56,18 @@ export interface Plan {
 export function plan(photoCount: number, voiceDuration: number): Plan {
   const warnings: string[] = [];
   const n = photoCount;
-  let slideshow = Math.max(voiceDuration + VOICE_DELAY + 0.6, n * MIN_PER_PHOTO - (n - 1) * XFADE, 6);
-  const maxSlideshow = MAX_TOTAL - END_CARD + XFADE;
-  if (slideshow > maxSlideshow) {
-    if (voiceDuration + VOICE_DELAY > maxSlideshow) {
+  let endCard = END_CARD;
+  let tail = 0.6; // pause after the last word before the end card
+  // A voice a little too long: shorten the pause and the end card before giving up on 30 s.
+  const over = voiceDuration + VOICE_DELAY + tail + END_CARD - XFADE - MAX_TOTAL;
+  if (over > 0) {
+    tail = Math.max(0.3, tail - over);
+    endCard = Math.max(MIN_END_CARD, MAX_TOTAL - (voiceDuration + VOICE_DELAY + tail) + XFADE);
+  }
+  let slideshow = Math.max(voiceDuration + VOICE_DELAY + tail, n * MIN_PER_PHOTO - (n - 1) * XFADE, 6);
+  const maxSlideshow = MAX_TOTAL - endCard + XFADE;
+  if (slideshow > maxSlideshow + 1e-6) {
+    if (voiceDuration + VOICE_DELAY + tail > maxSlideshow + 1e-6) {
       warnings.push(
         `Гласът е ${voiceDuration.toFixed(1)} сек., затова видеото е над 30 сек. alo.bg приема качени видеа до 30 сек.: съкратете текста.`,
       );
@@ -68,8 +78,8 @@ export function plan(photoCount: number, voiceDuration: number): Plan {
   }
   // n clips of length d overlapping by XFADE: n*d - (n-1)*XFADE = slideshow
   const perPhoto = (slideshow + (n - 1) * XFADE) / n;
-  const total = slideshow + END_CARD - XFADE;
-  return { perPhoto, slideshow, total, warnings };
+  const total = slideshow + endCard - XFADE;
+  return { perPhoto, slideshow, endCard, total, warnings };
 }
 
 const MAX_ZOOM = 1.1;
@@ -219,7 +229,7 @@ export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDi
 
   // ---- Branded end card ----
   const endIdx = photos.length;
-  args.push("-f", "lavfi", "-t", END_CARD.toFixed(2), "-i", `color=c=${brand}:s=${W}x${H}:r=${FPS}`);
+  args.push("-f", "lavfi", "-t", pl.endCard.toFixed(2), "-i", `color=c=${brand}:s=${W}x${H}:r=${FPS}`);
   let endChain = `[${endIdx}:v]format=yuv420p`;
   let nextInput = endIdx + 1;
   if (req.logoPath) {
@@ -227,7 +237,7 @@ export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDi
     const logoIdx = nextInput++;
     filters.push(
       `[${logoIdx}:v]scale=640:420:force_original_aspect_ratio=decrease,format=rgba,` +
-        `loop=loop=${Math.round(END_CARD * FPS)}:size=1:start=0,settb=AVTB,setpts=N/${FPS}/TB[logo]`,
+        `loop=loop=${Math.round(pl.endCard * FPS)}:size=1:start=0,settb=AVTB,setpts=N/${FPS}/TB[logo]`,
     );
   }
   endChain += `,fps=${FPS},settb=AVTB,setsar=1`;

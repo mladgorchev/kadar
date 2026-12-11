@@ -2,11 +2,14 @@ import Anthropic from "@anthropic-ai/sdk";
 import { formatPrice, placeLine, vuv } from "./format";
 import type { Agency, Lang, Property } from "./types";
 
+/** Longest script that still fits a 30-second video at a calm pace (about 2.1 words a second). */
+const MAX_WORDS = 54;
+
 const SYSTEM_PROMPT = `You write voiceover scripts for short real estate listing videos in Bulgaria.
 The video is a slideshow of the real photos of one property, 20-30 seconds long, attached to a portal listing (imot.bg, alo.bg) or posted as a Reel/TikTok.
 
 Rules:
-- Write 50-70 words: about 22-26 seconds when read aloud at a calm pace.
+- Write 40-52 words, never more than 52: about 19-25 seconds when read aloud at a calm pace. The finished video must stay under 30 seconds.
 - Use only facts given in the property details. Never invent features, views, distances, renovations or condition. If a detail is missing, leave it out.
 - Say the price once, read naturally (e.g. "сто двайсет и пет хиляди евро" is fine, or digits).
 - Start with a hook that names the property type and place. End with a short call to action naming the agency and saying to call (do not read the phone number digit by digit; say "обадете се" / "call us").
@@ -42,27 +45,38 @@ export async function generateScript(
   const client = new Anthropic();
   const language = lang === "bg" ? "Bulgarian" : "English (for foreign buyers)";
   try {
-    const response = await client.beta.messages.create({
-      model: process.env.SCRIPT_MODEL || "claude-opus-5-5",
-      max_tokens: 4000,
-      output_config: { effort: "low" },
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      system: SYSTEM_PROMPT,
-      messages: [
-        {
-          role: "user",
-          content: `Write the voiceover script in ${language}.\n\nProperty details:\n${describe(p, agency)}`,
-        },
-      ],
-    });
-    if (response.stop_reason === "refusal") {
-      return { script: templateScript(p, agency, lang), source: "template", note: "AI не върна текст: използван е шаблонен текст." };
+    const messages: Anthropic.Beta.BetaMessageParam[] = [
+      { role: "user", content: `Write the voiceover script in ${language}.\n\nProperty details:\n${describe(p, agency)}` },
+    ];
+    let text = "";
+    // One retry if the script is too long for a 30-second video.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await client.beta.messages.create({
+        model: process.env.SCRIPT_MODEL || "claude-opus-5-5",
+        max_tokens: 4000,
+        output_config: { effort: "low" },
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        system: SYSTEM_PROMPT,
+        messages,
+      });
+      if (response.stop_reason === "refusal") {
+        if (text) break; // keep the first, longer script
+        return { script: templateScript(p, agency, lang), source: "template", note: "AI не върна текст: използван е шаблонен текст." };
+      }
+      const out = response.content
+        .map((b) => (b.type === "text" ? b.text : ""))
+        .join("")
+        .trim();
+      if (!out) break;
+      text = out;
+      const words = text.split(/\s+/).length;
+      if (words <= MAX_WORDS) break;
+      messages.push(
+        { role: "assistant", content: response.content },
+        { role: "user", content: `That is ${words} words, too long for a 30-second video. Rewrite it in at most ${MAX_WORDS - 4} words, keeping the same facts. Output only the script.` },
+      );
     }
-    const text = response.content
-      .map((b) => (b.type === "text" ? b.text : ""))
-      .join("")
-      .trim();
     if (!text) throw new Error("empty response");
     return { script: text, source: "claude" };
   } catch (err) {
