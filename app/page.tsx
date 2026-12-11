@@ -1,682 +1,179 @@
-"use client";
-
-import { useCallback, useEffect, useRef, useState } from "react";
-
-type Lang = "bg" | "en";
-
-interface Photo {
-  id: string;
-  blob: Blob;
-  url: string;
-}
-
-interface AgencyState {
-  name: string;
-  phone: string;
-  brandColor: string;
-  logoDataUrl: string | null;
-}
-
-interface JobView {
-  id: string;
-  status: "uploading" | "queued" | "voice" | "rendering" | "done" | "error";
-  error?: string;
-  warnings: string[];
-  durationSec?: number;
-  voiceProvider?: string;
-  videoUrl: string | null;
-  downloadUrl?: string | null;
-}
-
-class NeedsCode extends Error {}
+import type { Metadata } from "next";
+import { Logo } from "@/components/Logo";
+import "./landing.css";
 
 const APP = process.env.NEXT_PUBLIC_APP_NAME || "Ogledom";
-const MAX_PHOTOS = 15;
-const MAX_SIDE = 2400;
+// Contact details and the sample video come from env vars, so they can change without code.
+const EMAIL = process.env.CONTACT_EMAIL?.trim() ?? "";
+const PHONE = process.env.CONTACT_PHONE?.trim() ?? "";
+const DEMO = process.env.DEMO_VIDEO_URL?.trim() ?? "";
 
-const emptyProperty = {
-  title: "",
-  type: "",
-  city: "",
-  neighbourhood: "",
-  priceEur: "",
-  sizeM2: "",
-  rooms: "",
-  floor: "",
-  construction: "",
-  description: "",
+export const metadata: Metadata = {
+  title: `${APP} – видео за обявата ви за минута`,
+  description:
+    "Кратко вертикално видео за всяка обява: истинските снимки, глас на български, субтитри, цена и вашето лого. За alo.bg, imot.bg, Facebook, Instagram и TikTok.",
 };
 
-const TYPES = ["едностаен апартамент", "двустаен апартамент", "тристаен апартамент", "многостаен апартамент", "мезонет", "студио", "къща", "вила", "етаж от къща", "офис", "магазин", "парцел", "гараж"];
-const CONSTRUCTION = ["тухла", "панел", "ЕПК", "ПК", "гредоред", "монолит"];
+const mailto = EMAIL
+  ? `mailto:${EMAIL}?subject=${encodeURIComponent("Безплатно видео за обява")}&body=${encodeURIComponent(
+      "Здравейте,\n\nбих искал/а безплатно видео за тази обява:\n(поставете линка тук)\n\nАгенция:\nТелефон:\n",
+    )}`
+  : "";
+const tel = PHONE.replace(/[^\d+]/g, "");
+const viberNumber = tel.startsWith("+") ? tel : tel.startsWith("0") ? `+359${tel.slice(1)}` : tel;
+const ctaHref = mailto || "#contact";
 
-/** Downscale and re-encode on the device: smaller uploads on mobile data, EXIF rotation applied. */
-async function prepareImage(file: Blob): Promise<Blob> {
-  const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
-  const w = Math.round(bmp.width * scale);
-  const h = Math.round(bmp.height * scale);
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  canvas.getContext("2d")!.drawImage(bmp, 0, 0, w, h);
-  bmp.close();
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("encode failed"))), "image/jpeg", 0.88),
-  );
-}
+const STEPS = [
+  { n: 1, title: "Поставете линка", text: "Линк към обявата в alo.bg, или качете снимките и въведете данните сами." },
+  { n: 2, title: "Проверете данните", text: "Цена, площ, квартал, етаж и снимки се попълват сами. Пренаредете снимките, ако искате." },
+  { n: 3, title: "Изтеглете видеото", text: "След около минута: вертикално видео с глас, субтитри и вашето лого, плюс текст за публикуване." },
+];
 
-function dataUrlToBlob(dataUrl: string): Blob {
-  const [head, b64] = dataUrl.split(",");
-  const mime = /data:([^;]+)/.exec(head)?.[1] ?? "image/png";
-  const bin = atob(b64);
-  const arr = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-  return new Blob([arr], { type: mime });
-}
+const FEATURES = [
+  { t: "Само истинските снимки", d: "Анимираме снимките с плавно приближаване. Не добавяме и не „подобряваме“ нищо в имота." },
+  { t: "Глас на български", d: "Кратък текст за имота, прочетен с естествен глас. Може и на английски за чужди купувачи." },
+  { t: "Субтитри дума по дума", d: "Повечето хора гледат без звук. Субтитрите се появяват заедно с гласа." },
+  { t: "Цена и данни на екрана", d: "Цена, площ, стаи, етаж и квартал още от първата секунда." },
+  { t: "Вашата марка", d: "Лого, цвят и телефон за оглед в края на всяко видео." },
+  { t: "Текст с хаштагове", d: "Готово описание за Facebook, Instagram и TikTok, което се копира с едно докосване." },
+];
 
-export default function Home() {
-  const [agency, setAgency] = useState<AgencyState>({ name: "", phone: "", brandColor: "#1e5aa8", logoDataUrl: null });
-  const [property, setProperty] = useState(emptyProperty);
-  const [photos, setPhotos] = useState<Photo[]>([]);
-  const [lang, setLang] = useState<Lang>("bg");
-  const [script, setScript] = useState("");
-  const [scriptNote, setScriptNote] = useState("");
-  const [busyScript, setBusyScript] = useState(false);
-  const [job, setJob] = useState<JobView | null>(null);
-  const [error, setError] = useState("");
-  const [over, setOver] = useState(false);
-  const [agencyOpen, setAgencyOpen] = useState(true);
-  const [accessCode, setAccessCode] = useState("");
-  const [needCode, setNeedCode] = useState(false);
-  const [dragId, setDragId] = useState<string | null>(null);
-  const [importUrl, setImportUrl] = useState("");
-  const [importing, setImporting] = useState("");
-  const [importNotes, setImportNotes] = useState<string[]>([]);
-  const [importError, setImportError] = useState("");
-  const [caption, setCaption] = useState("");
-  const [captionNote, setCaptionNote] = useState("");
-  const [busyCaption, setBusyCaption] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
+const FAQ = [
+  { q: "Колко струва?", a: "Първите видеа са безплатни. После ще има пакети и месечен абонамент; ще ги обявим тук." },
+  { q: "Какво ми трябва?", a: "Линк към обява в alo.bg, или снимките на имота и основните данни. Нищо не се инсталира." },
+  { q: "Къде мога да го използвам?", a: "Видеото е вертикално (9:16), до около 30 секунди: за обявата в alo.bg и imot.bg, Reels, TikTok, Stories и Viber." },
+  { q: "Променяте ли снимките?", a: "Не. Използваме само реалните снимки на имота, без генерирани или „подобрени“ кадри." },
+];
 
-  // Agency profile lives in the browser until we add accounts.
-  useEffect(() => {
-    try {
-      setAccessCode(localStorage.getItem("accessCode") ?? "");
-      const saved = localStorage.getItem("agency");
-      if (saved) {
-        const a = JSON.parse(saved);
-        setAgency((cur) => ({ ...cur, ...a }));
-        if (a.name) setAgencyOpen(false); // returning agent: keep the profile folded away
-      }
-    } catch {}
-  }, []);
-  useEffect(() => {
-    try {
-      localStorage.setItem("agency", JSON.stringify(agency));
-    } catch {}
-  }, [agency]);
-
-  const setP = (k: keyof typeof emptyProperty) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-    setProperty((p) => ({ ...p, [k]: e.target.value }));
-
-  const addFiles = useCallback(async (files: FileList | File[]) => {
-    setError("");
-    const list = Array.from(files).filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
-    const added: Photo[] = [];
-    for (const f of list) {
-      try {
-        const blob = await prepareImage(f);
-        added.push({ id: crypto.randomUUID(), blob, url: URL.createObjectURL(blob) });
-      } catch {
-        setError(`Снимката „${f.name}“ не може да се отвори. Опитайте с JPEG или PNG.`);
-      }
-    }
-    setPhotos((ps) => {
-      const next = [...ps, ...added];
-      if (next.length > MAX_PHOTOS) setError(`Най-много ${MAX_PHOTOS} снимки. Добавени са първите ${MAX_PHOTOS}.`);
-      return next.slice(0, MAX_PHOTOS);
-    });
-  }, []);
-
-  const move = (i: number, d: number) =>
-    setPhotos((ps) => {
-      const j = i + d;
-      if (j < 0 || j >= ps.length) return ps;
-      const next = [...ps];
-      [next[i], next[j]] = [next[j], next[i]];
-      return next;
-    });
-  const makeCover = (i: number) => setPhotos((ps) => [ps[i], ...ps.filter((_, k) => k !== i)]);
-  const remove = (i: number) =>
-    setPhotos((ps) => {
-      URL.revokeObjectURL(ps[i].url);
-      return ps.filter((_, k) => k !== i);
-    });
-  const dropOn = (targetId: string) => {
-    if (!dragId || dragId === targetId) return;
-    setPhotos((ps) => {
-      const from = ps.findIndex((p) => p.id === dragId);
-      const to = ps.findIndex((p) => p.id === targetId);
-      const next = [...ps];
-      const [m] = next.splice(from, 1);
-      next.splice(to, 0, m);
-      return next;
-    });
-  };
-
-  const onLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    if (f.size > 2 * 1024 * 1024) return setError("Логото трябва да е под 2 MB.");
-    const reader = new FileReader();
-    reader.onload = () => setAgency((a) => ({ ...a, logoDataUrl: String(reader.result) }));
-    reader.readAsDataURL(f);
-  };
-
-  const payloadProperty = () => ({
-    ...property,
-    priceEur: property.priceEur ? Number(property.priceEur.replace(/\s/g, "").replace(",", ".")) : null,
-    sizeM2: property.sizeM2 ? Number(property.sizeM2.replace(",", ".")) : null,
-  });
-  const payloadAgency = () => ({ name: agency.name, phone: agency.phone, brandColor: agency.brandColor });
-
-  /** fetch() to our API with the access code; a 401 asks the user for the code. */
-  const api = async (url: string, init: RequestInit = {}) => {
-    const res = await fetch(url, { ...init, headers: { ...(init.headers ?? {}), "x-access-code": accessCode } });
-    if (res.status === 401) {
-      setNeedCode(true);
-      throw new NeedsCode("Въведете кода за достъп горе и опитайте отново.");
-    }
-    return res;
-  };
-
-  /** Fill the form from a listing link: its facts, then its photos (through our proxy, resized like uploads). */
-  const importListing = async () => {
-    if (!importUrl.trim()) return;
-    setImportError("");
-    setImportNotes([]);
-    setImporting("Четем обявата…");
-    try {
-      const res = await api("/api/import", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: importUrl }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Грешка");
-
-      setProperty({ ...emptyProperty, ...data.property });
-      setScript("");
-      setScriptNote("");
-      setCaption("");
-      setCaptionNote("");
-      setJob(null);
-
-      const urls: string[] = data.photos.slice(0, MAX_PHOTOS);
-      const blobs: (Blob | null)[] = new Array(urls.length).fill(null);
-      let next = 0;
-      let done = 0;
-      setImporting(`Сваляме снимките… 0/${urls.length}`);
-      const worker = async () => {
-        while (next < urls.length) {
-          const i = next++;
-          try {
-            const r = await api(`/api/import/photo?url=${encodeURIComponent(urls[i])}`);
-            if (r.ok) blobs[i] = await prepareImage(await r.blob());
-          } catch (e) {
-            if (e instanceof NeedsCode) throw e;
-          }
-          setImporting(`Сваляме снимките… ${++done}/${urls.length}`);
-        }
-      };
-      await Promise.all([worker(), worker(), worker()]);
-
-      const got = blobs.filter((b): b is Blob => !!b);
-      setPhotos((ps) => {
-        ps.forEach((p) => URL.revokeObjectURL(p.url));
-        return got.map((blob) => ({ id: crypto.randomUUID(), blob, url: URL.createObjectURL(blob) }));
-      });
-
-      const notes: string[] = [`Внесени са данните и ${got.length} снимки от ${data.source}. Проверете ги, преди да създадете видеото.`];
-      if (data.photos.length > MAX_PHOTOS) notes.push(`Обявата има ${data.photos.length} снимки: взети са първите ${MAX_PHOTOS}. Махнете или пренаредете снимките по желание.`);
-      if (got.length < urls.length) notes.push(`${urls.length - got.length} снимки не можаха да бъдат свалени.`);
-      if (data.advertiser) notes.push(`Обява от: ${data.advertiser}. Ако правите видеото за тази агенция, сменете името, телефона и логото горе.`);
-      setImportNotes([...notes, ...data.notes]);
-    } catch (e) {
-      setImportError(e instanceof NeedsCode ? e.message : `Обявата не беше внесена: ${e instanceof Error ? e.message : e}`);
-    } finally {
-      setImporting("");
-    }
-  };
-
-  const genScript = async () => {
-    setBusyScript(true);
-    setScriptNote("");
-    setError("");
-    try {
-      const res = await api("/api/script", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ property: payloadProperty(), agency: payloadAgency(), lang }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Грешка");
-      setScript(data.script);
-      if (data.note) setScriptNote(data.note);
-    } catch (e) {
-      setError(e instanceof NeedsCode ? e.message : `Текстът не беше генериран: ${e instanceof Error ? e.message : e}`);
-    } finally {
-      setBusyScript(false);
-    }
-  };
-
-  const genCaption = async () => {
-    setBusyCaption(true);
-    setCaptionNote("");
-    setCopied(false);
-    try {
-      const res = await api("/api/caption", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ property: payloadProperty(), agency: payloadAgency(), lang }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Грешка");
-      setCaption(data.caption);
-      if (data.note) setCaptionNote(data.note);
-    } catch (e) {
-      setCaptionNote(e instanceof NeedsCode ? e.message : `Текстът не беше генериран: ${e instanceof Error ? e.message : e}`);
-    } finally {
-      setBusyCaption(false);
-    }
-  };
-
-  const copyCaption = async () => {
-    try {
-      await navigator.clipboard.writeText(caption);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCaptionNote("Копирането не успя: маркирайте текста и го копирайте ръчно.");
-    }
-  };
-
-  const words = script.trim() ? script.trim().split(/\s+/).length : 0;
-  const estSec = Math.round(words / 2.5);
-
-  const render = async () => {
-    setError("");
-    if (!photos.length) return setError("Добавете поне една снимка.");
-    if (!script.trim()) return setError("Генерирайте или напишете текст за видеото.");
-    const logo = agency.logoDataUrl ? dataUrlToBlob(agency.logoDataUrl) : null;
-    setJob({ id: "", status: "uploading", warnings: [], videoUrl: null });
-    try {
-      // 1. Create the job; the server returns one signed upload URL per file.
-      const res = await api("/api/jobs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          data: { property: payloadProperty(), agency: payloadAgency(), script, lang },
-          photos: photos.map((p) => ({ type: p.blob.type, size: p.blob.size })),
-          logo: logo ? { type: logo.type, size: logo.size } : null,
-        }),
-      });
-      const created = await res.json();
-      if (!res.ok) throw new Error(created.error || "Грешка");
-
-      // 2. Upload the photos straight to storage, three at a time.
-      const blobs = [...photos.map((p) => p.blob), ...(logo ? [logo] : [])];
-      const uploads: { url: string; method: string; headers: Record<string, string> }[] = created.uploads;
-      let next = 0;
-      const worker = async () => {
-        while (next < uploads.length) {
-          const i = next++;
-          const u = uploads[i];
-          const r = await fetch(u.url, { method: u.method, headers: u.headers, body: blobs[i] });
-          if (!r.ok) throw new Error(`качването на файл ${i + 1} не успя (${r.status})`);
-        }
-      };
-      await Promise.all([worker(), worker(), worker()]);
-
-      // 3. Start the render, then poll for the result.
-      const started = await api(`/api/jobs/${created.id}/start`, { method: "POST" });
-      const st = await started.json();
-      if (!started.ok) throw new Error(st.error || "Грешка");
-      poll(created.id);
-    } catch (e) {
-      setJob(null);
-      setError(e instanceof NeedsCode ? e.message : `Видеото не беше създадено: ${e instanceof Error ? e.message : e}`);
-    }
-  };
-
-  const poll = (id: string) => {
-    const tick = async () => {
-      const res = await fetch(`/api/jobs/${id}`);
-      if (!res.ok) {
-        setJob(null);
-        return setError("Задачата не е намерена. Опитайте отново.");
-      }
-      const j: JobView = await res.json();
-      setJob(j);
-      if (j.status !== "done" && j.status !== "error") setTimeout(tick, 2000);
-    };
-    tick();
-  };
-
-  const statusText: Record<JobView["status"], string> = {
-    uploading: "Качваме снимките…",
-    queued: "Започваме…",
-    voice: "Записваме гласа…",
-    rendering: "Сглобяваме видеото… (обикновено 20–60 секунди)",
-    done: "Готово",
-    error: "Грешка",
-  };
-
-  const rendering = !!job && job.status !== "done" && job.status !== "error";
-
+export default function Landing() {
   return (
-    <>
+    <div className="lp">
       <header className="site">
         <div className="site-inner">
-          <a className="brand" href="/" aria-label={APP}>
-            <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
-              <path d="M4 14.5 16 4l12 10.5V28H4z" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round" />
-              <path d="M13 12.5v9l7.5-4.5z" fill="var(--accent)" />
-            </svg>
-            <span>{APP.toLowerCase()}</span>
-          </a>
-          <button type="button" className="ghost" onClick={() => { setAgencyOpen(true); document.getElementById("agency")?.scrollIntoView({ behavior: "smooth" }); }}>
-            {agency.name || "Профил на агенцията"}
-          </button>
+          <Logo name={APP} />
+          <nav className="lp-nav">
+            <a href="#how">Как работи</a>
+            <a href="#features">Какво получавате</a>
+            <a href="#faq">Въпроси</a>
+            <a className="btn" href="/app">Вход</a>
+          </nav>
         </div>
       </header>
 
-      <section className="hero">
-        <div className="hero-inner">
-          <h1>Видео за обявата за минута</h1>
-          <p>Поставете линк към обявата или качете снимките. Получавате вертикално видео с глас, субтитри и вашата марка.</p>
-          <form
-            className="panel"
-            onSubmit={(e) => {
-              e.preventDefault();
-              importListing();
-            }}
-          >
-            <div className="tabs" role="tablist">
-              <span className="tab on" role="tab" aria-selected="true">От обява в alo.bg</span>
-              <a className="tab" href="#property">Ръчно</a>
+      <section className="lp-hero">
+        <div className="lp-hero-inner">
+          <div className="lp-hero-text">
+            <p className="lp-kicker">За брокери и агенции за недвижими имоти</p>
+            <h1>Видео за обявата ви за минута</h1>
+            <p className="lp-lead">
+              Поставете линка към обявата. Получавате кратко вертикално видео от истинските снимки, с глас на български,
+              субтитри, цена и вашето лого.
+            </p>
+            <div className="lp-actions">
+              <a className="btn cta big" href={ctaHref}>Поискайте безплатно видео</a>
+              <a className="btn ghost-light big" href="#example">Вижте пример</a>
             </div>
-            <div className="panel-body">
-              <input
-                value={importUrl}
-                onChange={(e) => setImportUrl(e.target.value)}
-                type="url"
-                inputMode="url"
-                placeholder="Поставете линк: https://www.alo.bg/…"
-                aria-label="Линк към обявата в alo.bg"
-                disabled={!!importing}
-              />
-              <button type="submit" className="primary" disabled={!!importing || !importUrl.trim()}>
-                {importing ? "Внасяме…" : "Попълни от обявата"}
-              </button>
-            </div>
-            {(importing || importError || importNotes.length > 0) && (
-              <div className="panel-notes">
-                {importing && <p className="muted">{importing}</p>}
-                {importError && <p className="err">{importError}</p>}
-                {importNotes.map((n) => <p key={n} className="muted">{n}</p>)}
-              </div>
-            )}
-          </form>
-        </div>
-      </section>
-
-      <main className="wrap">
-
-      {needCode && (
-        <section className="card">
-          <label>
-            <span>Код за достъп</span>
-            <div className="row">
-              <input value={accessCode} onChange={(e) => setAccessCode(e.target.value.trim())} style={{ flex: 1 }} autoComplete="off" />
-              <button
-                type="button"
-                className="primary"
-                onClick={() => {
-                  localStorage.setItem("accessCode", accessCode);
-                  setNeedCode(false);
-                  setError("");
-                }}
-              >
-                Запази
-              </button>
-            </div>
-          </label>
-        </section>
-      )}
-
-      <section className="card" id="agency">
-        <details open={agencyOpen} onToggle={(e) => setAgencyOpen((e.target as HTMLDetailsElement).open)}>
-          <summary>
-            Агенция{agency.name ? `: ${agency.name}` : ""} <span className="muted">(запазва се на това устройство)</span>
-          </summary>
-          <div className="grid" style={{ marginTop: 12 }}>
-            <label>
-              <span>Име на агенцията</span>
-              <input value={agency.name} onChange={(e) => setAgency({ ...agency, name: e.target.value })} placeholder="напр. Морски Имоти" />
-            </label>
-            <label>
-              <span>Телефон</span>
-              <input value={agency.phone} onChange={(e) => setAgency({ ...agency, phone: e.target.value })} inputMode="tel" placeholder="0888 123 456" />
-            </label>
-            <label>
-              <span>Цвят на марката</span>
-              <input type="color" value={agency.brandColor} onChange={(e) => setAgency({ ...agency, brandColor: e.target.value })} />
-            </label>
-            <label>
-              <span>Лого (PNG с прозрачен фон е най-добре)</span>
-              <div className="row">
-                <input type="file" accept="image/png,image/jpeg,image/webp" onChange={onLogo} style={{ flex: 1 }} />
-                {agency.logoDataUrl && (
-                  <>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img className="logo-preview" src={agency.logoDataUrl} alt="Лого" />
-                    <button type="button" onClick={() => setAgency({ ...agency, logoDataUrl: null })}>Махни</button>
-                  </>
-                )}
-              </div>
-            </label>
+            <p className="lp-note">Първите видеа са безплатни. Без регистрация.</p>
           </div>
-        </details>
-      </section>
-
-      <section className="card" id="property">
-        <h2><span className="step">1</span>Имот</h2>
-        <div className="grid">
-          <label className="full">
-            <span>Заглавие</span>
-            <input value={property.title} onChange={setP("title")} placeholder="напр. Тристаен апартамент до Морската градина" />
-          </label>
-          <label>
-            <span>Вид имот</span>
-            <input list="types" value={property.type} onChange={setP("type")} placeholder="тристаен апартамент" />
-            <datalist id="types">{TYPES.map((t) => <option key={t} value={t} />)}</datalist>
-          </label>
-          <label>
-            <span>Цена (EUR)</span>
-            <input value={property.priceEur} onChange={setP("priceEur")} inputMode="decimal" placeholder="168000" />
-          </label>
-          <label>
-            <span>Град</span>
-            <input value={property.city} onChange={setP("city")} placeholder="Бургас" />
-          </label>
-          <label>
-            <span>Квартал</span>
-            <input value={property.neighbourhood} onChange={setP("neighbourhood")} placeholder="Лазур" />
-          </label>
-          <label>
-            <span>Площ (м²)</span>
-            <input value={property.sizeM2} onChange={setP("sizeM2")} inputMode="decimal" placeholder="92" />
-          </label>
-          <label>
-            <span>Стаи</span>
-            <input value={property.rooms} onChange={setP("rooms")} placeholder="3-стаен" />
-          </label>
-          <label>
-            <span>Етаж</span>
-            <input value={property.floor} onChange={setP("floor")} placeholder="4 от 8" />
-          </label>
-          <label>
-            <span>Строителство</span>
-            <input list="constr" value={property.construction} onChange={setP("construction")} placeholder="тухла" />
-            <datalist id="constr">{CONSTRUCTION.map((t) => <option key={t} value={t} />)}</datalist>
-          </label>
-          <label className="full">
-            <span>Кратко описание (само факти: изложение, тераси, обзавеждане…)</span>
-            <textarea value={property.description} onChange={setP("description")} rows={3} />
-          </label>
+          <div className="lp-hero-media" id="example">
+            <Phone />
+          </div>
         </div>
       </section>
 
-      <section className="card">
-        <h2><span className="step">2</span>Снимки <span className="muted">({photos.length}/{MAX_PHOTOS}, първата е корица)</span></h2>
-        <div
-          className={`drop${over ? " over" : ""}`}
-          onClick={() => fileInput.current?.click()}
-          onDragOver={(e) => {
-            if (e.dataTransfer.types.includes("Files")) {
-              e.preventDefault();
-              setOver(true);
-            }
-          }}
-          onDragLeave={() => setOver(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setOver(false);
-            if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
-          }}
-        >
-          Пуснете снимките тук или <u>изберете от устройството</u>
-          <div className="muted">Най-добре 6–10 снимки. Използваме само реалните снимки, без промени.</div>
+      <section className="lp-section" id="how">
+        <div className="lp-inner">
+          <h2>Как работи</h2>
+          <div className="lp-steps">
+            {STEPS.map((s) => (
+              <div className="lp-step" key={s.n}>
+                <span className="lp-step-n">{s.n}</span>
+                <h3>{s.title}</h3>
+                <p>{s.text}</p>
+              </div>
+            ))}
+          </div>
         </div>
-        <input
-          ref={fileInput}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          onChange={(e) => {
-            if (e.target.files) addFiles(e.target.files);
-            e.target.value = "";
-          }}
-        />
-        {photos.length > 0 && (
-          <div className="thumbs">
-            {photos.map((p, i) => (
-              <div
-                key={p.id}
-                className={`thumb${dragId === p.id ? " dragging" : ""}`}
-                draggable
-                onDragStart={() => setDragId(p.id)}
-                onDragEnd={() => setDragId(null)}
-                onDragOver={(e) => dragId && e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  dropOn(p.id);
-                }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.url} alt={`Снимка ${i + 1}`} />
-                {i === 0 && <span className="badge">Корица</span>}
-                <span className="num">{i + 1}</span>
-                <div className="tools">
-                  <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Наляво">←</button>
-                  {i > 0 && <button type="button" onClick={() => makeCover(i)} title="Направи корица">★</button>}
-                  <button type="button" onClick={() => move(i, 1)} disabled={i === photos.length - 1} aria-label="Надясно">→</button>
-                  <button type="button" onClick={() => remove(i)} aria-label="Премахни">✕</button>
+      </section>
+
+      <section className="lp-section alt" id="features">
+        <div className="lp-inner">
+          <h2>Какво получавате</h2>
+          <div className="lp-grid">
+            {FEATURES.map((f) => (
+              <div className="lp-card" key={f.t}>
+                <span className="lp-check" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" width="18" height="18"><path d="m5 10.5 3.2 3.2L15 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </span>
+                <div>
+                  <h3>{f.t}</h3>
+                  <p>{f.d}</p>
                 </div>
               </div>
             ))}
           </div>
-        )}
-      </section>
-
-      <section className="card">
-        <h2><span className="step">3</span>Текст за гласа</h2>
-        <div className="row" style={{ marginBottom: 10 }}>
-          <div className="seg" role="group" aria-label="Език">
-            <button type="button" className={lang === "bg" ? "on" : ""} onClick={() => setLang("bg")}>Български</button>
-            <button type="button" className={lang === "en" ? "on" : ""} onClick={() => setLang("en")}>English</button>
-          </div>
-          <button type="button" onClick={genScript} disabled={busyScript}>
-            {busyScript ? "Пишем…" : script ? "Нов вариант" : "Генерирай текст"}
-          </button>
-        </div>
-        <textarea value={script} onChange={(e) => setScript(e.target.value)} rows={5} placeholder="Генерирайте текст от данните за имота или напишете свой." />
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <span className={estSec > 26 ? "warn" : "muted"}>
-            {words} думи / ≈{estSec} сек.{estSec > 26 ? " Дълго е: alo.bg приема видео до 30 сек." : ""}
-          </span>
-          {scriptNote && <span className="muted">{scriptNote}</span>}
         </div>
       </section>
 
-      <section className="card">
-        <h2><span className="step">4</span>Видео</h2>
-        <div className="row">
-          <button type="button" className="primary" onClick={render} disabled={rendering}>
-            {rendering ? "Създаваме…" : job?.status === "done" ? "Създай отново" : "Създай видео (вертикално 9:16)"}
-          </button>
+      <section className="lp-section" id="faq">
+        <div className="lp-inner narrow">
+          <h2>Често задавани въпроси</h2>
+          {FAQ.map((f) => (
+            <details className="lp-faq" key={f.q}>
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+            </details>
+          ))}
         </div>
-        {error && <p className="err">{error}</p>}
-        {rendering && (
-          <>
-            <div className="progress"><div /></div>
-            <p className="muted">
-              {statusText[job!.status]}
-            </p>
-          </>
-        )}
-        {job?.status === "error" && <p className="err">Видеото не беше създадено: {job.error}</p>}
-        {job?.status === "done" && job.videoUrl && (
-          <div className="result" style={{ marginTop: 12 }}>
-            <video src={job.videoUrl} controls playsInline />
-            <div>
-              <p className="ok">Готово: {job.durationSec?.toFixed(0)} сек., 1080×1920.</p>
-              {job.warnings.map((w) => <p key={w} className="warn">{w}</p>)}
-              <a className="btn primary" href={job.downloadUrl ?? job.videoUrl}>Изтегли MP4</a>
-              <div className="caption">
-                <p><strong>Текст за публикуване</strong> <span className="muted">(Facebook, Instagram, TikTok)</span></p>
-                {caption ? (
-                  <>
-                    <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={11} aria-label="Текст за публикуване" />
-                    <div className="row">
-                      <button type="button" className="primary" onClick={copyCaption}>{copied ? "Копирано" : "Копирай"}</button>
-                      <button type="button" onClick={genCaption} disabled={busyCaption}>{busyCaption ? "Пишем…" : "Нов вариант"}</button>
-                    </div>
-                  </>
-                ) : (
-                  <button type="button" onClick={genCaption} disabled={busyCaption}>
-                    {busyCaption ? "Пишем…" : "Генерирай текст с хаштагове"}
-                  </button>
-                )}
-                {captionNote && <p className="muted">{captionNote}</p>}
-              </div>
-              <div className="howto">
-                <p><strong>Как да го добавите към обявата</strong></p>
-                <ol>
-                  <li><strong>alo.bg:</strong> редактирайте обявата и качете файла като видео (до 30 сек.), или го качете в YouTube и поставете линка – показва се в галерията със снимки.</li>
-                  <li><strong>imot.bg:</strong> добавете видеото към обявата. imot.bg избира най-добрите обяви с видео и ги публикува в своите Facebook, TikTok, Instagram и YouTube.</li>
-                  <li><strong>Reels / TikTok / Stories:</strong> форматът е вертикален и е готов за качване.</li>
-                </ol>
-              </div>
+      </section>
+
+      <section className="lp-contact" id="contact">
+        <div className="lp-inner narrow center">
+          <h2>Искате ли безплатно видео за ваша обява?</h2>
+          <p>Пратете ни линк към обявата. Ще ви изпратим готовото видео, обикновено в същия ден.</p>
+          {EMAIL || PHONE ? (
+            <div className="lp-actions center">
+              {EMAIL && <a className="btn cta big" href={mailto}>Пишете ни: {EMAIL}</a>}
+              {PHONE && <a className="btn ghost-light big" href={`tel:${tel}`}>Обадете се: {PHONE}</a>}
+              {PHONE && <a className="btn ghost-light big" href={`viber://chat?number=${encodeURIComponent(viberNumber)}`}>Viber</a>}
             </div>
-          </div>
-        )}
+          ) : (
+            <p className="lp-note">Контактите ще бъдат добавени скоро.</p>
+          )}
+        </div>
       </section>
-    </main>
-    </>
+
+      <footer className="lp-footer">
+        <div className="lp-inner">
+          <Logo name={APP} />
+          <span>© {new Date().getFullYear()} {APP}</span>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+/** Phone frame with the sample video, or an illustration of a video frame until one is set. */
+function Phone() {
+  return (
+    <div className="lp-phone">
+      {DEMO ? (
+        <video src={DEMO} autoPlay muted loop playsInline controls />
+      ) : (
+        <div className="lp-mock" role="img" aria-label="Илюстрация на кадър от видео">
+          <div className="lp-mock-price">168 000 €</div>
+          <div className="lp-mock-facts">
+            91 м²  /  3-стаен  /  ет. 2
+            <br />
+            Южен, Пловдив
+          </div>
+          <div className="lp-mock-photo" />
+          <div className="lp-mock-sub">
+            тристаен <b>апартамент</b>
+          </div>
+          <span className="lp-mock-tag">Илюстрация</span>
+        </div>
+      )}
+    </div>
   );
 }

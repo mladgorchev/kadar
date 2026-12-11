@@ -1,13 +1,17 @@
 :root {
-  --bg: #f2f4f7;
+  --bg: #f3f6f4;
   --card: #fff;
-  --ink: #1b232e;
-  --navy: #1b232e;
-  --navy-2: #2c3949;
+  --ink: #14231c;
+  --navy: #0e3b2c;   /* dark green: headers, primary buttons in the app */
+  --navy-2: #175440;
+  --green: #1f9d63;
+  --green-soft: #e7f4ec;
+  --orange: #f08a24; /* only for the main call to action */
+  --orange-2: #d9761a;
   --muted: #5d6675;
-  --line: #d4d9e1;
-  --line-soft: #e6e9ee;
-  --accent: #19b37b;
+  --line: #d3dbd6;
+  --line-soft: #e4eae6;
+  --accent: #1f9d63;
   --accent-ink: #fff;
   --ok: #157f3b;
   --warn: #9a5b00;
@@ -36,14 +40,14 @@ button.ghost:hover { border-color: var(--navy); }
 /* ---------- Hero with the link panel ---------- */
 .hero {
   background:
-    radial-gradient(1200px 400px at 85% -10%, rgba(25, 179, 123, 0.28), transparent 60%),
-    linear-gradient(135deg, #16202b 0%, #24344a 100%);
+    radial-gradient(1200px 400px at 85% -10%, rgba(31, 157, 99, 0.45), transparent 60%),
+    linear-gradient(135deg, #0b2f23 0%, #124a37 100%);
   color: #fff;
   padding: 56px 20px 0;
 }
 .hero-inner { max-width: 1080px; margin: 0 auto; text-align: center; }
 .hero h1 { font-size: clamp(1.9rem, 4.5vw, 2.6rem); line-height: 1.15; margin: 0 0 10px; letter-spacing: -0.02em; }
-.hero-inner > p { margin: 0 auto 32px; max-width: 620px; font-size: 1.05rem; color: #d7dde6; }
+.hero-inner > p { margin: 0 auto 32px; max-width: 620px; font-size: 1.05rem; color: #d5e6dc; }
 .panel { text-align: left; max-width: 900px; margin: 0 auto; transform: translateY(40px); }
 .tabs { display: flex; }
 .tab { background: rgba(255, 255, 255, 0.14); color: #fff; padding: 12px 18px; font-size: 0.9rem; font-weight: 600; text-decoration: none; }
@@ -170,3 +174,6 @@ details summary .muted { font-weight: 400; }
 .caption { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line-soft); }
 .caption p { margin: 0 0 8px; }
 .caption textarea { margin-bottom: 10px; font-size: 0.95rem; line-height: 1.5; }
+
+button.cta, .btn.cta { background: var(--orange); border-color: var(--orange); color: #fff; }
+button.cta:hover:not(:disabled), .btn.cta:hover { background: var(--orange-2); border-color: var(--orange-2); }

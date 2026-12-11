@@ -25,6 +25,7 @@ Both have free plans that are enough for testing with the first agents. Total se
    | `ANTHROPIC_API_KEY` | for the script (optional: without it the template is used) |
    | `GOOGLE_TTS_API_KEY` or the ElevenLabs/Azure keys | for the voice (without one there is no voiceover) |
    | `NEXT_PUBLIC_APP_NAME` | the app's name (optional) |
+   | `CONTACT_EMAIL`, `CONTACT_PHONE`, `DEMO_VIDEO_URL` | for the home page (optional) |
 
 3. Click **Deploy**. Every push to `main` deploys again automatically. After changing environment variables, redeploy (Deployments → ⋯ → Redeploy).
 
@@ -55,7 +56,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Then open http://localhost:3000. Without the Supabase variables, jobs and files are kept in `data/jobs/` on disk. With them, the local app uses your Supabase project, the same as Vercel does.
+Then open http://localhost:3000 for the home page, or http://localhost:3000/app for the app. Without the Supabase variables, jobs and files are kept in `data/jobs/` on disk. With them, the local app uses your Supabase project, the same as Vercel does.
 
 The app runs end to end without any keys: a template script, and a robotic `espeak-ng` test voice if that is installed (`apt install espeak-ng`). For real videos, add `ANTHROPIC_API_KEY` and one TTS provider.
 
@@ -65,6 +66,7 @@ To check the renderer without the UI, run `npm run test:render`. It uses `data/s
 
 | Step | File | Notes |
 |---|---|---|
+| Home page | `app/page.tsx`, `app/landing.css` | One page for agents: what it does, how it works, FAQ, contact. Contact buttons come from `CONTACT_EMAIL` and `CONTACT_PHONE` (also used for Viber); the phone shows `DEMO_VIDEO_URL` if set, otherwise an illustration of a video frame. The app itself is at `/app`. |
 | Import from a listing link | `lib/listing-import.ts`, `POST /api/import`, `GET /api/import/photo` | alo.bg only. Reads the listing's facts table, description and full-size photos (up to 15, in page order). Photos pass through `/api/import/photo`, which only fetches `www.alo.bg/user_files/…_big.jpg`, so the browser can resize them like its own uploads. imot.bg is behind Cloudflare and blocks server requests, so the app tells the agent to fill in the form instead. |
 | Form, photos, reorder, cover | `app/page.tsx` | Photos are downscaled to 2400 px and re-encoded as JPEG in the browser. That keeps mobile uploads small and fixes EXIF rotation. |
 | Caption for social posts | `lib/caption.ts`, `POST /api/caption` | Claude writes 3–5 short lines from the facts (same model and rules as the script); the contact line and up to 10 hashtags (city, neighbourhood, type, agency) are built in code, so they only contain what is in the form. English captions get Latin-letter hashtags. |
