@@ -1,4 +1,4 @@
-import type { Agency, Lang, Property } from "./types";
+import type { Agency, Lang, Property, VoiceGender } from "./types";
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const num = (v: unknown) => {
@@ -33,3 +33,4 @@ export function parseAgency(v: unknown): Agency {
 }
 
 export const parseLang = (v: unknown): Lang => (v === "en" ? "en" : "bg");
+export const parseVoice = (v: unknown): VoiceGender => (v === "male" ? "male" : "female");

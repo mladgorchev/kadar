@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { promises as fs } from "fs";
 import path from "path";
-import type { Agency, Lang, Property } from "./types";
+import type { Agency, Lang, Property, VoiceGender } from "./types";
 
 /**
  * Where jobs and files live.
@@ -17,6 +17,7 @@ export interface JobInput {
   agency: Agency;
   script: string;
   lang: Lang;
+  voice?: VoiceGender; // older jobs have none: female
   photos: string[]; // file names, in display order
   logo: string | null;
   showTag: boolean;

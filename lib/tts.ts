@@ -1,7 +1,7 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { probeDuration, run, which } from "./proc";
-import type { Lang, VoiceResult, WordTiming } from "./types";
+import type { Lang, VoiceGender, VoiceResult, WordTiming } from "./types";
 
 /**
  * Text-to-speech with word timings.
@@ -12,19 +12,22 @@ import type { Lang, VoiceResult, WordTiming } from "./types";
  *  - azure       neural bg-BG voices, timings estimated        AZURE_SPEECH_KEY + AZURE_SPEECH_REGION
  *  - espeak      local robotic voice for testing, estimated    espeak-ng installed
  *  - silent      no voice, timings estimated at reading pace
+ *
+ * Female is the default voice; a male one is used when asked for and configured
+ * (ELEVENLABS_VOICE_ID_MALE, AZURE_TTS_VOICE_BG_MALE / _EN_MALE, GOOGLE_TTS_VOICE_BG_MALE / _EN_MALE).
  */
-export async function synthesize(text: string, lang: Lang, outDir: string): Promise<VoiceResult> {
+export async function synthesize(text: string, lang: Lang, outDir: string, gender: VoiceGender = "female"): Promise<VoiceResult> {
   const provider = pickProvider();
   const words = tokenize(text);
   switch (provider) {
     case "google":
-      return google(text, words, lang, outDir);
+      return google(text, words, lang, outDir, gender);
     case "elevenlabs":
-      return elevenlabs(text, lang, outDir);
+      return elevenlabs(text, lang, outDir, gender);
     case "azure":
-      return azure(text, words, lang, outDir);
+      return azure(text, words, lang, outDir, gender);
     case "espeak":
-      return espeak(text, words, lang, outDir);
+      return espeak(text, words, lang, outDir, gender);
     default:
       return silent(words);
   }
@@ -44,16 +47,20 @@ export function tokenize(text: string): string[] {
   return text.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
 }
 
+const MALE_MISSING = "Мъжкият глас не е настроен: използван е женският.";
+
 function xmlEscape(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 // ---------- Google Cloud TTS (exact timings via <mark>) ----------
 
-async function google(text: string, words: string[], lang: Lang, outDir: string): Promise<VoiceResult> {
+async function google(text: string, words: string[], lang: Lang, outDir: string, gender: VoiceGender): Promise<VoiceResult> {
   const ssml = `<speak>${words.map((w, i) => `<mark name="w${i}"/>${xmlEscape(w)}`).join(" ")}<mark name="end"/></speak>`;
   const languageCode = lang === "bg" ? "bg-BG" : "en-GB";
-  const name = lang === "bg" ? process.env.GOOGLE_TTS_VOICE_BG : process.env.GOOGLE_TTS_VOICE_EN;
+  const male = gender === "male" ? (lang === "bg" ? process.env.GOOGLE_TTS_VOICE_BG_MALE : process.env.GOOGLE_TTS_VOICE_EN_MALE) : undefined;
+  const name = male || (lang === "bg" ? process.env.GOOGLE_TTS_VOICE_BG : process.env.GOOGLE_TTS_VOICE_EN);
+  const note = gender === "male" && !male ? MALE_MISSING : undefined;
   const res = await fetch(
     `https://texttospeech.googleapis.com/v1beta1/text:synthesize?key=${encodeURIComponent(process.env.GOOGLE_TTS_API_KEY!)}`,
     {
@@ -74,20 +81,22 @@ async function google(text: string, words: string[], lang: Lang, outDir: string)
   const duration = await probeDuration(audioPath);
   const marks = new Map((data.timepoints ?? []).map((t) => [t.markName, t.timeSeconds]));
   if (marks.size < words.length) {
-    return { audioPath, duration, words: estimateTimings(words, duration), provider: "google", exactTimings: false };
+    return { audioPath, duration, words: estimateTimings(words, duration), provider: "google", exactTimings: false, note };
   }
   const timings: WordTiming[] = words.map((w, i) => {
     const start = marks.get(`w${i}`) ?? 0;
     const end = marks.get(`w${i + 1}`) ?? marks.get("end") ?? duration;
     return { word: w, start, end };
   });
-  return { audioPath, duration, words: timings, provider: "google", exactTimings: true };
+  return { audioPath, duration, words: timings, provider: "google", exactTimings: true, note };
 }
 
 // ---------- ElevenLabs (exact timings via character alignment) ----------
 
-async function elevenlabs(text: string, _lang: Lang, outDir: string): Promise<VoiceResult> {
-  const voice = process.env.ELEVENLABS_VOICE_ID!;
+async function elevenlabs(text: string, _lang: Lang, outDir: string, gender: VoiceGender): Promise<VoiceResult> {
+  const male = gender === "male" ? process.env.ELEVENLABS_VOICE_ID_MALE?.trim() : undefined;
+  const voice = male || process.env.ELEVENLABS_VOICE_ID!;
+  const note = gender === "male" && !male ? MALE_MISSING : undefined;
   const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}/with-timestamps`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "xi-api-key": process.env.ELEVENLABS_API_KEY! },
@@ -120,16 +129,21 @@ async function elevenlabs(text: string, _lang: Lang, outDir: string): Promise<Vo
     end = a.character_end_times_seconds[i];
   }
   if (cur) timings.push({ word: cur, start, end });
-  return { audioPath, duration, words: timings, provider: "elevenlabs", exactTimings: true };
+  return { audioPath, duration, words: timings, provider: "elevenlabs", exactTimings: true, note };
 }
 
 // ---------- Azure (REST; timings estimated) ----------
 
-async function azure(text: string, words: string[], lang: Lang, outDir: string): Promise<VoiceResult> {
+async function azure(text: string, words: string[], lang: Lang, outDir: string, gender: VoiceGender): Promise<VoiceResult> {
+  // Azure has a male and a female neural voice in both languages, so both always work.
   const voice =
-    lang === "bg"
-      ? process.env.AZURE_TTS_VOICE_BG || "bg-BG-KalinaNeural"
-      : process.env.AZURE_TTS_VOICE_EN || "en-GB-SoniaNeural";
+    gender === "male"
+      ? lang === "bg"
+        ? process.env.AZURE_TTS_VOICE_BG_MALE || "bg-BG-BorislavNeural"
+        : process.env.AZURE_TTS_VOICE_EN_MALE || "en-GB-RyanNeural"
+      : lang === "bg"
+        ? process.env.AZURE_TTS_VOICE_BG || "bg-BG-KalinaNeural"
+        : process.env.AZURE_TTS_VOICE_EN || "en-GB-SoniaNeural";
   const xmlLang = lang === "bg" ? "bg-BG" : "en-GB";
   const ssml = `<speak version="1.0" xml:lang="${xmlLang}"><voice name="${voice}">${xmlEscape(text)}</voice></speak>`;
   const res = await fetch(`https://${process.env.AZURE_SPEECH_REGION}.tts.speech.microsoft.com/cognitiveservices/v1`, {
@@ -151,9 +165,10 @@ async function azure(text: string, words: string[], lang: Lang, outDir: string):
 
 // ---------- espeak-ng (local, for testing the pipeline) ----------
 
-async function espeak(text: string, words: string[], lang: Lang, outDir: string): Promise<VoiceResult> {
+async function espeak(text: string, words: string[], lang: Lang, outDir: string, gender: VoiceGender): Promise<VoiceResult> {
   const audioPath = path.join(outDir, "voice.wav");
-  await run("espeak-ng", ["-v", lang === "bg" ? "bg" : "en-gb", "-s", "155", "-w", audioPath, text]);
+  const v = (lang === "bg" ? "bg" : "en-gb") + (gender === "male" ? "+m3" : "+f3");
+  await run("espeak-ng", ["-v", v, "-s", "155", "-w", audioPath, text]);
   const duration = await probeDuration(audioPath);
   return { audioPath, duration, words: estimateTimings(words, duration), provider: "espeak", exactTimings: false };
 }

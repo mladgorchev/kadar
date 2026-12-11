@@ -26,12 +26,16 @@ export interface WordTiming {
   end: number;
 }
 
+export type VoiceGender = "female" | "male";
+
 export interface VoiceResult {
   audioPath: string | null; // null = no voiceover (silent)
   duration: number; // seconds
   words: WordTiming[];
   provider: string;
   exactTimings: boolean;
+  /** Set when the chosen voice wasn't available and another was used. */
+  note?: string;
 }
 
 export interface RenderRequest {

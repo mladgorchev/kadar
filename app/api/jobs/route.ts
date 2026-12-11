@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { denyWithoutAccess } from "@/lib/access";
 import { getStore } from "@/lib/store";
-import { parseAgency, parseLang, parseProperty } from "@/lib/validate";
+import { parseAgency, parseLang, parseProperty, parseVoice } from "@/lib/validate";
 
 export const runtime = "nodejs";
 
@@ -12,7 +12,7 @@ const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "
 
 /**
  * Create a job and hand back one signed upload URL per photo (+ logo).
- * Body: { data: {property, agency, script, lang}, photos: [{type, size}], logo?: {type, size} }
+ * Body: { data: {property, agency, script, lang, voice}, photos: [{type, size}], logo?: {type, size} }
  */
 export async function POST(req: Request) {
   const denied = denyWithoutAccess(req);
@@ -45,6 +45,7 @@ export async function POST(req: Request) {
     agency: parseAgency(body.data.agency),
     script,
     lang: parseLang(body.data.lang),
+    voice: parseVoice(body.data.voice),
     photos: files.filter((f) => f.name.startsWith("photo_")).map((f) => f.name),
     logo,
     // Free videos carry the tag; a paid plan would switch it off here, never from the client.

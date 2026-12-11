@@ -81,6 +81,7 @@ export default function Home() {
   const [property, setProperty] = useState(emptyProperty);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [lang, setLang] = useState<Lang>("bg");
+  const [voice, setVoice] = useState<"female" | "male">("female");
   const [script, setScript] = useState("");
   const [scriptNote, setScriptNote] = useState("");
   const [busyScript, setBusyScript] = useState(false);
@@ -105,6 +106,7 @@ export default function Home() {
   useEffect(() => {
     try {
       setAccessCode(localStorage.getItem("accessCode") ?? "");
+      if (localStorage.getItem("voice") === "male") setVoice("male");
       const saved = localStorage.getItem("agency");
       if (saved) {
         const a = JSON.parse(saved);
@@ -319,7 +321,7 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          data: { property: payloadProperty(), agency: payloadAgency(), script, lang },
+          data: { property: payloadProperty(), agency: payloadAgency(), script, lang, voice },
           photos: photos.map((p) => ({ type: p.blob.type, size: p.blob.size })),
           logo: logo ? { type: logo.type, size: logo.size } : null,
         }),
@@ -604,6 +606,23 @@ export default function Home() {
           <div className="seg" role="group" aria-label="Език">
             <button type="button" className={lang === "bg" ? "on" : ""} onClick={() => setLang("bg")}>Български</button>
             <button type="button" className={lang === "en" ? "on" : ""} onClick={() => setLang("en")}>English</button>
+          </div>
+          <div className="seg" role="group" aria-label="Глас">
+            {(["female", "male"] as const).map((g) => (
+              <button
+                key={g}
+                type="button"
+                className={voice === g ? "on" : ""}
+                onClick={() => {
+                  setVoice(g);
+                  try {
+                    localStorage.setItem("voice", g);
+                  } catch {}
+                }}
+              >
+                {g === "female" ? "Женски глас" : "Мъжки глас"}
+              </button>
+            ))}
           </div>
           <button type="button" onClick={genScript} disabled={busyScript}>
             {busyScript ? "Пишем…" : script ? "Нов вариант" : "Генерирай текст"}

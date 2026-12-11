@@ -33,7 +33,8 @@ export async function processJob(id: string): Promise<void> {
     }
 
     await store.updateJob(id, { status: "voice" });
-    const voice = await synthesize(input.script, input.lang, work);
+    const voice = await synthesize(input.script, input.lang, work, input.voice ?? "female");
+    if (voice.note) warnings.push(voice.note);
     if (voice.provider === "silent") warnings.push("Няма настроен глас (TTS): видеото е с музика и субтитри, без глас.");
     else if (!voice.exactTimings) warnings.push("Времето на субтитрите е приблизително за този доставчик на глас.");
 
