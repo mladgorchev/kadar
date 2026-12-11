@@ -23,7 +23,10 @@ Both have free plans that are enough for testing with the first agents. Total se
    | `SUPABASE_SECRET_KEY` | the secret key |
    | `ACCESS_CODE` | any code you give to test agents (stops strangers spending your credits) |
    | `ANTHROPIC_API_KEY` | for the script (optional: without it the template is used) |
-   | `GOOGLE_TTS_API_KEY` or the ElevenLabs/Azure keys | for the voice (without one there is no voiceover) |
+   | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` (or the Google/Azure keys) | for the voice (without one there is no voiceover) |
+   | `ELEVENLABS_VOICE_ID_MALE` | a second voice for the "Мъжки глас" choice (optional) |
+   | `ELEVENLABS_MODEL` | e.g. `eleven_v4` (optional; default `eleven_multilingual_v2`) |
+   | `TTS_PROVIDER` | `elevenlabs` to use it even if another voice key is set (optional) |
    | `NEXT_PUBLIC_APP_NAME` | the app's name (optional) |
    | `CONTACT_EMAIL`, `CONTACT_PHONE`, `DEMO_VIDEO_URL` | for the home page (optional) |
 
