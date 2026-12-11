@@ -177,3 +177,17 @@ details summary .muted { font-weight: 400; }
 
 button.cta, .btn.cta { background: var(--orange); border-color: var(--orange); color: #fff; }
 button.cta:hover:not(:disabled), .btn.cta:hover { background: var(--orange-2); border-color: var(--orange-2); }
+
+/* ---------- Client tabs (saved agencies) ---------- */
+.clients { background: #fff; border-bottom: 1px solid var(--line-soft); }
+.clients-inner { max-width: 1080px; margin: 0 auto; padding: 8px 20px; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: thin; }
+button.client { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; border-radius: 999px; padding: 6px 14px; min-height: 36px; font-weight: 600; font-size: 0.92rem; }
+button.client.on { border-color: var(--navy); background: var(--green-soft); color: var(--navy); }
+button.client.add { color: var(--green); border-style: dashed; }
+.swatch { width: 14px; height: 14px; border-radius: 50%; border: 3px solid; flex: none; }
+
+/* ---------- An agency's videos ---------- */
+ul.videos { list-style: none; margin: 12px 0 0; padding: 0; }
+ul.videos li { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--line-soft); }
+.v-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.v-info strong { overflow: hidden; text-overflow: ellipsis; }

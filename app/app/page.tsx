@@ -3,6 +3,7 @@
 import { BRAND_FONTS, isBrandFont, type BrandFont } from "@/lib/fonts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/Logo";
+import { formatPrice } from "@/lib/format";
 
 type Lang = "bg" | "en";
 
@@ -19,6 +20,53 @@ interface AgencyState {
   accentColor: string; // "" = no second colour
   font: BrandFont;
   logoDataUrl: string | null;
+}
+
+/** An agency saved on the server (a client), with its branding. */
+interface SavedAgency {
+  id: string;
+  name: string;
+  phone: string;
+  brandColor: string;
+  accentColor: string;
+  font: BrandFont;
+  logo: string | null;
+  createdAt: string;
+}
+
+/** One of an agency's videos, as /api/agencies/:id/videos lists it. */
+interface VideoItem {
+  id: string;
+  status: "uploading" | "queued" | "voice" | "rendering" | "done" | "error";
+  createdAt: string;
+  title: string;
+  priceEur: number | null;
+  durationSec: number | null;
+  error: string | null;
+  play: string | null;
+  download: string | null;
+}
+
+const BLANK_AGENCY: AgencyState = { name: "", phone: "", brandColor: "#1e5aa8", accentColor: "", font: "default", logoDataUrl: null };
+const toAgencyState = (a: SavedAgency): AgencyState => ({
+  name: a.name,
+  phone: a.phone,
+  brandColor: a.brandColor,
+  accentColor: a.accentColor,
+  font: a.font,
+  logoDataUrl: a.logo,
+});
+
+/** Logos are kept small (max 800 px wide, PNG keeps transparency) so they save quickly with the agency. */
+async function shrinkLogo(file: Blob): Promise<string> {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 800 / bmp.width, 400 / bmp.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  bmp.close();
+  return canvas.toDataURL("image/png");
 }
 
 interface JobView {
@@ -80,7 +128,7 @@ function dataUrlToBlob(dataUrl: string): Blob {
 }
 
 export default function Home() {
-  const [agency, setAgency] = useState<AgencyState>({ name: "", phone: "", brandColor: "#1e5aa8", accentColor: "", font: "default", logoDataUrl: null });
+  const [agency, setAgency] = useState<AgencyState>(BLANK_AGENCY);
   const [property, setProperty] = useState(emptyProperty);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [lang, setLang] = useState<Lang>("bg");
@@ -104,11 +152,20 @@ export default function Home() {
   const [busyCaption, setBusyCaption] = useState(false);
   const [copied, setCopied] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  // Saved agencies (clients). null = not loaded, or the server can't store them yet: the form then works on this device only.
+  const [agencies, setAgencies] = useState<SavedAgency[] | null>(null);
+  const [agencyId, setAgencyId] = useState<string | null>(null);
+  const [agencyNote, setAgencyNote] = useState("");
+  const [videos, setVideos] = useState<VideoItem[]>([]);
+  const [videosNote, setVideosNote] = useState("");
+  const skipSave = useRef(true);
 
   // Agency profile lives in the browser until we add accounts.
   useEffect(() => {
     try {
-      setAccessCode(localStorage.getItem("accessCode") ?? "");
+      const code = localStorage.getItem("accessCode") ?? "";
+      setAccessCode(code);
+      loadAgencies(code);
       if (localStorage.getItem("voice") === "male") setVoice("male");
       const saved = localStorage.getItem("agency");
       if (saved) {
@@ -175,10 +232,13 @@ export default function Home() {
   const onLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    if (f.size > 2 * 1024 * 1024) return setError("Логото трябва да е под 2 MB.");
-    const reader = new FileReader();
-    reader.onload = () => setAgency((a) => ({ ...a, logoDataUrl: String(reader.result) }));
-    reader.readAsDataURL(f);
+    if (f.size > 5 * 1024 * 1024) return setError("Логото трябва да е под 5 MB.");
+    try {
+      const url = await shrinkLogo(f);
+      setAgency((a) => ({ ...a, logoDataUrl: url }));
+    } catch {
+      setError("Логото не може да се отвори. Опитайте с PNG или JPEG.");
+    }
   };
 
   const payloadProperty = () => ({
@@ -309,6 +369,119 @@ export default function Home() {
     }
   };
 
+  // ---- Saved agencies (clients) and their videos ----
+  const loadVideos = async (id: string, code = accessCode) => {
+    setVideosNote("");
+    try {
+      const res = await fetch(`/api/agencies/${id}/videos`, { headers: { "x-access-code": code } });
+      const j = await res.json();
+      if (!res.ok) return setVideosNote(j.error || "Видеата не се заредиха.");
+      setVideos(j.videos);
+    } catch {
+      setVideosNote("Видеата не се заредиха.");
+    }
+  };
+
+  const selectAgency = (a: SavedAgency, code = accessCode) => {
+    skipSave.current = true; // loading it isn't an edit
+    setAgencyId(a.id);
+    setAgency(toAgencyState(a));
+    setAgencyNote("");
+    setAgencyOpen(false);
+    setVideos([]);
+    setJob(null);
+    setCaption("");
+    try {
+      localStorage.setItem("agencyId", a.id);
+    } catch {}
+    loadVideos(a.id, code);
+  };
+
+  async function loadAgencies(code: string) {
+    try {
+      const res = await fetch("/api/agencies", { headers: { "x-access-code": code } });
+      if (res.status === 401) return; // the code box appears on the first real request
+      const j = await res.json();
+      if (!res.ok) return setAgencyNote(j.error || "");
+      setAgencies(j.agencies);
+      const last = localStorage.getItem("agencyId");
+      const pick = (j.agencies as SavedAgency[]).find((a) => a.id === last);
+      if (pick) selectAgency(pick, code);
+    } catch {}
+  }
+
+  const newAgency = () => {
+    skipSave.current = true;
+    setAgencyId(null);
+    setAgency(BLANK_AGENCY);
+    setAgencyNote("");
+    setVideos([]);
+    setJob(null);
+    setCaption("");
+    setAgencyOpen(true);
+    try {
+      localStorage.removeItem("agencyId");
+    } catch {}
+    setTimeout(() => document.getElementById("agency")?.scrollIntoView({ behavior: "smooth" }), 0);
+  };
+
+  const agencyFields = () => ({ ...payloadAgency(), logo: agency.logoDataUrl });
+
+  const saveNewAgency = async () => {
+    if (!agency.name.trim()) return setAgencyNote("Въведете име на агенцията.");
+    setAgencyNote("Запазваме…");
+    try {
+      const res = await api("/api/agencies", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agency: agencyFields() }) });
+      const j = await res.json();
+      if (!res.ok) return setAgencyNote(j.error || "Не беше запазена.");
+      setAgencies((list) => [...(list ?? []), j.agency]);
+      selectAgency(j.agency);
+      setAgencyNote("Запазено");
+    } catch (e) {
+      setAgencyNote(e instanceof Error ? e.message : "Не беше запазена.");
+    }
+  };
+
+  const deleteAgency = async () => {
+    if (!agencyId || !confirm(`Да изтрием ли „${agency.name}“? Видеата ѝ остават в хранилището, но няма да се виждат тук.`)) return;
+    try {
+      const res = await api(`/api/agencies/${agencyId}`, { method: "DELETE" });
+      if (!res.ok) return setAgencyNote((await res.json()).error || "Не беше изтрита.");
+      setAgencies((list) => (list ?? []).filter((a) => a.id !== agencyId));
+      newAgency();
+    } catch (e) {
+      setAgencyNote(e instanceof Error ? e.message : "Не беше изтрита.");
+    }
+  };
+
+  // Changes to a saved agency are saved automatically, a moment after the last edit.
+  useEffect(() => {
+    if (!agencyId) return;
+    if (skipSave.current) {
+      skipSave.current = false;
+      return;
+    }
+    if (!agency.name.trim()) return setAgencyNote("Въведете име на агенцията.");
+    setAgencyNote("Запазваме…");
+    const t = setTimeout(async () => {
+      try {
+        const res = await api(`/api/agencies/${agencyId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ agency: agencyFields() }),
+        });
+        const j = await res.json();
+        if (!res.ok) return setAgencyNote(j.error || "Не беше запазено.");
+        setAgencies((list) => (list ?? []).map((a) => (a.id === j.agency.id ? j.agency : a)));
+        setAgencyNote("Запазено");
+      } catch (e) {
+        setAgencyNote(e instanceof Error ? e.message : "Не беше запазено.");
+      }
+    }, 800);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agency, agencyId]);
+
   const words = script.trim() ? script.trim().split(/\s+/).length : 0;
   // Whole video: voice at about 2.1 words a second (measured with ElevenLabs), plus the start and end card.
   const estSec = words ? Math.round(words / 2.1 + 3.7) : 0;
@@ -328,6 +501,7 @@ export default function Home() {
           data: { property: payloadProperty(), agency: payloadAgency(), script, lang, voice },
           photos: photos.map((p) => ({ type: p.blob.type, size: p.blob.size })),
           logo: logo ? { type: logo.type, size: logo.size } : null,
+          agencyId,
         }),
       });
       const created = await res.json();
@@ -351,14 +525,14 @@ export default function Home() {
       const started = await api(`/api/jobs/${created.id}/start`, { method: "POST" });
       const st = await started.json();
       if (!started.ok) throw new Error(st.error || "Грешка");
-      poll(created.id);
+      poll(created.id, agencyId);
     } catch (e) {
       setJob(null);
       setError(e instanceof NeedsCode ? e.message : `Видеото не беше създадено: ${e instanceof Error ? e.message : e}`);
     }
   };
 
-  const poll = (id: string) => {
+  const poll = (id: string, forAgency: string | null = null) => {
     const tick = async () => {
       const res = await fetch(`/api/jobs/${id}`);
       if (!res.ok) {
@@ -368,6 +542,7 @@ export default function Home() {
       const j: JobView = await res.json();
       setJob(j);
       if (j.status !== "done" && j.status !== "error") setTimeout(tick, 2000);
+      else if (forAgency) loadVideos(forAgency);
     };
     tick();
   };
@@ -393,6 +568,22 @@ export default function Home() {
           </button>
         </div>
       </header>
+
+      {agencies && (
+        <nav className="clients" aria-label="Клиенти">
+          <div className="clients-inner">
+            {agencies.map((a) => (
+              <button key={a.id} type="button" className={`client${a.id === agencyId ? " on" : ""}`} onClick={() => selectAgency(a)}>
+                <span className="swatch" style={{ background: a.brandColor, borderColor: a.accentColor || a.brandColor }} />
+                {a.name}
+              </button>
+            ))}
+            <button type="button" className={`client add${agencyId === null ? " on" : ""}`} onClick={newAgency}>
+              + Нова агенция
+            </button>
+          </div>
+        </nav>
+      )}
 
       <section className="hero">
         <div className="hero-inner">
@@ -448,6 +639,7 @@ export default function Home() {
                 onClick={() => {
                   localStorage.setItem("accessCode", accessCode);
                   setNeedCode(false);
+                  loadAgencies(accessCode);
                   setError("");
                 }}
               >
@@ -461,7 +653,10 @@ export default function Home() {
       <section className="card" id="agency">
         <details open={agencyOpen} onToggle={(e) => setAgencyOpen((e.target as HTMLDetailsElement).open)}>
           <summary>
-            Агенция{agency.name ? `: ${agency.name}` : ""} <span className="muted">(запазва се на това устройство)</span>
+            Агенция{agency.name ? `: ${agency.name}` : ""}{" "}
+            <span className="muted">
+              ({agencyId ? agencyNote || "промените се запазват автоматично" : agencies ? "нова, още не е запазена" : "запазва се на това устройство"})
+            </span>
           </summary>
           <div className="grid" style={{ marginTop: 12 }}>
             <label>
@@ -514,6 +709,17 @@ export default function Home() {
               </div>
             </label>
           </div>
+          {(agencies || agencyNote) && (
+            <div className="row" style={{ marginTop: 14 }}>
+              {agencies && !agencyId && (
+                <button type="button" className="primary" onClick={saveNewAgency}>Запази агенцията</button>
+              )}
+              {agencyId && (
+                <button type="button" onClick={deleteAgency}>Изтрий агенцията</button>
+              )}
+              {agencyNote && <span className={/Запаз(ено|ваме)/.test(agencyNote) ? "muted" : "err"}>{agencyNote}</span>}
+            </div>
+          )}
         </details>
       </section>
 
@@ -718,6 +924,45 @@ export default function Home() {
           </div>
         )}
       </section>
+
+      {agencyId && (
+        <section className="card" id="videos">
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <h2 style={{ margin: 0 }}>Видеа на {agency.name || "агенцията"}</h2>
+            <button type="button" onClick={() => loadVideos(agencyId)}>Обнови</button>
+          </div>
+          {videosNote && <p className="err">{videosNote}</p>}
+          {!videosNote && videos.length === 0 && <p className="muted">Още няма видеа за тази агенция.</p>}
+          {videos.length > 0 && (
+            <ul className="videos">
+              {videos.map((v) => (
+                <li key={v.id}>
+                  <div className="v-info">
+                    <strong>{v.title || "Без заглавие"}</strong>
+                    <span className="muted">
+                      {new Date(v.createdAt).toLocaleString("bg-BG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                      {v.priceEur ? ` / ${formatPrice(v.priceEur)}` : ""}
+                      {v.durationSec ? ` / ${Math.round(v.durationSec)} сек.` : ""}
+                    </span>
+                  </div>
+                  <div className="row">
+                    {v.status === "done" && v.play ? (
+                      <>
+                        <a className="btn" href={v.play} target="_blank" rel="noopener noreferrer">Гледай</a>
+                        <a className="btn primary" href={v.download ?? v.play}>Изтегли</a>
+                      </>
+                    ) : v.status === "error" ? (
+                      <span className="err" title={v.error ?? ""}>Не беше създадено</span>
+                    ) : (
+                      <span className="muted">Създава се…</span>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </main>
     </>
   );

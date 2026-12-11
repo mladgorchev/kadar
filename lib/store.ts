@@ -21,6 +21,7 @@ export interface JobInput {
   photos: string[]; // file names, in display order
   logo: string | null;
   showTag: boolean;
+  agencyId?: string; // saved agency this video was made for
 }
 
 export interface JobRow {
@@ -53,6 +54,8 @@ export interface Store {
   uploadVideo(id: string, file: string): Promise<void>;
   videoUrls(id: string): Promise<{ play: string; download: string }>;
   removeInputs(id: string, names: string[]): Promise<void>;
+  /** Newest videos made for one saved agency. */
+  listJobs(agencyId: string, limit: number): Promise<JobRow[]>;
 }
 
 const objectPath = (id: string, name: string) => `jobs/${id}/${name}`;
@@ -74,7 +77,7 @@ class SupabaseStore implements Store {
   }
 
   async createJob(id: string, input: JobInput) {
-    const { error } = await this.db.from("jobs").insert({ id, status: "uploading", input, warnings: [] });
+    const { error } = await this.db.from("jobs").insert({ id, status: "uploading", input, warnings: [], ...(input.agencyId ? { agency_id: input.agencyId } : {}) });
     if (error) throw new Error(`Database: ${error.message}`);
   }
 
@@ -136,6 +139,12 @@ class SupabaseStore implements Store {
 
   async removeInputs(id: string, names: string[]) {
     if (names.length) await this.files().remove(names.map((n) => objectPath(id, n)));
+  }
+
+  async listJobs(agencyId: string, limit: number) {
+    const { data, error } = await this.db.from("jobs").select("*").eq("agency_id", agencyId).order("created_at", { ascending: false }).limit(limit);
+    if (error) throw new Error(`Database: ${error.message}`);
+    return data as JobRow[];
   }
 }
 
@@ -200,6 +209,15 @@ class LocalStore implements Store {
 
   async removeInputs(id: string) {
     await fs.rm(path.join(localJobDir(id), "in"), { recursive: true, force: true });
+  }
+
+  async listJobs(agencyId: string, limit: number) {
+    const ids = await fs.readdir(LOCAL_DIR).catch(() => [] as string[]);
+    const rows = await Promise.all(ids.filter((i) => /^[0-9a-f-]{36}$/.test(i)).map((i) => this.getJob(i)));
+    return rows
+      .filter((r): r is JobRow => !!r && r.input.agencyId === agencyId)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, limit);
   }
 }
 

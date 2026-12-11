@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { denyWithoutAccess } from "@/lib/access";
+import { getAgencies, isId } from "@/lib/agencies";
 import { getStore } from "@/lib/store";
 import { parseAgency, parseLang, parseProperty, parseVoice } from "@/lib/validate";
 
@@ -12,7 +13,7 @@ const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "
 
 /**
  * Create a job and hand back one signed upload URL per photo (+ logo).
- * Body: { data: {property, agency, script, lang, voice}, photos: [{type, size}], logo?: {type, size} }
+ * Body: { data: {property, agency, script, lang, voice}, photos: [{type, size}], logo?: {type, size}, agencyId? }
  */
 export async function POST(req: Request) {
   const denied = denyWithoutAccess(req);
@@ -38,6 +39,16 @@ export async function POST(req: Request) {
     files.push({ name: logo, contentType: body.logo.type });
   }
 
+  // A saved agency this video belongs to (optional), checked so a stale id doesn't break the insert.
+  let agencyId: string | undefined;
+  if (isId(body.agencyId)) {
+    try {
+      agencyId = (await getAgencies().get(body.agencyId))?.id;
+    } catch {
+      agencyId = undefined; // agencies table not set up yet: still make the video
+    }
+  }
+
   const store = getStore();
   const id = randomUUID();
   await store.createJob(id, {
@@ -50,6 +61,7 @@ export async function POST(req: Request) {
     logo,
     // Free videos carry the tag; a paid plan would switch it off here, never from the client.
     showTag: process.env.SHOW_TAG !== "false",
+    agencyId,
   });
   const uploads = await store.uploadTargets(id, files);
   return NextResponse.json({ id, uploads });
