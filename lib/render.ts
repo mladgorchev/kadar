@@ -3,7 +3,8 @@ import path from "path";
 import { factsLine, formatPrice, placeLine } from "./format";
 import { FFMPEG, probeMedia, run } from "./proc";
 import { buildAss, type Overlay } from "./subtitles";
-import type { RenderRequest, VoiceResult } from "./types";
+import { BRAND_FONTS } from "./fonts";
+import type { Agency, RenderRequest, VoiceResult } from "./types";
 
 export const W = 1080;
 export const H = 1920;
@@ -17,7 +18,7 @@ const MIN_PER_PHOTO = 2.2;
 
 export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME || "Ogledom";
 
-/** Bundled fonts (DejaVu, Cyrillic coverage), so text looks the same locally and on Vercel. */
+/** Bundled fonts (DejaVu plus the brand heading fonts in lib/fonts.ts, all with Cyrillic), so text looks the same locally and on Vercel. */
 const FONTS_DIR = process.env.FONTS_DIR || path.join(/*turbopackIgnore: true*/ process.cwd(), "fonts");
 
 function ffColor(hex: string): string {
@@ -34,6 +35,36 @@ function luminance(hex: string): number {
     return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+
+/** Readable text colour on a background: dark on light colours, white otherwise. */
+const textOn = (bg: string) => (luminance(bg) > 0.45 ? "#1c1c1c" : "#ffffff");
+
+/** Contrast ratio between two colours (1..21). */
+function contrast(a: string, b: string): number {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+
+/** The agency's colours and heading font, with safe defaults for jobs saved before these existed. */
+function brandStyle(agency: Agency) {
+  const brand = agency.brandColor;
+  const accent = agency.accentColor && /^#[0-9a-f]{6}$/i.test(agency.accentColor) ? agency.accentColor : "";
+  const font = BRAND_FONTS[agency.font ?? "default"] ?? BRAND_FONTS.default;
+  // Words light up in a brand colour that stands out from white text; else a warm yellow.
+  const highlight = [brand, accent].find((c) => c && luminance(c) > 0.2 && luminance(c) < 0.7) ?? "#ffd54a";
+  return {
+    brand,
+    accent,
+    font,
+    onBrand: textOn(brand),
+    // Facts band: the second colour if there is one, else a dark see-through band.
+    band: accent || "",
+    onBand: accent ? textOn(accent) : "#ffffff",
+    // End card: "За оглед:" and a short rule in the second colour, when it shows on the brand colour.
+    endAccent: accent && contrast(accent, brand) >= 1.8 ? accent : "",
+    highlight,
+  };
 }
 
 async function probeSize(file: string): Promise<{ w: number; h: number }> {
@@ -155,16 +186,19 @@ function overlays(req: RenderRequest, pl: Plan): Overlay[] {
   const endUntil = pl.total + 1;
   const price = formatPrice(req.property.priceEur);
   const nameY = req.logoPath ? END_NAME_Y.logo : END_NAME_Y.noLogo;
+  const st = brandStyle(req.agency);
+  const head = { font: st.font.family, bold: st.font.bold };
+  const hs = (size: number) => Math.round(size * st.font.scale);
   const o: Overlay[] = [
-    { start: showFrom, end: showUntil, text: price || req.property.type, y: 226, size: 92, bold: true },
-    { start: showFrom, end: showUntil, text: factsLine(req.property, req.lang), y: 390, size: 48 },
-    { start: showFrom, end: showUntil, text: placeLine(req.property), y: 460, size: 44, opacity: 0.9 },
-    { start: endFrom, end: endUntil, text: req.agency.name, y: nameY, size: 72, bold: true },
-    { start: endFrom, end: endUntil, text: req.lang === "bg" ? "За оглед:" : "Viewings:", y: nameY + 140, size: 50, opacity: 0.85 },
-    { start: endFrom, end: endUntil, text: req.agency.phone, y: nameY + 210, size: 96, bold: true },
+    { start: showFrom, end: showUntil, text: price || req.property.type, y: 226, size: hs(92), ...head, color: st.onBrand },
+    { start: showFrom, end: showUntil, text: factsLine(req.property, req.lang), y: 390, size: 48, color: st.onBand },
+    { start: showFrom, end: showUntil, text: placeLine(req.property), y: 460, size: 44, opacity: 0.9, color: st.onBand },
+    { start: endFrom, end: endUntil, text: req.agency.name, y: nameY, size: hs(72), ...head, color: st.onBrand },
+    { start: endFrom, end: endUntil, text: req.lang === "bg" ? "За оглед:" : "Viewings:", y: nameY + 140, size: 50, opacity: st.endAccent ? 1 : 0.85, color: st.endAccent || st.onBrand },
+    { start: endFrom, end: endUntil, text: req.agency.phone, y: nameY + 210, size: hs(96), ...head, color: st.onBrand },
   ];
   if (req.showTag) {
-    o.push({ start: endFrom, end: endUntil, text: req.lang === "bg" ? `Създадено с ${APP_NAME}` : `Made with ${APP_NAME}`, y: H - 260, size: 36, opacity: 0.75 });
+    o.push({ start: endFrom, end: endUntil, text: req.lang === "bg" ? `Създадено с ${APP_NAME}` : `Made with ${APP_NAME}`, y: H - 260, size: 36, opacity: 0.75, color: st.onBrand });
   }
   return o;
 }
@@ -174,8 +208,9 @@ export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDi
   if (!photos.length) throw new Error("No photos");
   const pl = plan(photos.length, voice.duration);
   const frames = Math.round(pl.perPhoto * FPS);
-  const brand = ffColor(req.agency.brandColor);
-  const highlight = luminance(req.agency.brandColor) > 0.35 ? req.agency.brandColor : "#ffd54a";
+  const st = brandStyle(req.agency);
+  const brand = ffColor(st.brand);
+  const highlight = st.highlight;
 
   const place = placeLine(req.property);
   const marginV = 560;
@@ -224,7 +259,7 @@ export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDi
   const on = `enable='between(t,0.3,${showUntil})'`;
   filters.push(
     `[${last}]drawbox=x=0:y=200:w=iw:h=170:color=${brand}@0.92:t=fill:${on},` +
-      `drawbox=x=0:y=370:w=iw:h=${place ? 170 : 96}:color=black@0.55:t=fill:${on}[show]`,
+      `drawbox=x=0:y=370:w=iw:h=${place ? 170 : 96}:color=${st.band ? `${ffColor(st.band)}@0.94` : "black@0.55"}:t=fill:${on}[show]`,
   );
 
   // ---- Branded end card ----
@@ -241,6 +276,11 @@ export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDi
     );
   }
   endChain += `,fps=${FPS},settb=AVTB,setsar=1`;
+  // A short rule in the second colour between the agency name and "За оглед:".
+  if (st.endAccent) {
+    const nameY = req.logoPath ? END_NAME_Y.logo : END_NAME_Y.noLogo;
+    endChain += `,drawbox=x=${(W - 140) / 2}:y=${nameY + 112}:w=140:h=6:color=${ffColor(st.endAccent)}:t=fill`;
+  }
   if (req.logoPath) {
     filters.push(`${endChain}[endbase]`, `[endbase][logo]overlay=x=(W-w)/2:y=${END_NAME_Y.logo - 480}:shortest=1,format=yuv420p[end]`);
   } else {

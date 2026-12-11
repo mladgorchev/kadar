@@ -1,5 +1,6 @@
 "use client";
 
+import { BRAND_FONTS, isBrandFont, type BrandFont } from "@/lib/fonts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/Logo";
 
@@ -15,6 +16,8 @@ interface AgencyState {
   name: string;
   phone: string;
   brandColor: string;
+  accentColor: string; // "" = no second colour
+  font: BrandFont;
   logoDataUrl: string | null;
 }
 
@@ -77,7 +80,7 @@ function dataUrlToBlob(dataUrl: string): Blob {
 }
 
 export default function Home() {
-  const [agency, setAgency] = useState<AgencyState>({ name: "", phone: "", brandColor: "#1e5aa8", logoDataUrl: null });
+  const [agency, setAgency] = useState<AgencyState>({ name: "", phone: "", brandColor: "#1e5aa8", accentColor: "", font: "default", logoDataUrl: null });
   const [property, setProperty] = useState(emptyProperty);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [lang, setLang] = useState<Lang>("bg");
@@ -110,7 +113,7 @@ export default function Home() {
       const saved = localStorage.getItem("agency");
       if (saved) {
         const a = JSON.parse(saved);
-        setAgency((cur) => ({ ...cur, ...a }));
+        setAgency((cur) => ({ ...cur, ...a, font: isBrandFont(a.font) ? a.font : "default", accentColor: typeof a.accentColor === "string" ? a.accentColor : "" }));
         if (a.name) setAgencyOpen(false); // returning agent: keep the profile folded away
       }
     } catch {}
@@ -183,7 +186,7 @@ export default function Home() {
     priceEur: property.priceEur ? Number(property.priceEur.replace(/\s/g, "").replace(",", ".")) : null,
     sizeM2: property.sizeM2 ? Number(property.sizeM2.replace(",", ".")) : null,
   });
-  const payloadAgency = () => ({ name: agency.name, phone: agency.phone, brandColor: agency.brandColor });
+  const payloadAgency = () => ({ name: agency.name, phone: agency.phone, brandColor: agency.brandColor, accentColor: agency.accentColor, font: agency.font });
 
   /** fetch() to our API with the access code; a 401 asks the user for the code. */
   const api = async (url: string, init: RequestInit = {}) => {
@@ -472,6 +475,30 @@ export default function Home() {
             <label>
               <span>Цвят на марката</span>
               <input type="color" value={agency.brandColor} onChange={(e) => setAgency({ ...agency, brandColor: e.target.value })} />
+            </label>
+            <label>
+              <span>Втори цвят (по избор)</span>
+              <div className="row">
+                <input
+                  type="color"
+                  value={agency.accentColor || "#efe4cf"}
+                  onChange={(e) => setAgency({ ...agency, accentColor: e.target.value })}
+                  style={{ flex: 1, opacity: agency.accentColor ? 1 : 0.35 }}
+                />
+                {agency.accentColor ? (
+                  <button type="button" onClick={() => setAgency({ ...agency, accentColor: "" })}>Без</button>
+                ) : (
+                  <button type="button" onClick={() => setAgency({ ...agency, accentColor: "#efe4cf" })}>Добави</button>
+                )}
+              </div>
+            </label>
+            <label>
+              <span>Шрифт за цената и името</span>
+              <select value={agency.font} onChange={(e) => setAgency({ ...agency, font: e.target.value as BrandFont })}>
+                {(Object.keys(BRAND_FONTS) as BrandFont[]).map((k) => (
+                  <option key={k} value={k}>{BRAND_FONTS[k].label}</option>
+                ))}
+              </select>
             </label>
             <label>
               <span>Лого (PNG с прозрачен фон е най-добре)</span>

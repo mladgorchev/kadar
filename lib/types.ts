@@ -1,3 +1,5 @@
+import type { BrandFont } from "./fonts";
+
 export type Lang = "bg" | "en";
 
 export interface Property {
@@ -17,6 +19,10 @@ export interface Agency {
   name: string;
   phone: string;
   brandColor: string; // #rrggbb
+  /** Second brand colour for the facts band and end-card details; "" = none. Optional for jobs saved before it existed. */
+  accentColor?: string;
+  /** Heading font for the price and agency name. */
+  font?: BrandFont;
 }
 
 /** One spoken word with its start/end time in seconds, from the TTS (exact or estimated). */

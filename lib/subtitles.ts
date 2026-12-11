@@ -60,6 +60,8 @@ export interface Overlay {
   size: number;
   bold?: boolean;
   opacity?: number; // 0..1
+  font?: string; // font family; default DejaVu Sans
+  color?: string; // #rrggbb; default white
 }
 
 function overlayLine(o: Overlay, width: number): string {
@@ -67,7 +69,9 @@ function overlayLine(o: Overlay, width: number): string {
     .toString(16)
     .padStart(2, "0")
     .toUpperCase();
-  const tags = `{\\an8\\pos(${Math.round(width / 2)},${Math.round(o.y)})\\fs${o.size}\\b${o.bold ? 1 : 0}\\1a&H${alpha}&\\fad(400,0)}`;
+  const font = o.font ? `\\fn${o.font.replace(/[\\{}]/g, "")}` : "";
+  const color = o.color ? `\\1c${assColor(o.color).replace(/^&H00/, "&H")}&` : "";
+  const tags = `{\\an8\\pos(${Math.round(width / 2)},${Math.round(o.y)})${font}\\fs${o.size}\\b${o.bold ? 1 : 0}${color}\\1a&H${alpha}&\\fad(400,0)}`;
   return `Dialogue: 1,${ts(o.start)},${ts(o.end)},Overlay,,0,0,0,,${tags}${assText(o.text)}`;
 }
 /**

@@ -1,3 +1,4 @@
+import { isBrandFont } from "./fonts";
 import type { Agency, Lang, Property, VoiceGender } from "./types";
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -25,10 +26,13 @@ export function parseProperty(v: unknown): Property {
 export function parseAgency(v: unknown): Agency {
   const o = (v ?? {}) as Record<string, unknown>;
   const color = str(o.brandColor, 7);
+  const accent = str(o.accentColor, 7);
   return {
     name: str(o.name, 60),
     phone: str(o.phone, 30),
     brandColor: /^#[0-9a-f]{6}$/i.test(color) ? color : "#1e5aa8",
+    accentColor: /^#[0-9a-f]{6}$/i.test(accent) ? accent : "",
+    font: isBrandFont(o.font) ? o.font : "default",
   };
 }
 
