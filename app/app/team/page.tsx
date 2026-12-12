@@ -226,7 +226,7 @@ export default function TeamPage() {
               )}
               <div className="card-section">
                 <p className="muted">
-                  План: {info.workspace.plan === "unlimited" ? "без ограничение" : `безплатен, ${info.usage?.used ?? 0} от ${info.usage?.limit ?? 3} видеа`}
+                  План: {info.workspace.plan === "unlimited" ? "без ограничение" : `безплатен, ${info.usage?.used ?? 0} от ${info.usage?.limit ?? 3} имота`}
                 </p>
               </div>
             </section>

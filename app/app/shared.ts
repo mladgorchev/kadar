@@ -1,0 +1,202 @@
+"use client";
+
+import type { BrandFont } from "@/lib/fonts";
+
+/** Helpers and types shared by the app's screens (properties, property page, brand). */
+
+export const APP = process.env.NEXT_PUBLIC_APP_NAME || "Ogledom";
+export const MAX_VIDEO_PHOTOS = 15; // a video uses up to this many photos, cover first
+export const MAX_PROPERTY_PHOTOS = 30;
+const MAX_SIDE = 2400;
+
+export type Lang = "bg" | "en";
+export type Voice = "female" | "male";
+
+/** The form's version of a property: numbers as typed. */
+export const emptyProperty = {
+  title: "",
+  type: "",
+  city: "",
+  neighbourhood: "",
+  priceEur: "",
+  sizeM2: "",
+  rooms: "",
+  floor: "",
+  construction: "",
+  description: "",
+};
+export type PropertyForm = typeof emptyProperty;
+
+export const TYPES = ["едностаен апартамент", "двустаен апартамент", "тристаен апартамент", "многостаен апартамент", "мезонет", "студио", "къща", "вила", "етаж от къща", "офис", "магазин", "парцел", "гараж"];
+export const CONSTRUCTION = ["тухла", "панел", "ЕПК", "ПК", "гредоред", "монолит"];
+
+export function toForm(d: Record<string, unknown>): PropertyForm {
+  const out = { ...emptyProperty };
+  for (const k of Object.keys(out) as (keyof PropertyForm)[]) {
+    const v = d[k];
+    out[k] = v === null || v === undefined ? "" : String(v);
+  }
+  return out;
+}
+
+export function fromForm(f: PropertyForm) {
+  const num = (s: string) => {
+    const n = Number(s.replace(/\s/g, "").replace(",", "."));
+    return s.trim() && Number.isFinite(n) ? n : null;
+  };
+  return { ...f, priceEur: num(f.priceEur), sizeM2: num(f.sizeM2) };
+}
+
+export function titleOf(f: { title?: string; rooms?: string; type?: string; neighbourhood?: string; city?: string }): string {
+  return f.title || [f.rooms, f.type, f.neighbourhood || f.city].filter(Boolean).join(", ") || "Имот без име";
+}
+
+export interface AgencyState {
+  name: string;
+  phone: string;
+  brandColor: string;
+  accentColor: string; // "" = no second colour
+  font: BrandFont;
+  logoDataUrl: string | null;
+}
+
+/** An agency saved on the server (a client), with its branding. */
+export interface SavedAgency {
+  id: string;
+  name: string;
+  phone: string;
+  brandColor: string;
+  accentColor: string;
+  font: BrandFont;
+  logo: string | null;
+  createdAt: string;
+}
+
+export const BLANK_AGENCY: AgencyState = { name: "", phone: "", brandColor: "#1e5aa8", accentColor: "", font: "default", logoDataUrl: null };
+export const toAgencyState = (a: SavedAgency): AgencyState => ({
+  name: a.name,
+  phone: a.phone,
+  brandColor: a.brandColor,
+  accentColor: a.accentColor,
+  font: a.font,
+  logoDataUrl: a.logo,
+});
+export const agencyPayload = (a: AgencyState) => ({ name: a.name, phone: a.phone, brandColor: a.brandColor, accentColor: a.accentColor, font: a.font });
+
+/** A video as the API lists it. */
+export interface VideoItem {
+  id: string;
+  propertyId: string | null;
+  status: "uploading" | "queued" | "voice" | "rendering" | "done" | "error";
+  createdAt: string;
+  title: string;
+  priceEur: number | null;
+  durationSec: number | null;
+  lang?: Lang;
+  voice?: Voice;
+  error: string | null;
+  play: string | null;
+  download: string | null;
+}
+
+/** A property in the list. */
+export interface PropertySummary {
+  id: string;
+  agencyId: string | null;
+  data: Record<string, unknown>;
+  photoCount: number;
+  cover: string | null;
+  videos: number;
+  sourceUrl: string | null;
+  updatedAt: string;
+  photosRemovedAt: string | null;
+}
+
+export interface JobView {
+  id: string;
+  status: "uploading" | "queued" | "voice" | "rendering" | "done" | "error";
+  error?: string;
+  warnings: string[];
+  durationSec?: number;
+  videoUrl: string | null;
+  downloadUrl?: string | null;
+}
+
+/** fetch() to our API with the session; throws NeedsCode when the person must sign in or enter the access code. */
+export type Api = (url: string, init?: RequestInit) => Promise<Response>;
+export class NeedsCode extends Error {}
+
+export const statusText: Record<JobView["status"], string> = {
+  uploading: "Подготвяме снимките…",
+  queued: "Започваме…",
+  voice: "Записваме гласа…",
+  rendering: "Сглобяваме видеото… (обикновено 20–60 секунди)",
+  done: "Готово",
+  error: "Грешка",
+};
+
+export const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+export const putJson = (body: unknown): RequestInit => ({ method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+/** Downscale and re-encode on the device: smaller uploads on mobile data, EXIF rotation applied. */
+export async function prepareImage(file: Blob): Promise<Blob> {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * scale);
+  const h = Math.round(bmp.height * scale);
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  canvas.getContext("2d")!.drawImage(bmp, 0, 0, w, h);
+  bmp.close();
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("encode failed"))), "image/jpeg", 0.88));
+}
+
+export function dataUrlToBlob(dataUrl: string): Blob {
+  const [head, b64] = dataUrl.split(",");
+  const mime = /data:([^;]+)/.exec(head)?.[1] ?? "image/png";
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: mime });
+}
+
+/** Run `fn` over items, three at a time. */
+export async function eachLimited<T>(items: T[], fn: (item: T, i: number) => Promise<void>, n = 3) {
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      await fn(items[i], i);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
+}
+
+/**
+ * Upload photos to a property: signed URLs from the server, straight to Storage, then the new order is saved
+ * (the existing photos first). Returns the property's photo names.
+ */
+export async function uploadPhotos(api: Api, propertyId: string, blobs: Blob[], existing: string[], onProgress?: (done: number) => void): Promise<string[]> {
+  if (!blobs.length) return existing;
+  const res = await api(`/api/properties/${propertyId}/photos`, json({ files: blobs.map((b) => ({ type: b.type || "image/jpeg", size: b.size })) }));
+  const j = await res.json();
+  if (!res.ok) throw new Error(j.error || "Снимките не бяха качени.");
+  const uploads: { name: string; url: string; method: string; headers: Record<string, string> }[] = j.uploads;
+  const ok: boolean[] = new Array(uploads.length).fill(false);
+  let done = 0;
+  await eachLimited(uploads, async (u, i) => {
+    const r = await fetch(u.url, { method: u.method, headers: u.headers, body: blobs[i] }).catch(() => null);
+    ok[i] = !!r?.ok;
+    onProgress?.(++done);
+  });
+  const names = [...existing, ...uploads.filter((_, i) => ok[i]).map((u) => u.name)];
+  const saved = await api(`/api/properties/${propertyId}`, putJson({ photos: names }));
+  const sj = await saved.json();
+  if (!saved.ok) throw new Error(sj.error || "Снимките не бяха запазени.");
+  if (ok.includes(false)) throw new Error(`${ok.filter((x) => !x).length} снимки не бяха качени. Опитайте отново.`);
+  return sj.property.photos as string[];
+}
+
+export const fmtDate = (iso: string) => new Date(iso).toLocaleString("bg-BG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+export const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("bg-BG", { day: "numeric", month: "short", year: "numeric" });

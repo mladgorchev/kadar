@@ -1,3 +1,4 @@
+import { writeFileAtomic } from "./store";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "crypto";
 import { promises as fs } from "fs";
@@ -145,7 +146,7 @@ class LocalAgencies implements AgencyStore {
   }
   private async write(all: AgencyRecord[]) {
     await fs.mkdir(path.dirname(LOCAL_FILE), { recursive: true });
-    await fs.writeFile(LOCAL_FILE, JSON.stringify(all));
+    await writeFileAtomic(LOCAL_FILE, JSON.stringify(all));
   }
   async list() {
     return this.read();

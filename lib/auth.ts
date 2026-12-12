@@ -115,6 +115,7 @@ async function adoptOrphans(workspaceId: string) {
   const db = getAdmin()!;
   await db.from("agencies").update({ workspace_id: workspaceId }).is("workspace_id", null);
   await db.from("jobs").update({ workspace_id: workspaceId }).is("workspace_id", null);
+  await db.from("properties").update({ workspace_id: workspaceId }).is("workspace_id", null); // no-op before migration 0004
 }
 
 export const canManage = (ctx: Ctx) => ctx.role === "owner" || ctx.role === "admin";

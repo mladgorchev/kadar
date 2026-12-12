@@ -23,6 +23,7 @@ export interface JobInput {
   showTag: boolean;
   agencyId?: string; // saved agency this video was made for
   workspaceId?: string; // workspace that owns the video
+  propertyId?: string; // the property (имот) it was made from
 }
 
 export interface JobRow {
@@ -36,6 +37,7 @@ export interface JobRow {
   voice_provider: string | null;
   input: JobInput;
   workspace_id?: string | null;
+  property_id?: string | null;
 }
 
 export interface UploadTarget {
@@ -58,9 +60,16 @@ export interface Store {
   removeInputs(id: string, names: string[]): Promise<void>;
   /** Newest videos made for one saved agency. */
   listJobs(agencyId: string, limit: number): Promise<JobRow[]>;
-  /** Properties a workspace has made videos for (not counting failed ones), as normalised keys. */
+  /** Properties a workspace has made videos for (not counting failed ones): property ids, or title+price for older videos. */
   propertyKeys(workspaceId: string): Promise<Set<string>>;
+  /** Newest videos of one property. */
+  listByProperty(propertyId: string, limit: number): Promise<JobRow[]>;
+  /** Newest videos of a workspace ("local" = all, without accounts). */
+  listWorkspace(workspaceId: string, limit: number): Promise<JobRow[]>;
 }
+
+/** The free-plan key of a video: its property, or (videos from before properties) its title and price. */
+export const jobKey = (r: { property_id?: string | null; input: JobInput }) => (r.property_id ?? r.input.propertyId ? `p:${r.property_id ?? r.input.propertyId}` : propertyKey(r.input.property));
 
 /** A job is visible only in its own workspace (jobs from before accounts belong to the local workspace). */
 export function ownsJob(ctx: { userId: string | null; workspaceId: string }, job: JobRow): boolean {
@@ -93,7 +102,15 @@ class SupabaseStore implements Store {
   }
 
   async createJob(id: string, input: JobInput) {
-    const { error } = await this.db.from("jobs").insert({ id, status: "uploading", input, warnings: [], ...(input.agencyId ? { agency_id: input.agencyId } : {}), ...(input.workspaceId ? { workspace_id: input.workspaceId } : {}) });
+    const { error } = await this.db.from("jobs").insert({
+      id,
+      status: "uploading",
+      input,
+      warnings: [],
+      ...(input.agencyId ? { agency_id: input.agencyId } : {}),
+      ...(input.workspaceId ? { workspace_id: input.workspaceId } : {}),
+      ...(input.propertyId ? { property_id: input.propertyId } : {}),
+    });
     if (error) throw new Error(`Database: ${error.message}`);
   }
 
@@ -164,9 +181,23 @@ class SupabaseStore implements Store {
   }
 
   async propertyKeys(workspaceId: string) {
-    const { data, error } = await this.db.from("jobs").select("input").eq("workspace_id", workspaceId).neq("status", "error").limit(1000);
+    const { data, error } = await this.db.from("jobs").select("input, property_id").eq("workspace_id", workspaceId).neq("status", "error").limit(2000);
     if (error) throw new Error(`Database: ${error.message}`);
-    return new Set((data as { input: JobInput }[]).map((r) => propertyKey(r.input.property)));
+    return new Set((data as { input: JobInput; property_id: string | null }[]).map(jobKey));
+  }
+
+  async listByProperty(propertyId: string, limit: number) {
+    const { data, error } = await this.db.from("jobs").select("*").eq("property_id", propertyId).order("created_at", { ascending: false }).limit(limit);
+    if (error) throw new Error(`Database: ${error.message}`);
+    return data as JobRow[];
+  }
+
+  async listWorkspace(workspaceId: string, limit: number) {
+    let q = this.db.from("jobs").select("*");
+    if (workspaceId !== "local") q = q.eq("workspace_id", workspaceId);
+    const { data, error } = await q.order("created_at", { ascending: false }).limit(limit);
+    if (error) throw new Error(`Database: ${error.message}`);
+    return data as JobRow[];
   }
 }
 
@@ -179,6 +210,13 @@ export function localJobDir(id: string): string {
   return path.join(LOCAL_DIR, id);
 }
 
+/** Write a whole file at once (temp file, then rename), so a reader never sees it half-written. */
+export async function writeFileAtomic(file: string, data: string) {
+  const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+  await fs.writeFile(tmp, data);
+  await fs.rename(tmp, file);
+}
+
 class LocalStore implements Store {
   kind = "local" as const;
   private rowFile = (id: string) => path.join(localJobDir(id), "job.json");
@@ -187,7 +225,7 @@ class LocalStore implements Store {
     await fs.mkdir(localJobDir(id), { recursive: true });
     const now = new Date().toISOString();
     const row: JobRow = { id, status: "uploading", created_at: now, updated_at: now, error: null, warnings: [], duration_sec: null, voice_provider: null, input };
-    await fs.writeFile(this.rowFile(id), JSON.stringify(row));
+    await writeFileAtomic(this.rowFile(id), JSON.stringify(row));
   }
 
   async getJob(id: string) {
@@ -201,7 +239,7 @@ class LocalStore implements Store {
   async updateJob(id: string, patch: Partial<JobRow>) {
     const row = await this.getJob(id);
     if (!row) throw new Error("job not found");
-    await fs.writeFile(this.rowFile(id), JSON.stringify({ ...row, ...patch, updated_at: new Date().toISOString() }));
+    await writeFileAtomic(this.rowFile(id), JSON.stringify({ ...row, ...patch, updated_at: new Date().toISOString() }));
   }
 
   async uploadTargets(id: string, files: { name: string; contentType: string }[]) {
@@ -244,6 +282,20 @@ class LocalStore implements Store {
 
   async propertyKeys() {
     return new Set<string>(); // local runs have no plan limits
+  }
+
+  private async all() {
+    const ids = await fs.readdir(LOCAL_DIR).catch(() => [] as string[]);
+    const rows = await Promise.all(ids.filter((i) => /^[0-9a-f-]{36}$/.test(i)).map((i) => this.getJob(i)));
+    return rows.filter((r): r is JobRow => !!r).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+
+  async listByProperty(propertyId: string, limit: number) {
+    return (await this.all()).filter((r) => r.input.propertyId === propertyId).slice(0, limit);
+  }
+
+  async listWorkspace(_ws: string, limit: number) {
+    return (await this.all()).slice(0, limit);
   }
 }
 

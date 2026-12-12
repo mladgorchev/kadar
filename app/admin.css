@@ -361,3 +361,39 @@
 @media (max-width: 1100px) { .hide-narrow { display: none !important; } }
 .adm-wait { min-height: 100vh; background: #0c1f19; }
 .auth input.code-input { font-size: 24px; letter-spacing: 0.35em; text-align: center; height: 52px; font-variant-numeric: tabular-nums; }
+
+/* ---------- Имоти: the property list (cards with the cover photo) ---------- */
+.list-wrap { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.filters input[type="search"] { flex: 1 1 260px; }
+.filters select { flex: 0 1 220px; width: auto; }
+.prop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+.adm button.prop-card {
+  display: flex; flex-direction: column; align-items: stretch; padding: 0; min-height: 0; overflow: hidden; text-align: left;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); box-shadow: var(--shadow-card); font-weight: 400; color: var(--ink);
+}
+.adm button.prop-card:hover:not(:disabled) { background: var(--surface); border-color: #cfd3d1; box-shadow: 0 4px 14px -6px rgba(16, 24, 20, 0.25); }
+.prop-cover { position: relative; aspect-ratio: 4 / 3; background: var(--surface-2); display: grid; place-items: center; }
+.prop-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.prop-nophoto { color: var(--ink-3); font-size: 13px; }
+.prop-badge {
+  position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 999px;
+  background: rgba(12, 31, 25, 0.82); color: #fff; font-size: 12px; font-weight: 600;
+}
+.prop-body { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 12px; min-width: 0; }
+.prop-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prop-price { font-weight: 650; font-size: 15px; }
+.prop-body .muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prop-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; font-size: 12.5px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 1px 8px 1px 4px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip .swatch { width: 12px; height: 12px; border-width: 2px; }
+
+/* ---------- Нов имот ---------- */
+.hero-card h2 { margin: 0; font-size: 16px; }
+.or { display: flex; align-items: center; gap: 10px; margin: 16px 0 12px; color: var(--ink-3); font-size: 13px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+
+/* ---------- The property page ---------- */
+.breadcrumb { max-width: 1040px; margin: 0 auto 6px; }
+.thumb.extra { opacity: 0.55; }
+.thumb-missing { display: grid; place-items: center; width: 100%; height: 100%; color: var(--ink-3); font-size: 12px; background: var(--surface-2); }

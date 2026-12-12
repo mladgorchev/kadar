@@ -1,0 +1,346 @@
+import { writeFileAtomic } from "./store";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { randomUUID } from "crypto";
+import { promises as fs } from "fs";
+import path from "path";
+import type { Lang, Property, VoiceGender } from "./types";
+import { parseLang, parseProperty, parseVoice } from "./validate";
+
+/**
+ * Properties (имоти): the main record. Details and photos are entered once, then any number of videos
+ * (later floor plans) are made from them. Supabase table `properties` (migration 0004) with photos in
+ * Storage under properties/<id>/, or data/properties/ when running locally.
+ * Photos are removed 90 days after the property was last edited or used (see /api/cron/cleanup).
+ */
+
+/** Details plus the last voice settings, so the next video starts where the last one left off. */
+export interface PropertyData extends Property {
+  script: string;
+  lang: Lang;
+  voice: VoiceGender;
+}
+
+export interface PropertyRecord {
+  id: string;
+  agencyId: string | null;
+  data: PropertyData;
+  photos: string[]; // file names, cover first
+  sourceUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+  activeAt: string;
+  photosRemovedAt: string | null;
+}
+
+export interface PropertyPatch {
+  agencyId?: string | null;
+  data?: PropertyData;
+  photos?: string[];
+}
+
+export interface UploadTarget {
+  name: string;
+  url: string;
+  method: "PUT";
+  headers: Record<string, string>;
+}
+
+export const MAX_PROPERTY_PHOTOS = 30;
+export const PHOTO_NAME = /^p_[0-9a-f]{12}\.(jpg|png|webp)$/;
+const NO_ACCOUNTS = "local";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const scoped = (q: any, ws: string) => (ws === NO_ACCOUNTS ? q : q.eq("workspace_id", ws));
+
+/** Clean untrusted details and voice settings. */
+export function parsePropertyData(v: unknown): PropertyData {
+  const o = (v ?? {}) as Record<string, unknown>;
+  return {
+    ...parseProperty(o),
+    script: typeof o.script === "string" ? o.script.slice(0, 1200) : "",
+    lang: parseLang(o.lang),
+    voice: parseVoice(o.voice),
+  };
+}
+
+export function propertyTitle(p: Property): string {
+  return p.title || [p.rooms, p.type, p.neighbourhood || p.city].filter(Boolean).join(", ") || "Имот без име";
+}
+
+export interface PropertyStore {
+  list(ws: string): Promise<PropertyRecord[]>;
+  get(ws: string, id: string): Promise<PropertyRecord | null>;
+  create(ws: string, f: { agencyId: string | null; data: PropertyData; sourceUrl: string | null }): Promise<PropertyRecord>;
+  update(ws: string, id: string, patch: PropertyPatch): Promise<PropertyRecord | null>;
+  /** A video was made: keep its photos another 90 days. */
+  touch(id: string): Promise<void>;
+  remove(ws: string, id: string): Promise<void>;
+  uploadTargets(id: string, files: { name: string; contentType: string }[]): Promise<UploadTarget[]>;
+  listFiles(id: string): Promise<string[]>;
+  photoUrls(id: string, names: string[]): Promise<Record<string, string>>;
+  removeFiles(id: string, names: string[]): Promise<void>;
+  /** Copy photos into a video job's folder (inside Storage), named photo_00.jpg, photo_01.jpg, … */
+  copyToJob(id: string, names: string[], jobId: string): Promise<string[]>;
+  /** Properties (any workspace) with photos that nobody has touched since `before`. */
+  idle(before: Date, limit: number): Promise<{ id: string; photos: string[] }[]>;
+  markPhotosRemoved(id: string): Promise<void>;
+}
+
+function dbError(message: string): Error {
+  if (/properties|property_id/.test(message) && /does not exist|schema cache|Could not find/i.test(message)) {
+    return new Error("Таблицата за имоти липсва: пуснете supabase/migrations/0004_properties.sql в Supabase (SQL Editor).");
+  }
+  return new Error(`Database: ${message}`);
+}
+
+interface Row {
+  id: string;
+  agency_id: string | null;
+  data: unknown;
+  photos: unknown;
+  source_url: string | null;
+  created_at: string;
+  updated_at: string;
+  active_at: string;
+  photos_removed_at: string | null;
+}
+
+const fromRow = (r: Row): PropertyRecord => ({
+  id: r.id,
+  agencyId: r.agency_id,
+  data: parsePropertyData(r.data),
+  photos: Array.isArray(r.photos) ? (r.photos as unknown[]).filter((n): n is string => typeof n === "string") : [],
+  sourceUrl: r.source_url,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+  activeAt: r.active_at,
+  photosRemovedAt: r.photos_removed_at,
+});
+
+const folder = (id: string) => `properties/${id}`;
+const ext = (name: string) => name.split(".").pop() || "jpg";
+
+class SupabaseProperties implements PropertyStore {
+  constructor(
+    private db: SupabaseClient,
+    private bucket: string,
+  ) {}
+  private files() {
+    return this.db.storage.from(this.bucket);
+  }
+
+  async list(ws: string) {
+    const { data, error } = await scoped(this.db.from("properties").select("*"), ws).order("updated_at", { ascending: false }).limit(500);
+    if (error) throw dbError(error.message);
+    return (data as Row[]).map(fromRow);
+  }
+
+  async get(ws: string, id: string) {
+    const { data, error } = await scoped(this.db.from("properties").select("*"), ws).eq("id", id).maybeSingle();
+    if (error) throw dbError(error.message);
+    return data ? fromRow(data as Row) : null;
+  }
+
+  async create(ws: string, f: { agencyId: string | null; data: PropertyData; sourceUrl: string | null }) {
+    const row = { agency_id: f.agencyId, data: f.data, source_url: f.sourceUrl, ...(ws === NO_ACCOUNTS ? {} : { workspace_id: ws }) };
+    const { data, error } = await this.db.from("properties").insert(row).select("*").single();
+    if (error) throw dbError(error.message);
+    return fromRow(data as Row);
+  }
+
+  async update(ws: string, id: string, p: PropertyPatch) {
+    const now = new Date().toISOString();
+    const row: Record<string, unknown> = { updated_at: now, active_at: now };
+    if (p.agencyId !== undefined) row.agency_id = p.agencyId;
+    if (p.data) row.data = p.data;
+    if (p.photos) {
+      row.photos = p.photos;
+      if (p.photos.length) row.photos_removed_at = null;
+    }
+    const { data, error } = await scoped(this.db.from("properties").update(row), ws).eq("id", id).select("*").maybeSingle();
+    if (error) throw dbError(error.message);
+    return data ? fromRow(data as Row) : null;
+  }
+
+  async touch(id: string) {
+    await this.db.from("properties").update({ active_at: new Date().toISOString() }).eq("id", id);
+  }
+
+  async remove(ws: string, id: string) {
+    const rec = await this.get(ws, id);
+    if (!rec) return;
+    const names = await this.listFiles(id).catch(() => rec.photos);
+    await this.removeFiles(id, names).catch(() => {});
+    const { error } = await scoped(this.db.from("properties").delete(), ws).eq("id", id);
+    if (error) throw dbError(error.message);
+  }
+
+  async uploadTargets(id: string, files: { name: string; contentType: string }[]) {
+    return Promise.all(
+      files.map(async (f) => {
+        const { data, error } = await this.files().createSignedUploadUrl(`${folder(id)}/${f.name}`);
+        if (error || !data) throw new Error(`Storage: ${error?.message ?? "no upload URL"}`);
+        return { name: f.name, url: data.signedUrl, method: "PUT" as const, headers: { "content-type": f.contentType, "x-upsert": "false", "cache-control": "max-age=3600" } };
+      }),
+    );
+  }
+
+  async listFiles(id: string) {
+    const { data, error } = await this.files().list(folder(id), { limit: 200 });
+    if (error) throw new Error(`Storage: ${error.message}`);
+    return (data ?? []).map((f) => f.name).filter((n) => PHOTO_NAME.test(n));
+  }
+
+  async photoUrls(id: string, names: string[]) {
+    if (!names.length) return {};
+    const { data, error } = await this.files().createSignedUrls(names.map((n) => `${folder(id)}/${n}`), 3600);
+    if (error) throw new Error(`Storage: ${error.message}`);
+    const out: Record<string, string> = {};
+    (data ?? []).forEach((d, i) => {
+      if (d.signedUrl) out[names[i]] = d.signedUrl;
+    });
+    return out;
+  }
+
+  async removeFiles(id: string, names: string[]) {
+    if (names.length) await this.files().remove(names.map((n) => `${folder(id)}/${n}`));
+  }
+
+  async copyToJob(id: string, names: string[], jobId: string) {
+    const out: string[] = [];
+    for (const [i, n] of names.entries()) {
+      const to = `photo_${String(i).padStart(2, "0")}.${ext(n)}`;
+      const { error } = await this.files().copy(`${folder(id)}/${n}`, `jobs/${jobId}/${to}`);
+      if (error) throw new Error(`Storage: снимка ${i + 1} не беше намерена (${error.message})`);
+      out.push(to);
+    }
+    return out;
+  }
+
+  async idle(before: Date, limit: number) {
+    const { data, error } = await this.db
+      .from("properties")
+      .select("id, photos")
+      .lt("active_at", before.toISOString())
+      .neq("photos", "[]")
+      .limit(limit);
+    if (error) throw dbError(error.message);
+    return (data as { id: string; photos: unknown }[]).map((r) => ({ id: r.id, photos: Array.isArray(r.photos) ? (r.photos as string[]) : [] }));
+  }
+
+  async markPhotosRemoved(id: string) {
+    const { error } = await this.db.from("properties").update({ photos: [], photos_removed_at: new Date().toISOString() }).eq("id", id);
+    if (error) throw dbError(error.message);
+  }
+}
+
+// ---------------- Local disk ----------------
+
+const LOCAL_ROOT = path.join(process.env.DATA_DIR || path.join(/*turbopackIgnore: true*/ process.cwd(), "data", "jobs"), "..");
+const LOCAL_FILE = path.join(LOCAL_ROOT, "properties.json");
+export function localPropertyDir(id: string): string {
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("bad property id");
+  return path.join(LOCAL_ROOT, "properties", id);
+}
+
+class LocalProperties implements PropertyStore {
+  private async read(): Promise<PropertyRecord[]> {
+    try {
+      return JSON.parse(await fs.readFile(LOCAL_FILE, "utf8"));
+    } catch {
+      return [];
+    }
+  }
+  private async write(all: PropertyRecord[]) {
+    await fs.mkdir(LOCAL_ROOT, { recursive: true });
+    await writeFileAtomic(LOCAL_FILE, JSON.stringify(all));
+  }
+  async list() {
+    return (await this.read()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+  async get(_ws: string, id: string) {
+    return (await this.read()).find((p) => p.id === id) ?? null;
+  }
+  async create(_ws: string, f: { agencyId: string | null; data: PropertyData; sourceUrl: string | null }) {
+    const now = new Date().toISOString();
+    const rec: PropertyRecord = { id: randomUUID(), agencyId: f.agencyId, data: f.data, photos: [], sourceUrl: f.sourceUrl, createdAt: now, updatedAt: now, activeAt: now, photosRemovedAt: null };
+    await this.write([...(await this.read()), rec]);
+    return rec;
+  }
+  async update(_ws: string, id: string, p: PropertyPatch) {
+    const all = await this.read();
+    const i = all.findIndex((x) => x.id === id);
+    if (i < 0) return null;
+    const now = new Date().toISOString();
+    all[i] = {
+      ...all[i],
+      ...(p.agencyId !== undefined ? { agencyId: p.agencyId } : {}),
+      ...(p.data ? { data: p.data } : {}),
+      ...(p.photos ? { photos: p.photos, photosRemovedAt: p.photos.length ? null : all[i].photosRemovedAt } : {}),
+      updatedAt: now,
+      activeAt: now,
+    };
+    await this.write(all);
+    return all[i];
+  }
+  async touch(id: string) {
+    const all = await this.read();
+    const p = all.find((x) => x.id === id);
+    if (p) {
+      p.activeAt = new Date().toISOString();
+      await this.write(all);
+    }
+  }
+  async remove(_ws: string, id: string) {
+    await fs.rm(localPropertyDir(id), { recursive: true, force: true });
+    await this.write((await this.read()).filter((p) => p.id !== id));
+  }
+  async uploadTargets(id: string, files: { name: string; contentType: string }[]) {
+    return files.map((f) => ({ name: f.name, url: `/api/local-upload/property/${id}/${f.name}`, method: "PUT" as const, headers: { "content-type": f.contentType } }));
+  }
+  async listFiles(id: string) {
+    return (await fs.readdir(localPropertyDir(id)).catch(() => [] as string[])).filter((n) => PHOTO_NAME.test(n));
+  }
+  async photoUrls(id: string, names: string[]) {
+    return Object.fromEntries(names.map((n) => [n, `/api/local-upload/property/${id}/${n}`]));
+  }
+  async removeFiles(id: string, names: string[]) {
+    await Promise.all(names.map((n) => fs.rm(path.join(localPropertyDir(id), n), { force: true })));
+  }
+  async copyToJob(id: string, names: string[], jobId: string) {
+    const { localJobDir } = await import("./store");
+    const dir = path.join(localJobDir(jobId), "in");
+    await fs.mkdir(dir, { recursive: true });
+    const out: string[] = [];
+    for (const [i, n] of names.entries()) {
+      const to = `photo_${String(i).padStart(2, "0")}.${ext(n)}`;
+      await fs.copyFile(path.join(localPropertyDir(id), n), path.join(dir, to));
+      out.push(to);
+    }
+    return out;
+  }
+  async idle(before: Date, limit: number) {
+    return (await this.read()).filter((p) => p.photos.length && p.activeAt < before.toISOString()).slice(0, limit).map((p) => ({ id: p.id, photos: p.photos }));
+  }
+  async markPhotosRemoved(id: string) {
+    const all = await this.read();
+    const p = all.find((x) => x.id === id);
+    if (p) {
+      p.photos = [];
+      p.photosRemovedAt = new Date().toISOString();
+      await this.write(all);
+    }
+  }
+}
+
+let store: PropertyStore | null = null;
+
+export function getProperties(): PropertyStore {
+  if (store) return store;
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  store =
+    url && key
+      ? new SupabaseProperties(createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }), process.env.SUPABASE_BUCKET || "kadar")
+      : new LocalProperties();
+  return store;
+}
