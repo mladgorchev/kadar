@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Logo } from "@/components/Logo";
-import { accountsOn, apiFetch, browserSupabase, loginUrl } from "@/lib/client-auth";
+import { AdminShell, PageHeader, type ShellClient } from "@/components/AdminShell";
+import { accountsOn, apiFetch, browserSupabase, loginUrl, WS_KEY } from "@/lib/client-auth";
 
 const APP = process.env.NEXT_PUBLIC_APP_NAME || "Ogledom";
 
@@ -19,7 +19,9 @@ interface Invite {
   expiresAt: string;
 }
 interface WorkspaceInfo {
+  email: string | null;
   workspace: { id: string; name: string; plan: string };
+  workspaces: { id: string; name: string }[];
   role: "owner" | "admin" | "member";
   usage: { used: number; limit: number } | null;
 }
@@ -37,6 +39,7 @@ export default function TeamPage() {
   const [role, setRole] = useState<"member" | "admin">("member");
   const [link, setLink] = useState("");
   const [copied, setCopied] = useState(false);
+  const [clients, setClients] = useState<ShellClient[] | null>(null);
 
   const load = useCallback(async () => {
     setError("");
@@ -50,6 +53,10 @@ export default function TeamPage() {
     setName(wj.workspace.name);
     setMembers(mj.members);
     setInvites(mj.invites);
+    apiFetch("/api/agencies")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => j && setClients(j.agencies))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -108,92 +115,126 @@ export default function TeamPage() {
     load();
   };
 
+  const signOut = async () => {
+    await browserSupabase()?.auth.signOut();
+    localStorage.removeItem(WS_KEY);
+    localStorage.removeItem("agencyId");
+    location.replace("/login");
+  };
+
+  const initials = (e: string) => e.slice(0, 2).toUpperCase();
+
   return (
-    <>
-      <header className="site">
-        <div className="site-inner">
-          <Logo name={APP} href="/app" />
-          <a className="btn" href="/app">Към видеата</a>
-        </div>
-      </header>
-      <main className="wrap">
-        {error && <p className="err">{error}</p>}
-        {info && (
-          <>
+    <AdminShell
+      app={APP}
+      active="team"
+      ws={info}
+      onSwitchWorkspace={(id) => {
+        localStorage.setItem(WS_KEY, id);
+        localStorage.removeItem("agencyId");
+        location.reload();
+      }}
+      onSignOut={signOut}
+      clients={clients}
+      multi={info?.workspace.plan === "unlimited" || (clients?.length ?? 0) > 1}
+      clientId={undefined}
+      onClient={(id) => {
+        if (id) localStorage.setItem("agencyId", id);
+        else localStorage.removeItem("agencyId");
+        location.href = id ? "/app" : "/app?view=brand";
+      }}
+    >
+      <PageHeader title="Екип" sub={info ? info.workspace.name : undefined} />
+      <div className="layout">
+        <div>
+          {error && <div className="banner crit">{error}</div>}
+          {info && (
             <section className="card">
-              <h2>Работно пространство</h2>
+              <div className="card-head">
+                <h2>Членове <span className="muted">{members.length}</span></h2>
+              </div>
+              <div>
+                {members.map((m) => (
+                  <div className="member" key={m.userId}>
+                    <span className="avatar light">{initials(m.email)}</span>
+                    <div className="member-info">
+                      <strong>{m.email}{m.you ? " (вие)" : ""}</strong>
+                      <span className="muted">{ROLE[m.role]}</span>
+                    </div>
+                    {m.role !== "owner" && (m.you || (manage && !(m.role === "admin" && info.role !== "owner"))) && (
+                      <button type="button" className="plain" onClick={() => remove(m)}>{m.you ? "Напусни" : "Премахни"}</button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {info && manage && (
+            <section className="card">
+              <div className="card-head"><h2>Покани колега</h2></div>
+              <p className="muted">Създайте линк и го изпратете по Viber, WhatsApp или имейл. Работи веднъж и изтича след 7 дни.</p>
+              <div className="row" style={{ marginTop: 12 }}>
+                {info.role === "owner" && (
+                  <div className="seg" role="group" aria-label="Роля">
+                    <button type="button" className={role === "member" ? "on" : ""} onClick={() => setRole("member")}>Член</button>
+                    <button type="button" className={role === "admin" ? "on" : ""} onClick={() => setRole("admin")}>Администратор</button>
+                  </div>
+                )}
+                <button type="button" className="primary" onClick={invite}>Създай линк за покана</button>
+              </div>
+              {link && (
+                <div className="row" style={{ marginTop: 12, flexWrap: "nowrap" }}>
+                  <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Линк за покана" style={{ flex: 1 }} />
+                  <button type="button" className="primary" onClick={copy}>{copied ? "Копирано" : "Копирай"}</button>
+                </div>
+              )}
+              {invites.length > 0 && (
+                <div className="card-section">
+                  <p style={{ fontWeight: 600, marginBottom: 6 }}>Неизползвани покани</p>
+                  {invites.map((i) => (
+                    <div className="member" key={i.id}>
+                      <div className="member-info">
+                        <strong>{ROLE[i.role]}</strong>
+                        <span className="muted">създадена {day(i.createdAt)}, важи до {day(i.expiresAt)}</span>
+                      </div>
+                      <button type="button" className="plain" onClick={() => cancelInvite(i.id)}>Отмени</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+        </div>
+
+        {info && (
+          <div className="side-col">
+            <section className="card">
+              <div className="card-head"><h2>Работно пространство</h2></div>
               {manage ? (
-                <form className="row" onSubmit={rename}>
-                  <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} style={{ flex: 1 }} aria-label="Име на работното пространство" />
-                  <button type="submit" className="primary">Запази</button>
-                  {note && <span className="muted">{note}</span>}
+                <form className="stack" onSubmit={rename}>
+                  <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label="Име на работното пространство" />
+                  <div className="row">
+                    <button type="submit">Запази името</button>
+                    {note && <span className="muted">{note}</span>}
+                  </div>
                 </form>
               ) : (
                 <p><strong>{info.workspace.name}</strong></p>
               )}
-              <p className="muted" style={{ marginTop: 10 }}>
-                План: {info.workspace.plan === "unlimited" ? "без ограничение" : `безплатен, ${info.usage?.used ?? 0} от ${info.usage?.limit ?? 3} видеа`}
-              </p>
-            </section>
-
-            <section className="card">
-              <h2>Екип</h2>
-              <ul className="members">
-                {members.map((m) => (
-                  <li key={m.userId}>
-                    <div>
-                      <strong>{m.email}</strong>
-                      {m.you ? " (вие)" : ""}
-                      <div className="muted">{ROLE[m.role]}</div>
-                    </div>
-                    {m.role !== "owner" && (m.you || (manage && !(m.role === "admin" && info.role !== "owner"))) && (
-                      <button type="button" onClick={() => remove(m)}>{m.you ? "Напусни" : "Премахни"}</button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            {manage && (
-              <section className="card">
-                <h2>Покани колега</h2>
-                <p className="muted">Създайте линк и го изпратете по Viber, WhatsApp или имейл. Работи веднъж и изтича след 7 дни.</p>
-                <div className="row" style={{ marginTop: 10 }}>
-                  {info.role === "owner" && (
-                    <div className="seg">
-                      <button type="button" className={role === "member" ? "on" : ""} onClick={() => setRole("member")}>Член</button>
-                      <button type="button" className={role === "admin" ? "on" : ""} onClick={() => setRole("admin")}>Администратор</button>
-                    </div>
-                  )}
-                  <button type="button" className="primary" onClick={invite}>Създай линк за покана</button>
-                </div>
-                {link && (
-                  <div className="invite-link">
-                    <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Линк за покана" />
-                    <button type="button" className="primary" onClick={copy}>{copied ? "Копирано" : "Копирай"}</button>
-                  </div>
-                )}
-                {invites.length > 0 && (
-                  <>
-                    <p style={{ marginTop: 16 }}><strong>Неизползвани покани</strong></p>
-                    <ul className="members">
-                      {invites.map((i) => (
-                        <li key={i.id}>
-                          <span>{ROLE[i.role]}, създадена {day(i.createdAt)}, важи до {day(i.expiresAt)}</span>
-                          <button type="button" onClick={() => cancelInvite(i.id)}>Отмени</button>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-                <p className="muted" style={{ marginTop: 12 }}>
-                  Администраторите могат да канят и премахват членове и да менят агенциите. Членовете правят видеа и виждат всичко в пространството.
+              <div className="card-section">
+                <p className="muted">
+                  План: {info.workspace.plan === "unlimited" ? "без ограничение" : `безплатен, ${info.usage?.used ?? 0} от ${info.usage?.limit ?? 3} видеа`}
                 </p>
-              </section>
-            )}
-          </>
+              </div>
+            </section>
+            <section className="card">
+              <div className="card-head"><h2>Роли</h2></div>
+              <p className="muted">Администраторите канят и премахват членове и менят агенциите. Членовете правят видеа и виждат всичко в пространството.</p>
+            </section>
+          </div>
         )}
-      </main>
-    </>
+      </div>
+    </AdminShell>
   );
 }

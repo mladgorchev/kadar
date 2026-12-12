@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Logo } from "@/components/Logo";
+import { AuthFrame } from "@/components/AuthFrame";
 import { accountsOn, authMessage, browserSupabase, safeNext } from "@/lib/client-auth";
 
 const APP = process.env.NEXT_PUBLIC_APP_NAME || "Ogledom";
@@ -59,22 +59,26 @@ function LoginForm() {
 
   if (!accountsOn) {
     return (
-      <section className="card auth-card">
+      <>
         <h1>Вход</h1>
-        <p className="muted">Акаунтите не са включени на този сървър.</p>
-        <a className="btn primary" href="/app">Към приложението</a>
-      </section>
+        <p className="sub">Акаунтите не са включени на този сървър.</p>
+        <div className="row">
+          <a className="btn primary" href="/app">Към приложението</a>
+        </div>
+      </>
     );
   }
 
+  const switchTo = (m: "in" | "up") => {
+    setMode(m);
+    setError("");
+    setInfo("");
+  };
+
   return (
-    <section className="card auth-card">
-      <div className="seg" role="tablist">
-        <button type="button" role="tab" aria-selected={mode === "in"} className={mode === "in" ? "on" : ""} onClick={() => { setMode("in"); setError(""); setInfo(""); }}>Вход</button>
-        <button type="button" role="tab" aria-selected={mode === "up"} className={mode === "up" ? "on" : ""} onClick={() => { setMode("up"); setError(""); setInfo(""); }}>Регистрация</button>
-      </div>
-      <h1>{mode === "in" ? `Влезте в ${APP}` : "Създайте акаунт"}</h1>
-      {mode === "up" && <p className="muted">Безплатно: първите 3 видеа са за наша сметка. Не е нужна карта.</p>}
+    <>
+      <h1>{mode === "in" ? "Вход" : "Създайте акаунт"}</h1>
+      <p className="sub">{mode === "in" ? `за да продължите към ${APP}` : "Първите 3 видеа са безплатни. Не е нужна карта."}</p>
       <form onSubmit={submit} className="auth-form">
         <label>
           <span>Имейл</span>
@@ -96,23 +100,23 @@ function LoginForm() {
           {busy ? "Момент…" : mode === "in" ? "Вход" : "Създай акаунт"}
         </button>
       </form>
-    </section>
+      <p className="auth-switch">
+        {mode === "in" ? (
+          <>Нямате акаунт? <button type="button" className="link-btn" onClick={() => switchTo("up")}>Регистрация</button></>
+        ) : (
+          <>Вече имате акаунт? <button type="button" className="link-btn" onClick={() => switchTo("in")}>Вход</button></>
+        )}
+      </p>
+    </>
   );
 }
 
 export default function LoginPage() {
   return (
-    <>
-      <header className="site">
-        <div className="site-inner">
-          <Logo name={APP} />
-        </div>
-      </header>
-      <main className="wrap">
-        <Suspense fallback={null}>
-          <LoginForm />
-        </Suspense>
-      </main>
-    </>
+    <AuthFrame app={APP}>
+      <Suspense fallback={null}>
+        <LoginForm />
+      </Suspense>
+    </AuthFrame>
   );
 }

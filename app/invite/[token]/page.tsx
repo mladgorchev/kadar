@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
-import { Logo } from "@/components/Logo";
+import { AuthFrame } from "@/components/AuthFrame";
 import { apiFetch, browserSupabase, loginUrl, WS_KEY } from "@/lib/client-auth";
 
 const APP = process.env.NEXT_PUBLIC_APP_NAME || "Ogledom";
@@ -52,46 +52,37 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
   };
 
   return (
-    <>
-      <header className="site">
-        <div className="site-inner">
-          <Logo name={APP} />
-        </div>
-      </header>
-      <main className="wrap">
-        <section className="card auth-card">
-          {!info || email === undefined ? (
-            <p className="muted">Проверяваме поканата…</p>
-          ) : !info.valid ? (
+    <AuthFrame app={APP}>
+      {!info || email === undefined ? (
+        <p className="sub">Проверяваме поканата…</p>
+      ) : !info.valid ? (
+        <>
+          <h1>Поканата не е валидна</h1>
+          <p className="sub">{info.used ? "Този линк вече е използван." : "Линкът е изтекъл или е грешен."} Помолете за нова покана.</p>
+        </>
+      ) : (
+        <>
+          <h1>Покана за „{info.workspaceName || "работно пространство"}“</h1>
+          <p className="sub">
+            Ще се присъедините като {info.role === "admin" ? "администратор" : "член на екипа"} и ще виждате агенциите и видеата на това пространство.
+          </p>
+          {email ? (
             <>
-              <h1>Поканата не е валидна</h1>
-              <p className="muted">{info.used ? "Този линк вече е използван." : "Линкът е изтекъл или е грешен."} Помолете за нова покана.</p>
+              <p style={{ marginTop: 20 }}>Влезли сте като <strong>{email}</strong>.</p>
+              {error && <p className="err" style={{ marginTop: 10 }}>{error}</p>}
+              <div className="row">
+                <button type="button" className="primary big" onClick={join} disabled={busy}>{busy ? "Момент…" : "Присъедини се"}</button>
+                <button type="button" className="big" onClick={signOut}>Друг акаунт</button>
+              </div>
             </>
           ) : (
-            <>
-              <h1>Покана за „{info.workspaceName || "работно пространство"}“</h1>
-              <p className="muted">
-                Ще се присъедините като {info.role === "admin" ? "администратор" : "член на екипа"} и ще виждате агенциите и видеата на това пространство.
-              </p>
-              {email ? (
-                <>
-                  <p>Влезли сте като <strong>{email}</strong>.</p>
-                  {error && <p className="err">{error}</p>}
-                  <div className="row">
-                    <button type="button" className="primary" onClick={join} disabled={busy}>{busy ? "Момент…" : "Присъедини се"}</button>
-                    <button type="button" onClick={signOut}>Друг акаунт</button>
-                  </div>
-                </>
-              ) : (
-                <div className="row">
-                  <a className="btn primary" href={`${loginUrl(here)}&mode=signup`}>Създай акаунт</a>
-                  <a className="btn" href={loginUrl(here)}>Имам акаунт: вход</a>
-                </div>
-              )}
-            </>
+            <div className="row">
+              <a className="btn primary big" href={`${loginUrl(here)}&mode=signup`}>Създай акаунт</a>
+              <a className="btn big" href={loginUrl(here)}>Имам акаунт: вход</a>
+            </div>
           )}
-        </section>
-      </main>
-    </>
+        </>
+      )}
+    </AuthFrame>
   );
 }
