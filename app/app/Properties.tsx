@@ -27,72 +27,113 @@ export function PropertiesList(props: {
 
   return (
     <>
-      <PageHeader title="Имоти" sub={list ? `${list.length} ${list.length === 1 ? "имот" : "имота"}` : undefined}>
-        <button type="button" className="primary" onClick={props.onNew}>Нов имот</button>
+      <PageHeader title="Имоти">
+        <button type="button" className="primary" onClick={props.onNew}><Plus /> Нов имот</button>
       </PageHeader>
       <div className="list-wrap">
         {props.note && <div className="banner crit">{props.note}</div>}
-        {list && list.length > 0 && (
-          <div className="filters">
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Търсене по заглавие, квартал, град…" aria-label="Търсене" />
-            {multi && agencies && agencies.length > 0 && (
-              <select value={client} onChange={(e) => setClient(e.target.value)} aria-label="Клиент">
-                <option value="all">Всички клиенти</option>
-                {agencies.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-                <option value="none">Без клиент</option>
-              </select>
-            )}
-          </div>
-        )}
         {list === null && !props.note && <p className="muted">Зареждаме…</p>}
         {list && list.length === 0 && (
           <section className="card">
             <div className="empty">
               <strong>Добавете първия си имот</strong>
               <span>Поставете линк към обявата или въведете данните и снимките. После правите видеа за имота, когато поискате.</span>
-              <button type="button" className="primary" onClick={props.onNew}>Нов имот</button>
+              <button type="button" className="primary" onClick={props.onNew}><Plus /> Нов имот</button>
             </div>
           </section>
         )}
-        {list && list.length > 0 && shown.length === 0 && <p className="muted">Няма имоти, които да отговарят на търсенето.</p>}
-        <div className="prop-grid">
-          {shown.map((p) => {
-            const d = p.data as Record<string, string | number | null>;
-            const a = p.agencyId ? byId.get(p.agencyId) : null;
-            const place = [d.neighbourhood, d.city].filter(Boolean).join(", ");
-            return (
-              <button key={p.id} type="button" className="prop-card" onClick={() => props.onOpen(p.id)}>
-                <div className="prop-cover">
-                  {p.cover ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.cover} alt="" loading="lazy" />
-                  ) : (
-                    <span className="prop-nophoto">{p.photosRemovedAt ? "Снимките са изтрити" : "Без снимки"}</span>
-                  )}
-                  {p.videos > 0 && <span className="prop-badge">{p.videos} {p.videos === 1 ? "видео" : "видеа"}</span>}
-                </div>
-                <div className="prop-body">
-                  <strong className="prop-title">{titleOf(d as Record<string, string>)}</strong>
-                  <span className="prop-price">{typeof d.priceEur === "number" ? formatPrice(d.priceEur) : "Без цена"}</span>
-                  <span className="muted">{place || " "}</span>
-                  <span className="prop-meta">
-                    {multi && a && (
-                      <span className="chip">
-                        <span className="swatch" style={{ background: a.brandColor, borderColor: a.accentColor || a.brandColor }} />
-                        {a.name}
-                      </span>
-                    )}
-                    <span className="muted">{fmtDay(p.updatedAt)}</span>
-                  </span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+        {list && list.length > 0 && (
+          <section className="card flush index-card">
+            <div className="toolbar">
+              <span className="toolbar-count">{list.length} {list.length === 1 ? "имот" : "имота"}</span>
+              <label className="search">
+                <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.5 13.5 3 3" /></svg>
+                <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Търсене по заглавие, квартал, град" aria-label="Търсене" />
+              </label>
+              {multi && agencies && agencies.length > 0 && (
+                <select value={client} onChange={(e) => setClient(e.target.value)} aria-label="Клиент" className="pill-select">
+                  <option value="all">Всички клиенти</option>
+                  {agencies.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                  <option value="none">Без клиент</option>
+                </select>
+              )}
+            </div>
+            {shown.length === 0 ? (
+              <p className="muted" style={{ padding: "16px" }}>Няма имоти, които да отговарят на търсенето.</p>
+            ) : (
+              <table className="index props-table">
+                <thead>
+                  <tr>
+                    <th>Имот</th>
+                    <th>Цена</th>
+                    <th className="hide-sm">Местоположение</th>
+                    {multi && <th className="hide-sm">Клиент</th>}
+                    <th>Видеа</th>
+                    <th className="hide-sm">Променен</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((p) => {
+                    const d = p.data as Record<string, string | number | null>;
+                    const a = p.agencyId ? byId.get(p.agencyId) : null;
+                    const place = [d.neighbourhood, d.city].filter(Boolean).join(", ");
+                    return (
+                      <tr key={p.id} className="clickable" onClick={() => props.onOpen(p.id)}>
+                        <td className="title-cell">
+                          <span className="prop-row">
+                            <span className="prop-thumb">
+                              {p.cover ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={p.cover} alt="" loading="lazy" />
+                              ) : (
+                                <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2" /><path d="m3.5 14 4-4 3 3 2-2 4 4" /></svg>
+                              )}
+                            </span>
+                            <a href={`/app?p=${p.id}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); props.onOpen(p.id); }}>
+                              {titleOf(d as Record<string, string>)}
+                            </a>
+                          </span>
+                        </td>
+                        <td className="num-cell">{typeof d.priceEur === "number" ? formatPrice(d.priceEur) : "–"}</td>
+                        <td className="hide-sm muted">{place || "–"}</td>
+                        {multi && (
+                          <td className="hide-sm">
+                            {a ? (
+                              <span className="chip">
+                                <span className="swatch" style={{ background: a.brandColor, borderColor: a.accentColor || a.brandColor }} />
+                                {a.name}
+                              </span>
+                            ) : (
+                              <span className="muted">–</span>
+                            )}
+                          </td>
+                        )}
+                        <td>
+                          {p.videos > 0 ? (
+                            <span className="badge-tone ok">{p.videos} {p.videos === 1 ? "видео" : "видеа"}</span>
+                          ) : p.photosRemovedAt && !p.photoCount ? (
+                            <span className="badge-tone warn">Без снимки</span>
+                          ) : (
+                            <span className="badge-tone">Няма видео</span>
+                          )}
+                        </td>
+                        <td className="hide-sm muted">{fmtDay(p.updatedAt)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </section>
+        )}
       </div>
     </>
   );
 }
+
+const Plus = () => (
+  <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11" /></svg>
+);
 
 /** Нов имот: from a listing link (details and photos filled in), or by hand. */
 export function NewProperty(props: {

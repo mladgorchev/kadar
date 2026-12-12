@@ -470,7 +470,7 @@ export default function Home() {
 
   const videosView = (
     <>
-      <PageHeader title="Видеа" sub="Всички видеа, най-новите първи. Отворете имота, за да направите ново.">
+      <PageHeader title="Всички видеа" sub="Най-новите първи. Ново видео се прави от страницата на имота.">
         <button type="button" onClick={loadVideos}>Обнови</button>
       </PageHeader>
       <div className="layout single" style={{ maxWidth: 1040 }}>

@@ -101,7 +101,7 @@ export function AdminShell(props: Props) {
     nav("properties");
   };
   const item = (k: NavKey, label: string, extra?: React.ReactNode) => (
-    <button type="button" title={label} className={`nav-item${active === k ? " on" : ""}`} aria-current={active === k ? "page" : undefined} onClick={() => nav(k)}>
+    <button type="button" title={label} className={`nav-item${active === k || (k === "properties" && active === "videos") ? " on" : ""}`} aria-current={active === k ? "page" : undefined} onClick={() => nav(k)}>
       <Icon name={k} />
       <span className="nav-label">{label}</span>
       {extra}
@@ -134,7 +134,12 @@ export function AdminShell(props: Props) {
 
         <nav className="nav">
           {item("properties", "Имоти", props.propertyCount ? <span className="nav-count">{props.propertyCount}</span> : null)}
-          {item("videos", "Видеа", videoCount ? <span className="nav-count">{videoCount}</span> : null)}
+          {(active === "properties" || active === "videos") && (
+            <button type="button" className={`nav-sub${active === "videos" ? " on" : ""}`} aria-current={active === "videos" ? "page" : undefined} onClick={() => nav("videos")}>
+              <span className="nav-label">Всички видеа</span>
+              {videoCount ? <span className="nav-count">{videoCount}</span> : null}
+            </button>
+          )}
           {item("brand", clients && multi ? "Марка на клиента" : "Марка")}
           {ws && item("team", "Екип")}
         </nav>

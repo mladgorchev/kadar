@@ -347,18 +347,28 @@ export function PropertyPage(props: {
   const doneVideos = videos.filter((v) => v.status === "done");
   const place = [form.neighbourhood, form.city].filter(Boolean).join(", ");
 
+  const facts = [form.priceEur ? formatPrice(Number(form.priceEur.replace(/\s/g, "").replace(",", "."))) : "", form.sizeM2 ? `${form.sizeM2} м²` : "", place].filter(Boolean).join(" · ");
+
   return (
     <>
-      <div className="breadcrumb">
-        <button type="button" className="link-btn" onClick={props.onBack}>← Имоти</button>
+      <div className="topbar">
+        <button type="button" className="icon-round" onClick={props.onBack} aria-label="Назад към имотите" title="Назад">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4.5 6.5 10l5.5 5.5" /></svg>
+        </button>
+        <nav className="crumbs" aria-label="Път">
+          <a href="/app" onClick={(e) => { e.preventDefault(); props.onBack(); }}>
+            <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 9 10 3.5 16.5 9M5 8v8h10V8M8.5 16v-4h3v4" /></svg>
+            Имоти
+          </a>
+          <span className="crumb-sep">/</span>
+          <span className="crumb-here">{titleOf(form)}</span>
+        </nav>
+        <div className="topbar-actions">
+          {saveNote && <span className={/Запаз(ено|ваме)/.test(saveNote) ? "muted save-note" : "err"}>{saveNote}</span>}
+          {loaded.sourceUrl && <a className="btn hide-narrow" href={loaded.sourceUrl} target="_blank" rel="noopener noreferrer">Обявата ↗</a>}
+          <button type="button" className="cta" onClick={makeVideo} disabled={rendering}>{rendering ? "Създаваме…" : "Ново видео"}</button>
+        </div>
       </div>
-      <PageHeader
-        title={titleOf(form)}
-        sub={[form.priceEur ? formatPrice(Number(form.priceEur.replace(/\s/g, ""))) : "", place].filter(Boolean).join(" · ") || "Попълнете данните на имота"}
-      >
-        {saveNote && <span className={/Запаз(ено|ваме)/.test(saveNote) ? "muted" : "err"}>{saveNote}</span>}
-        <button type="button" className="cta hide-narrow" onClick={makeVideo} disabled={rendering}>{rendering ? "Създаваме…" : "Ново видео"}</button>
-      </PageHeader>
 
       <div className="layout">
         <div>
@@ -370,39 +380,73 @@ export function PropertyPage(props: {
             </div>
           )}
 
-          <section className="card">
-            <div className="card-head">
-              <h2>Снимки <span className="muted">{photos.length} от {MAX_PROPERTY_PHOTOS}</span></h2>
-              {photos.length > 0 && <button type="button" className="link-btn" onClick={() => fileInput.current?.click()} disabled={!!photoBusy}>Добави още</button>}
-            </div>
+          <section
+            className={`photo-strip${over ? " over" : ""}`}
+            aria-label="Снимки"
+            onDragOver={(e) => {
+              if (e.dataTransfer.types.includes("Files")) {
+                e.preventDefault();
+                setOver(true);
+              }
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false);
+            }}
+            onDrop={(e) => {
+              if (!e.dataTransfer.files.length) return;
+              e.preventDefault();
+              setOver(false);
+              addFiles(e.dataTransfer.files);
+            }}
+          >
             {loaded.photosRemovedAt && photos.length === 0 && (
               <div className="banner warn" style={{ marginBottom: 10 }}>
                 Снимките бяха изтрити автоматично на {new Date(loaded.photosRemovedAt).toLocaleDateString("bg-BG")}, 90 дни след последната промяна. Добавете ги отново за ново видео.
               </div>
             )}
-            <div
-              className={`drop${over ? " over" : ""}`}
-              onClick={() => !photoBusy && fileInput.current?.click()}
-              onDragOver={(e) => {
-                if (e.dataTransfer.types.includes("Files")) {
-                  e.preventDefault();
-                  setOver(true);
-                }
-              }}
-              onDragLeave={() => setOver(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setOver(false);
-                if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
-              }}
-            >
-              {photoBusy ? (
-                <span className="muted">{photoBusy}</span>
-              ) : (
-                <>
-                  <span className="drop-btn">Изберете снимки</span>
-                  <span className="muted">или ги пуснете тук. Първата е корица; видеото използва първите {MAX_VIDEO_PHOTOS}. Само реалните снимки, без промени.</span>
-                </>
+            <div className="thumbs">
+              {photos.map((p, i) => (
+                <div
+                  key={p.name}
+                  className={`thumb${dragName === p.name ? " dragging" : ""}${i >= MAX_VIDEO_PHOTOS ? " extra" : ""}`}
+                  draggable
+                  onDragStart={() => setDragName(p.name)}
+                  onDragEnd={() => setDragName(null)}
+                  onDragOver={(e) => dragName && e.preventDefault()}
+                  onDrop={(e) => {
+                    if (!dragName) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropOn(p.name);
+                  }}
+                >
+                  {p.url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.url} alt={`Снимка ${i + 1}`} draggable={false} />
+                  ) : (
+                    <div className="thumb-missing">Липсва</div>
+                  )}
+                  {i === 0 && <span className="badge">Корица</span>}
+                  <span className="num">{i + 1}</span>
+                  <div className="tools">
+                    <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Наляво">←</button>
+                    {i > 0 && <button type="button" onClick={() => makeCover(i)} title="Направи корица" aria-label="Направи корица">★</button>}
+                    <button type="button" onClick={() => move(i, 1)} disabled={i === photos.length - 1} aria-label="Надясно">→</button>
+                    <button type="button" onClick={() => removePhoto(i)} aria-label="Изтрий">✕</button>
+                  </div>
+                </div>
+              ))}
+              {photos.length < MAX_PROPERTY_PHOTOS && (
+                <button type="button" className={`add-tile${photos.length === 0 ? " wide" : ""}`} onClick={() => fileInput.current?.click()} disabled={!!photoBusy} aria-label="Добави снимки">
+                  {photoBusy ? (
+                    <span className="muted">{photoBusy}</span>
+                  ) : (
+                    <>
+                      <svg viewBox="0 0 20 20" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11" /></svg>
+                      {photos.length === 0 && <span>Добавете снимки или ги пуснете тук</span>}
+                    </>
+                  )}
+                </button>
               )}
             </div>
             <input
@@ -417,52 +461,22 @@ export function PropertyPage(props: {
               }}
             />
             {photoError && <div className="banner crit" style={{ marginTop: 10 }}>{photoError}</div>}
-            {photos.length > 0 && (
-              <div className="thumbs">
-                {photos.map((p, i) => (
-                  <div
-                    key={p.name}
-                    className={`thumb${dragName === p.name ? " dragging" : ""}${i >= MAX_VIDEO_PHOTOS ? " extra" : ""}`}
-                    draggable
-                    onDragStart={() => setDragName(p.name)}
-                    onDragEnd={() => setDragName(null)}
-                    onDragOver={(e) => dragName && e.preventDefault()}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      dropOn(p.name);
-                    }}
-                  >
-                    {p.url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.url} alt={`Снимка ${i + 1}`} />
-                    ) : (
-                      <div className="thumb-missing">Липсва</div>
-                    )}
-                    {i === 0 && <span className="badge">Корица</span>}
-                    <span className="num">{i + 1}</span>
-                    <div className="tools">
-                      <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Наляво">←</button>
-                      {i > 0 && <button type="button" onClick={() => makeCover(i)} title="Направи корица" aria-label="Направи корица">★</button>}
-                      <button type="button" onClick={() => move(i, 1)} disabled={i === photos.length - 1} aria-label="Надясно">→</button>
-                      <button type="button" onClick={() => removePhoto(i)} aria-label="Изтрий">✕</button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-            <p className="field-hint" style={{ marginTop: 10 }}>Снимките се пазят 90 дни след последната промяна или видео.</p>
+            <p className="field-hint">
+              {photos.length} от {MAX_PROPERTY_PHOTOS} снимки. Първата е корица; видеото използва първите {MAX_VIDEO_PHOTOS}. Само реалните снимки, без промени. Пазят се 90 дни след последната промяна.
+            </p>
           </section>
+
+          <label className="title-field">
+            <span>Заглавие</span>
+            <input value={form.title} onChange={setF("title")} placeholder="напр. Тристаен апартамент до Морската градина" />
+            {facts && <span className="title-facts">{facts}</span>}
+          </label>
 
           <section className="card" id="property">
             <div className="card-head">
               <h2>Данни за имота</h2>
-              {loaded.sourceUrl && <a className="link-btn" href={loaded.sourceUrl} target="_blank" rel="noopener noreferrer">Обявата ↗</a>}
             </div>
             <div className="grid">
-              <label className="full">
-                <span>Заглавие</span>
-                <input value={form.title} onChange={setF("title")} placeholder="напр. Тристаен апартамент до Морската градина" />
-              </label>
               <label>
                 <span>Вид имот</span>
                 <input list="types" value={form.type} onChange={setF("type")} placeholder="тристаен апартамент" />
@@ -579,7 +593,7 @@ export function PropertyPage(props: {
           </section>
 
           <div className="row end">
-            <button type="button" className="critical" onClick={deleteProperty}>Изтрий имота</button>
+            <button type="button" className="critical-soft" onClick={deleteProperty}>Изтрий имота</button>
           </div>
         </div>
 
