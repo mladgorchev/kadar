@@ -1,6 +1,6 @@
 import { Logo } from "@/components/Logo";
 
-/** Sign-in, sign-up and invite pages: the dark frame with one white card (Shopify's sign-in, in Ogledom colours). */
+/** Sign-in, sign-up and invite pages: the dark frame with one white card. */
 export function AuthFrame({ app, children, foot }: { app: string; children: React.ReactNode; foot?: React.ReactNode }) {
   return (
     <div className="auth">

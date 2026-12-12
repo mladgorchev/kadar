@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/AdminShell";
+import { VideoPreview } from "./controls";
 import { BRAND_FONTS } from "@/lib/fonts";
 import { formatPrice } from "@/lib/format";
 import { apiFetch } from "@/lib/client-auth";
@@ -639,6 +640,9 @@ export function PropertyPage(props: {
                     Безплатен план: {Math.min(props.usage.used, props.usage.limit)} от {props.usage.limit} имота. Още видеа за същия имот са безплатни.
                   </span>
                 </div>
+              )}
+              {!rendering && job?.status !== "done" && (
+                <VideoPreview api={api} agency={brand} agencyId={loaded.agencyId} propertyId={id} property={fromForm(form)} lang={lang} compact />
               )}
               {!rendering && job?.status !== "done" && (
                 <p className="muted">

@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   // The render function needs the FFmpeg binary and the fonts on Vercel.
   outputFileTracingIncludes: {
     "/api/jobs/**": ["./node_modules/ffmpeg-static/ffmpeg", "./fonts/**/*", "./public/music/**/*"],
+    "/api/preview": ["./node_modules/ffmpeg-static/ffmpeg", "./fonts/**/*"],
+    "/api/fonts/**": ["./fonts/**/*"],
   },
 };
 

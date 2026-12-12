@@ -7,8 +7,10 @@ import { formatPrice } from "@/lib/format";
 import { accountsOn, apiFetch, browserSupabase, loginUrl, WS_KEY } from "@/lib/client-auth";
 import { NewProperty, PropertiesList } from "./Properties";
 import { PropertyPage } from "./PropertyPage";
+import { ColorChoice, Select, VideoPreview } from "./controls";
+import { autoColors, type StyleColor, type VideoStyle } from "@/lib/style";
 import { Team } from "./Team";
-import { APP, BLANK_AGENCY, fmtDate, NeedsCode, toAgencyState, type AgencyState, type PropertySummary, type SavedAgency, type VideoItem } from "./shared";
+import { agencyPayload, APP, BLANK_AGENCY, fmtDate, NeedsCode, toAgencyState, type AgencyState, type PropertySummary, type SavedAgency, type VideoItem } from "./shared";
 
 /** The signed-in person's workspace, from /api/workspace. */
 interface WorkspaceView {
@@ -42,6 +44,32 @@ function fromUrl(): { view: View; propId: string | null } {
   if (v === "new" || v === "videos" || v === "brand" || v === "team") return { view: v, propId: null };
   return { view: "properties", propId: null };
 }
+
+const fontStyle = (k: BrandFont, bold = true): React.CSSProperties => ({
+  fontFamily: `"v-${k}", system-ui`,
+  fontWeight: bold && BRAND_FONTS[k].bold ? 700 : 400,
+});
+const fontOptions = (Object.keys(BRAND_FONTS) as BrandFont[]).map((k) => ({
+  value: k,
+  label: BRAND_FONTS[k].family,
+  hint: BRAND_FONTS[k].note,
+  style: { ...fontStyle(k), fontSize: 17 },
+}));
+
+/** The video fonts, loaded only when a font menu shows them. */
+function FontFaces() {
+  const css = (Object.keys(BRAND_FONTS) as BrandFont[])
+    .map((k) => `@font-face{font-family:"v-${k}";src:url(/api/fonts/${BRAND_FONTS[k].file}) format("truetype");font-display:swap;font-weight:100 900;}`)
+    .join("");
+  return <style>{css}</style>;
+}
+
+const COLOR_GROUPS: { title: string; items: [StyleColor, string][] }[] = [
+  { title: "Лента с цената", items: [["priceBg", "Фон"], ["priceText", "Текст"]] },
+  { title: "Лента с данните", items: [["factsBg", "Фон"], ["factsText", "Текст"]] },
+  { title: "Субтитри", items: [["subHighlight", "Изговорената дума"]] },
+  { title: "Краят на видеото", items: [["endBg", "Фон"], ["endText", "Текст"]] },
+];
 
 export default function Home() {
   const [agency, setAgency] = useState<AgencyState>(BLANK_AGENCY);
@@ -126,7 +154,7 @@ export default function Home() {
       setAgencyNote("Логото не може да се отвори. Опитайте с PNG или JPEG.");
     }
   };
-  const payloadAgency = () => ({ name: agency.name, phone: agency.phone, brandColor: agency.brandColor, accentColor: agency.accentColor, font: agency.font });
+  const payloadAgency = () => agencyPayload(agency);
 
   /** fetch() to our API with the session (or access code). A 401 sends people to log in (or asks for the code). */
   const api = useCallback(async (url: string, init: RequestInit = {}) => {
@@ -342,6 +370,14 @@ export default function Home() {
     </section>
   );
 
+  const setStyle = (patch: Partial<VideoStyle>) =>
+    setAgency((a) => {
+      const style = { ...a.style, ...patch };
+      for (const k of Object.keys(style) as (keyof VideoStyle)[]) if (!style[k]) delete style[k];
+      return { ...a, style };
+    });
+  const autos = autoColors(agency.brandColor, agency.accentColor, agency.style);
+
   const brandView = (
     <>
       <PageHeader
@@ -414,14 +450,6 @@ export default function Home() {
                 </div>
               </label>
               <label className="full">
-                <span>Шрифт за цената и името</span>
-                <select value={agency.font} onChange={(e) => setAgency({ ...agency, font: e.target.value as BrandFont })}>
-                  {(Object.keys(BRAND_FONTS) as BrandFont[]).map((k) => (
-                    <option key={k} value={k}>{BRAND_FONTS[k].label}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="full">
                 <span>Лого</span>
                 <div className="row">
                   {agency.logoDataUrl && (
@@ -430,11 +458,53 @@ export default function Home() {
                       <img className="logo-preview" src={agency.logoDataUrl} alt="Лого" />
                     </>
                   )}
-                  <input type="file" accept="image/png,image/jpeg,image/webp" onChange={onLogo} style={{ flex: 1, minWidth: 180 }} />
+                  <label className="btn file-btn">
+                    {agency.logoDataUrl ? "Смени логото" : "Качи лого"}
+                    <input type="file" accept="image/png,image/jpeg,image/webp" onChange={onLogo} className="sr-only" />
+                  </label>
                   {agency.logoDataUrl && <button type="button" className="plain" onClick={() => setAgency({ ...agency, logoDataUrl: null })}>Махни</button>}
                 </div>
                 <p className="field-hint">PNG с прозрачен фон изглежда най-добре.</p>
               </label>
+            </div>
+          </section>
+          <section className="card">
+            <div className="card-head"><h2>Шрифтове</h2></div>
+            <FontFaces />
+            <div className="grid">
+              <div>
+                <span className="field-label">Цена, име и телефон</span>
+                <Select label="Шрифт за цената и името" value={agency.font} options={fontOptions} onChange={(v) => setAgency({ ...agency, font: v })} buttonStyle={fontStyle(agency.font)} />
+              </div>
+              <div>
+                <span className="field-label">Данни за имота и „За оглед“</span>
+                <Select
+                  label="Шрифт за данните"
+                  value={agency.style.bodyFont ?? "default"}
+                  options={fontOptions.map((o) => (o.value === "default" ? { ...o, hint: "стандартен" } : o))}
+                  onChange={(v) => setStyle({ bodyFont: v === "default" ? undefined : v })}
+                  buttonStyle={fontStyle(agency.style.bodyFont ?? "default", false)}
+                />
+              </div>
+            </div>
+          </section>
+          <section className="card">
+            <div className="card-head">
+              <h2>Цветове във видеото</h2>
+              {Object.keys(agency.style).some((k) => k !== "bodyFont") && (
+                <button type="button" className="link-btn" onClick={() => setAgency({ ...agency, style: agency.style.bodyFont ? { bodyFont: agency.style.bodyFont } : {} })}>Всички автоматично</button>
+              )}
+            </div>
+            <p className="muted" style={{ marginBottom: 12 }}>Автоматично = от цветовете на марката, а текстът става тъмен или бял, за да се чете.</p>
+            <div className="color-groups">
+              {COLOR_GROUPS.map((g) => (
+                <div className="color-group" key={g.title}>
+                  <strong>{g.title}</strong>
+                  {g.items.map(([k, label]) => (
+                    <ColorChoice key={k} label={label} value={agency.style[k] ?? ""} auto={autos[k]} onChange={(v) => setStyle({ [k]: v || undefined })} />
+                  ))}
+                </div>
+              ))}
             </div>
           </section>
           {agencies && !agencyId && (
@@ -459,9 +529,9 @@ export default function Home() {
         </div>
         <div className="side-col">
           <section className="card">
-            <div className="card-head"><h2>Краят на видеото</h2></div>
-            <BrandPreview agency={agency} />
-            <p className="field-hint" style={{ marginTop: 10 }}>Приблизителен изглед. Шрифтът се вижда във видеото.</p>
+            <div className="card-head"><h2>Преглед</h2></div>
+            <VideoPreview api={api} agency={agency} agencyId={agencyId} />
+            <p className="field-hint" style={{ marginTop: 10 }}>Точно както ще изглежда във видеото, с последния ви имот.</p>
           </section>
         </div>
       </div>
@@ -627,31 +697,5 @@ export default function Home() {
     >
       {body}
     </AdminShell>
-  );
-}
-
-/** A rough picture of the video's end card in the agency's colours. */
-function BrandPreview({ agency }: { agency: AgencyState }) {
-  const lum = (hex: string) => {
-    const n = parseInt(hex.slice(1), 16);
-    const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
-      const s = v / 255;
-      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  };
-  const on = (bg: string) => (/^#[0-9a-f]{6}$/i.test(bg) && lum(bg) > 0.45 ? "#14201b" : "#fff");
-  const accent = agency.accentColor;
-  return (
-    <div className="preview-card" style={{ background: agency.brandColor, color: on(agency.brandColor) }}>
-      {agency.logoDataUrl && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={agency.logoDataUrl} alt="" />
-      )}
-      <div className="preview-name">{agency.name.trim() || "Име на агенцията"}</div>
-      {accent && <div className="preview-rule" style={{ background: accent }} />}
-      <div className="preview-phone">{agency.phone.trim() || "0888 123 456"}</div>
-      <div className="preview-band" style={{ background: accent || "rgba(0,0,0,0.25)", color: accent ? on(accent) : "#fff" }}>168 000 € · 92 м²</div>
-    </div>
   );
 }

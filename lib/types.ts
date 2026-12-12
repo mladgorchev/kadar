@@ -1,4 +1,5 @@
 import type { BrandFont } from "./fonts";
+import type { VideoStyle } from "./style";
 
 export type Lang = "bg" | "en";
 
@@ -23,6 +24,8 @@ export interface Agency {
   accentColor?: string;
   /** Heading font for the price and agency name. */
   font?: BrandFont;
+  /** Colours of each part of the video and the font for the facts; empty = automatic. */
+  style?: VideoStyle;
 }
 
 /** One spoken word with its start/end time in seconds, from the TTS (exact or estimated). */

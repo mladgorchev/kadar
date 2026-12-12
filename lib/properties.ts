@@ -67,6 +67,7 @@ export function propertyTitle(p: Property): string {
 }
 
 export interface PropertyStore {
+  kind: "supabase" | "local";
   list(ws: string): Promise<PropertyRecord[]>;
   get(ws: string, id: string): Promise<PropertyRecord | null>;
   create(ws: string, f: { agencyId: string | null; data: PropertyData; sourceUrl: string | null }): Promise<PropertyRecord>;
@@ -120,6 +121,7 @@ const folder = (id: string) => `properties/${id}`;
 const ext = (name: string) => name.split(".").pop() || "jpg";
 
 class SupabaseProperties implements PropertyStore {
+  kind = "supabase" as const;
   constructor(
     private db: SupabaseClient,
     private bucket: string,
@@ -243,6 +245,7 @@ export function localPropertyDir(id: string): string {
 }
 
 class LocalProperties implements PropertyStore {
+  kind = "local" as const;
   private async read(): Promise<PropertyRecord[]> {
     try {
       return JSON.parse(await fs.readFile(LOCAL_FILE, "utf8"));

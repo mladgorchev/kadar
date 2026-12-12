@@ -1,4 +1,5 @@
 import { isBrandFont } from "./fonts";
+import { parseStyle } from "./style";
 import type { Agency, Lang, Property, VoiceGender } from "./types";
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -33,6 +34,7 @@ export function parseAgency(v: unknown): Agency {
     brandColor: /^#[0-9a-f]{6}$/i.test(color) ? color : "#1e5aa8",
     accentColor: /^#[0-9a-f]{6}$/i.test(accent) ? accent : "",
     font: isBrandFont(o.font) ? o.font : "default",
+    style: parseStyle(o.style),
   };
 }
 

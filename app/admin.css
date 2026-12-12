@@ -1,7 +1,6 @@
 /*
-  Admin look: Shopify's 2026 admin (dark side navigation, one open content panel, few containers,
-  Polaris sizes and radii) in Ogledom's colours, with a little of Otodom (deep navy-green, flat colour,
-  one orange accent for the main action). Everything is scoped to .adm and .auth so the home page keeps its own look.
+  Ogledom admin look: dark green side navigation, one warm open content panel, few containers,
+  soft rounded rectangles, flat colour and one orange accent for the main action. Everything is scoped to .adm and .auth so the home page keeps its own look.
 */
 .adm, .auth {
   --frame: #0c1f19;          /* side navigation and the dark frame: between our dark green and a navy */
@@ -146,7 +145,7 @@
 .page-title p { margin: 4px 0 0; color: var(--ink-2); }
 .page-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
-/* ---------- Layouts: main + side column, like a Shopify product page ---------- */
+/* ---------- Layouts: main + side column, with the details on the right ---------- */
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; max-width: 1040px; margin: 0 auto; align-items: start; }
 .layout > div { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .layout.single { grid-template-columns: minmax(0, 1fr); max-width: 760px; }
@@ -177,7 +176,7 @@
 .adm .err, .auth .err { color: var(--crit-ink); font-size: 13px; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
 
-/* Banners (Polaris tones) */
+/* Banners (info, success, warning, critical) */
 .banner { display: flex; gap: 10px; align-items: flex-start; border-radius: var(--r); padding: 10px 12px; font-size: 13.5px; background: var(--info-soft); color: var(--info-ink); }
 .banner.warn { background: var(--warn-soft); color: var(--warn-ink); }
 .banner.crit { background: var(--crit-soft); color: var(--crit-ink); }
@@ -400,8 +399,7 @@
 .logo-wrap { display: contents; }
 
 /* =====================================================================
-   Shopify's new admin look: white panel, fewer boxes, pill buttons,
-   filled inputs. (Overrides the rules above.)
+   Open panel, fewer boxes, filled inputs. (Overrides the rules above.)
    ===================================================================== */
 .adm, .auth { --panel: #fff; --field: #f3f3f3; --field-hover: #ececec; --pill: 999px; }
 .content-inner { background: var(--panel); }
@@ -545,3 +543,104 @@ details.howto summary::-webkit-details-marker { display: none; }
 details.howto summary::after { content: "+"; color: var(--ink-2); font-size: 18px; font-weight: 400; }
 details.howto[open] summary::after { content: "–"; }
 details.howto[open] summary { margin-bottom: 4px; }
+
+/* ---------- Dropdown (our own, so the options can show their fonts) ---------- */
+.field-label { display: block; font-size: 13px; color: var(--ink-2); font-weight: 500; margin-bottom: 5px; }
+.dd { position: relative; }
+.adm button.dd-btn {
+  width: 100%; justify-content: space-between; height: 44px; padding: 0 14px 0 16px; border-radius: 12px;
+  background: var(--field); border-color: transparent; box-shadow: none; font-weight: 500; font-size: 15px;
+}
+.adm button.dd-btn:hover:not(:disabled) { background: var(--field-hover); border-color: transparent; }
+.adm button.dd-btn[aria-expanded="true"] { background: #fff; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(31, 157, 99, 0.16); }
+.dd-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
+.dd-list {
+  position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; right: 0; min-width: 240px; max-height: 340px; overflow-y: auto;
+  margin: 0; padding: 6px; list-style: none; background: #fff; border-radius: 16px;
+  box-shadow: 0 12px 32px -6px rgba(16, 24, 20, 0.24), 0 0 0 1px rgba(16, 24, 20, 0.08);
+}
+.dd-opt { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 10px 6px 14px; border-radius: 10px; cursor: pointer; color: var(--ink); }
+.dd-opt.active { background: #f3f3f3; }
+.dd-label { flex: none; font-size: 17px; }
+.dd-hint { flex: 1; min-width: 0; color: var(--ink-3); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-enter { margin-left: auto; flex: none; font-size: 12.5px; color: var(--ink-2); border: 1px solid #dcdcdc; background: #fff; border-radius: 8px; padding: 2px 8px; }
+.dd-check { margin-left: auto; flex: none; color: var(--green); }
+@media (hover: none) { .dd-enter { display: none; } }
+
+/* ---------- Colours of each part of the video ---------- */
+.color-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
+@media (max-width: 560px) { .color-groups { grid-template-columns: 1fr; } }
+.color-group { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: #fafafa; border: 1px solid #efefef; }
+.color-group strong { font-size: 13.5px; font-weight: 650; }
+.color-choice { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.color-choice-label { font-size: 13px; color: var(--ink-2); }
+.color-choice-row { display: flex; align-items: center; gap: 8px; }
+.color-choice-row code { font-size: 12.5px; color: var(--ink-2); }
+.swatch-btn { position: relative; width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.15); cursor: pointer; flex: none; overflow: hidden; box-shadow: inset 0 0 0 2px #fff; }
+.swatch-btn.auto { opacity: 0.55; }
+.swatch-btn.auto::after { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; background: #fff; transform: rotate(45deg); }
+.adm .swatch-btn input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; padding: 0; border: 0; }
+.adm .color-choice button.plain { min-height: 28px; font-size: 12.5px; padding: 0 6px; }
+
+/* ---------- Preview of the video ---------- */
+.pv-frame { margin: 0; }
+.pv-frame figcaption { font-size: 12.5px; color: var(--ink-2); margin-top: 6px; text-align: center; }
+.pv-img { position: relative; aspect-ratio: 9 / 16; border-radius: 14px; overflow: hidden; background: #e9ebea; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.pv-img img { width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity 0.2s; }
+.pv-img.busy img { opacity: 0.55; }
+.pv-img.busy::after {
+  content: ""; position: absolute; top: 50%; left: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.7); border-top-color: var(--green); animation: pv-spin 0.8s linear infinite;
+}
+.pv-empty { width: 100%; height: 100%; }
+@keyframes pv-spin { to { transform: rotate(360deg); } }
+.pv-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pv .seg { display: flex; }
+.pv .seg button { flex: 1; }
+/* Brand colours as round swatches; the logo upload as a button */
+.adm .color-field input[type="color"] { width: 36px; height: 36px; padding: 0; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.15); background: none; box-shadow: inset 0 0 0 2px #fff; overflow: hidden; }
+.adm .color-field input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.adm .color-field input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.adm .color-field input[type="color"]::-moz-color-swatch { border: 0; border-radius: 50%; }
+.adm label.file-btn { display: inline-flex; cursor: pointer; font-size: 14px; color: var(--ink); }
+.adm label.file-btn:focus-within { outline: 2px solid var(--link); outline-offset: 1px; }
+
+/* =====================================================================
+   Ogledom's own finish: warm off-white panel, soft cards with a gentle
+   shadow, buttons as softly rounded rectangles, a plain table header and
+   pastel badges. (Overrides the rules above.)
+   ===================================================================== */
+.adm, .auth {
+  --panel: #fbfaf6; --field: #f2f1ec; --field-hover: #eae9e3; --pill: 11px;
+  --border: #e8e6df; --border-2: #efede7; --hover: #f4f3ee; --surface-2: #f7f6f2;
+  --soft-shadow: 0 1px 2px rgba(40, 36, 24, 0.05), 0 4px 14px -6px rgba(40, 36, 24, 0.10);
+}
+.adm .card, .auth .card { border-color: #ebe9e2; border-radius: 18px; box-shadow: var(--soft-shadow); }
+.adm .card.index-card { box-shadow: none; }
+.adm .side-col .card { background: #fff; }
+.adm button, .auth button { border-radius: 11px; }
+.adm button.icon-round { border-radius: 11px; }
+.adm .seg, .auth .seg { border-radius: 12px; background: #eeede7; }
+.adm .seg button, .auth .seg button { border-radius: 9px; }
+.adm label.search, .adm select.pill-select { border-radius: 12px; border-color: #e6e4dc; box-shadow: none; background: #fff; }
+.adm button.dd-btn { border-radius: 11px; }
+/* Table: no grey bar on the header, just quiet small labels over a line */
+.adm table.index th {
+  background: transparent; border-bottom: 1px solid #e8e6df; padding: 8px 12px; font-size: 12.5px;
+  font-weight: 600; color: var(--ink-3); text-transform: none;
+}
+.adm table.index th:first-child, .adm table.index th:last-child { border-radius: 0; }
+.adm table.index td { border-bottom-color: #f0eee8; }
+.adm table.index tbody tr:hover td { background: #f6f5f0; }
+/* Pastel badges */
+.badge-tone { border-radius: 8px; padding: 3px 9px; font-weight: 600; font-size: 12.5px; }
+.badge-tone.ok { background: #e2f4e3; color: #25613a; }
+.badge-tone.warn { background: #fdf0cf; color: #6d5208; }
+.badge-tone.info { background: #e6eefc; color: #2c4b84; }
+.adm .photo-strip .thumb .badge, .adm .photo-strip .thumb .num { border-radius: 8px; }
+.adm .photo-strip .thumb { border-radius: 14px; }
+.prop-thumb { border-radius: 10px; }
+.color-group { background: #f8f7f3; border-color: #efede6; }
+.dd-list { border-radius: 14px; }
+.badge-tone.crit { background: #fbe4e4; color: #8e2020; }
+.badge-tone:not(.ok):not(.warn):not(.info):not(.crit) { background: #efeee9; color: var(--ink-2); }

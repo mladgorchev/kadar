@@ -1,5 +1,7 @@
 "use client";
 
+import type { VideoStyle } from "@/lib/style";
+
 import type { BrandFont } from "@/lib/fonts";
 
 /** Helpers and types shared by the app's screens (properties, property page, brand). */
@@ -57,6 +59,7 @@ export interface AgencyState {
   brandColor: string;
   accentColor: string; // "" = no second colour
   font: BrandFont;
+  style: VideoStyle; // colours of each part of the video; {} = automatic
   logoDataUrl: string | null;
 }
 
@@ -68,20 +71,22 @@ export interface SavedAgency {
   brandColor: string;
   accentColor: string;
   font: BrandFont;
+  style?: VideoStyle;
   logo: string | null;
   createdAt: string;
 }
 
-export const BLANK_AGENCY: AgencyState = { name: "", phone: "", brandColor: "#1e5aa8", accentColor: "", font: "default", logoDataUrl: null };
+export const BLANK_AGENCY: AgencyState = { name: "", phone: "", brandColor: "#1e5aa8", accentColor: "", font: "default", style: {}, logoDataUrl: null };
 export const toAgencyState = (a: SavedAgency): AgencyState => ({
   name: a.name,
   phone: a.phone,
   brandColor: a.brandColor,
   accentColor: a.accentColor,
   font: a.font,
+  style: a.style ?? {},
   logoDataUrl: a.logo,
 });
-export const agencyPayload = (a: AgencyState) => ({ name: a.name, phone: a.phone, brandColor: a.brandColor, accentColor: a.accentColor, font: a.font });
+export const agencyPayload = (a: AgencyState) => ({ name: a.name, phone: a.phone, brandColor: a.brandColor, accentColor: a.accentColor, font: a.font, style: a.style });
 
 /** A video as the API lists it. */
 export interface VideoItem {

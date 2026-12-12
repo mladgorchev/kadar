@@ -241,7 +241,7 @@ export function AdminShell(props: Props) {
   );
 }
 
-/** Page title row, with actions on the right (Shopify's Page header). */
+/** Page title row, with actions on the right. */
 export function PageHeader({ title, sub, children }: { title: React.ReactNode; sub?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <div className="page-head">

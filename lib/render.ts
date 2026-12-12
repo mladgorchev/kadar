@@ -46,23 +46,32 @@ function contrast(a: string, b: string): number {
   return (x + 0.05) / (y + 0.05);
 }
 
-/** The agency's colours and heading font, with safe defaults for jobs saved before these existed. */
+/** The agency's colours and fonts, with its per-part choices (style) and safe defaults for older jobs. */
 function brandStyle(agency: Agency) {
   const brand = agency.brandColor;
   const accent = agency.accentColor && /^#[0-9a-f]{6}$/i.test(agency.accentColor) ? agency.accentColor : "";
   const font = BRAND_FONTS[agency.font ?? "default"] ?? BRAND_FONTS.default;
+  const s = agency.style ?? {};
+  const body = s.bodyFont ? BRAND_FONTS[s.bodyFont] ?? null : null;
+  const priceBg = s.priceBg || brand;
+  const band = s.factsBg || accent || ""; // "" = a dark see-through band
+  const endBg = s.endBg || brand;
   // Words light up in a brand colour that stands out from white text; else a warm yellow.
-  const highlight = [brand, accent].find((c) => c && luminance(c) > 0.2 && luminance(c) < 0.7) ?? "#ffd54a";
+  const highlight = s.subHighlight || ([brand, accent].find((c) => c && luminance(c) > 0.2 && luminance(c) < 0.7) ?? "#ffd54a");
   return {
     brand,
     accent,
     font,
-    onBrand: textOn(brand),
-    // Facts band: the second colour if there is one, else a dark see-through band.
-    band: accent || "",
-    onBand: accent ? textOn(accent) : "#ffffff",
-    // End card: "За оглед:" and a short rule in the second colour, when it shows on the brand colour.
-    endAccent: accent && contrast(accent, brand) >= 1.8 ? accent : "",
+    // Facts, place and "За оглед:": DejaVu Sans unless another font was picked (drawn regular, not bold).
+    body: body ? { font: body.family, bold: body.bold, scale: body.scale } : { font: undefined, bold: false, scale: 1 },
+    priceBg,
+    onPrice: s.priceText || textOn(priceBg),
+    band,
+    onBand: s.factsText || (band ? textOn(band) : "#ffffff"),
+    endBg,
+    onEnd: s.endText || textOn(endBg),
+    // End card: "За оглед:" and a short rule in the second colour, when it shows on the end card's colour.
+    endAccent: accent && contrast(accent, endBg) >= 1.8 ? accent : "",
     highlight,
   };
 }
@@ -189,18 +198,87 @@ function overlays(req: RenderRequest, pl: Plan): Overlay[] {
   const st = brandStyle(req.agency);
   const head = { font: st.font.family, bold: st.font.bold };
   const hs = (size: number) => Math.round(size * st.font.scale);
+  const body = { font: st.body.font, bold: false };
+  const bs = (size: number) => Math.round(size * st.body.scale);
   const o: Overlay[] = [
-    { start: showFrom, end: showUntil, text: price || req.property.type, y: 226, size: hs(92), ...head, color: st.onBrand },
-    { start: showFrom, end: showUntil, text: factsLine(req.property, req.lang), y: 390, size: 48, color: st.onBand },
-    { start: showFrom, end: showUntil, text: placeLine(req.property), y: 460, size: 44, opacity: 0.9, color: st.onBand },
-    { start: endFrom, end: endUntil, text: req.agency.name, y: nameY, size: hs(72), ...head, color: st.onBrand },
-    { start: endFrom, end: endUntil, text: req.lang === "bg" ? "За оглед:" : "Viewings:", y: nameY + 140, size: 50, opacity: st.endAccent ? 1 : 0.85, color: st.endAccent || st.onBrand },
-    { start: endFrom, end: endUntil, text: req.agency.phone, y: nameY + 210, size: hs(96), ...head, color: st.onBrand },
+    { start: showFrom, end: showUntil, text: price || req.property.type, y: 226, size: hs(92), ...head, color: st.onPrice },
+    { start: showFrom, end: showUntil, text: factsLine(req.property, req.lang), y: 390, size: bs(48), ...body, color: st.onBand },
+    { start: showFrom, end: showUntil, text: placeLine(req.property), y: 460, size: bs(44), ...body, opacity: 0.9, color: st.onBand },
+    { start: endFrom, end: endUntil, text: req.agency.name, y: nameY, size: hs(72), ...head, color: st.onEnd },
+    { start: endFrom, end: endUntil, text: req.lang === "bg" ? "За оглед:" : "Viewings:", y: nameY + 140, size: bs(50), ...body, opacity: st.endAccent ? 1 : 0.85, color: st.endAccent || st.onEnd },
+    { start: endFrom, end: endUntil, text: req.agency.phone, y: nameY + 210, size: hs(96), ...head, color: st.onEnd },
   ];
   if (req.showTag) {
-    o.push({ start: endFrom, end: endUntil, text: req.lang === "bg" ? `Създадено с ${APP_NAME}` : `Made with ${APP_NAME}`, y: H - 260, size: 36, opacity: 0.75, color: st.onBrand });
+    o.push({ start: endFrom, end: endUntil, text: req.lang === "bg" ? `Създадено с ${APP_NAME}` : `Made with ${APP_NAME}`, y: H - 260, size: 36, opacity: 0.75, color: st.onEnd });
   }
   return o;
+}
+
+/** The coloured bands behind the price and the facts (their text is in the .ass file). */
+function bandBoxes(st: ReturnType<typeof brandStyle>, hasPlace: boolean, enable?: string): string {
+  const on = enable ? `:${enable}` : "";
+  return (
+    `drawbox=x=0:y=200:w=iw:h=170:color=${ffColor(st.priceBg)}@0.92:t=fill${on},` +
+    `drawbox=x=0:y=370:w=iw:h=${hasPlace ? 170 : 96}:color=${st.band ? `${ffColor(st.band)}@0.94` : "black@0.55"}:t=fill${on}`
+  );
+}
+
+/**
+ * Two still frames drawn exactly like the video: one during the slideshow (price and facts bands with a
+ * subtitle line on the first photo) and the end card. For the brand page's preview; about a second of CPU.
+ * Without a photo, a neutral backdrop stands in for it. Outputs JPEGs at half size (540×960).
+ */
+export async function renderPreview(req: RenderRequest, workDir: string): Promise<{ show: string; end: string }> {
+  const st = brandStyle(req.agency);
+  const pl = plan(Math.max(1, req.photoPaths.length), 8);
+  const all = overlays(req, pl);
+  const cut = pl.slideshow - XFADE;
+  // Show each part's text from 0 s; the frame is drawn at 0.9 s, after the text has faded in.
+  const at = 0.9;
+  const retime = (o: Overlay) => ({ ...o, start: 0, end: 30 });
+  const showText = all.filter((o) => o.start < cut).map(retime);
+  const endText = all.filter((o) => o.start >= cut).map(retime);
+  const sample = (req.lang === "bg" ? "Светъл апартамент с гледка" : "Bright flat with a view").split(" ");
+  // The first words already lit up, as if being spoken.
+  const words = sample.map((word, i) => ({ word, start: i * 0.4, end: i * 0.4 + 0.4 }));
+  const assOpts = { offset: 0, highlight: st.highlight, width: W, height: H, marginV: 560 };
+  await fs.writeFile(path.join(workDir, "show.ass"), buildAss(words, { ...assOpts, overlays: showText }), "utf8");
+  await fs.writeFile(path.join(workDir, "end.ass"), buildAss([], { ...assOpts, overlays: endText }), "utf8");
+  const subs = (f: string) => `setpts=PTS+${at}/TB,subtitles=${f}:fontsdir='${FONTS_DIR}',scale=${W / 2}:${H / 2}`;
+  const out = { show: path.join(workDir, "show.jpg"), end: path.join(workDir, "end.jpg") };
+
+  // During the video
+  const showArgs = ["-y", "-hide_banner", "-loglevel", "error"];
+  let showGraph: string;
+  if (req.photoPaths[0]) {
+    const { w, h } = await probeSize(req.photoPaths[0]);
+    const fgH = Math.min(H, even((W * h) / w));
+    showArgs.push("-i", req.photoPaths[0]);
+    showGraph =
+      `[0:v]format=yuv420p,split[a][b];` +
+      `[a]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=40:2,eq=brightness=-0.12:saturation=0.8[bg];` +
+      `[b]scale=${W}:${fgH}:force_original_aspect_ratio=increase,crop=${W}:${fgH}[fg];` +
+      `[bg][fg]overlay=x=0:y=(H-h)/2,${bandBoxes(st, !!placeLine(req.property))},${subs("show.ass")}[v]`;
+  } else {
+    showArgs.push("-f", "lavfi", "-i", `color=c=0x6b6f6c:s=${W}x${H}:d=1`);
+    showGraph = `[0:v]format=yuv420p,${bandBoxes(st, !!placeLine(req.property))},${subs("show.ass")}[v]`;
+  }
+  showArgs.push("-filter_complex", showGraph, "-map", "[v]", "-frames:v", "1", "-q:v", "3", out.show);
+
+  // The end card
+  const endArgs = ["-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", `color=c=${ffColor(st.endBg)}:s=${W}x${H}:d=1`];
+  const nameY = req.logoPath ? END_NAME_Y.logo : END_NAME_Y.noLogo;
+  let endGraph = `[0:v]format=yuv420p`;
+  if (st.endAccent) endGraph += `,drawbox=x=${(W - 140) / 2}:y=${nameY + 112}:w=140:h=6:color=${ffColor(st.endAccent)}:t=fill`;
+  if (req.logoPath) {
+    endArgs.push("-i", req.logoPath);
+    endGraph += `[base];[1:v]scale=640:420:force_original_aspect_ratio=decrease,format=rgba[logo];[base][logo]overlay=x=(W-w)/2:y=${END_NAME_Y.logo - 480},format=yuv420p`;
+  }
+  endGraph += `,${subs("end.ass")}[v]`;
+  endArgs.push("-filter_complex", endGraph, "-map", "[v]", "-frames:v", "1", "-q:v", "3", out.end);
+
+  await Promise.all([run(FFMPEG, showArgs, { cwd: workDir }), run(FFMPEG, endArgs, { cwd: workDir })]);
+  return out;
 }
 
 export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDir: string, outFile: string): Promise<{ duration: number; warnings: string[] }> {
@@ -209,7 +287,6 @@ export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDi
   const pl = plan(photos.length, voice.duration);
   const frames = Math.round(pl.perPhoto * FPS);
   const st = brandStyle(req.agency);
-  const brand = ffColor(st.brand);
   const highlight = st.highlight;
 
   const place = placeLine(req.property);
@@ -257,14 +334,11 @@ export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDi
   // ---- Bands behind the price / facts text (the text itself is in subs.ass) ----
   const showUntil = (pl.slideshow - XFADE).toFixed(2);
   const on = `enable='between(t,0.3,${showUntil})'`;
-  filters.push(
-    `[${last}]drawbox=x=0:y=200:w=iw:h=170:color=${brand}@0.92:t=fill:${on},` +
-      `drawbox=x=0:y=370:w=iw:h=${place ? 170 : 96}:color=${st.band ? `${ffColor(st.band)}@0.94` : "black@0.55"}:t=fill:${on}[show]`,
-  );
+  filters.push(`[${last}]${bandBoxes(st, !!place, on)}[show]`);
 
   // ---- Branded end card ----
   const endIdx = photos.length;
-  args.push("-f", "lavfi", "-t", pl.endCard.toFixed(2), "-i", `color=c=${brand}:s=${W}x${H}:r=${FPS}`);
+  args.push("-f", "lavfi", "-t", pl.endCard.toFixed(2), "-i", `color=c=${ffColor(st.endBg)}:s=${W}x${H}:r=${FPS}`);
   let endChain = `[${endIdx}:v]format=yuv420p`;
   let nextInput = endIdx + 1;
   if (req.logoPath) {

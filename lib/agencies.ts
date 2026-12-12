@@ -4,6 +4,7 @@ import { randomUUID } from "crypto";
 import { promises as fs } from "fs";
 import path from "path";
 import { isBrandFont, type BrandFont } from "./fonts";
+import { parseStyle, type VideoStyle } from "./style";
 
 /** Without accounts there is one shared workspace: no filter, as before accounts existed. */
 const NO_ACCOUNTS = "local";
@@ -22,6 +23,7 @@ export interface AgencyRecord {
   brandColor: string;
   accentColor: string;
   font: BrandFont;
+  style: VideoStyle; // colours of each part of the video; {} = automatic
   logo: string | null; // PNG/JPEG data URL
   createdAt: string;
 }
@@ -44,6 +46,7 @@ export function parseAgencyFields(v: unknown): AgencyFields {
     brandColor: HEX.test(brand) ? brand : "#1e5aa8",
     accentColor: HEX.test(accent) ? accent : "",
     font: isBrandFont(o.font) ? o.font : "default",
+    style: parseStyle(o.style),
     logo,
   };
 }
@@ -74,6 +77,7 @@ interface Row {
   brand_color: string;
   accent_color: string;
   font: string;
+  style?: unknown; // migration 0005
   logo: string | null;
   created_at: string;
 }
@@ -85,6 +89,7 @@ const fromRow = (r: Row): AgencyRecord => ({
   brandColor: r.brand_color,
   accentColor: r.accent_color,
   font: isBrandFont(r.font) ? r.font : "default",
+  style: parseStyle(r.style),
   logo: r.logo,
   createdAt: r.created_at,
 });
@@ -95,8 +100,14 @@ const toRow = (f: AgencyFields) => ({
   brand_color: f.brandColor,
   accent_color: f.accentColor,
   font: f.font,
+  style: f.style,
   logo: f.logo,
 });
+
+/** Before migration 0005 there is no style column: save everything else rather than fail. */
+const noStyleColumn = (m: string) => /style/.test(m) && /column|schema cache|Could not find/i.test(m);
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const withoutStyle = ({ style, ...rest }: ReturnType<typeof toRow>) => rest;
 
 class SupabaseAgencies implements AgencyStore {
   constructor(private db: SupabaseClient) {}
@@ -114,16 +125,20 @@ class SupabaseAgencies implements AgencyStore {
   }
 
   async create(ws: string, f: AgencyFields) {
-    const { data, error } = await this.db.from("agencies").insert({ ...toRow(f), ...(ws === NO_ACCOUNTS ? {} : { workspace_id: ws }) } as Record<string, unknown>).select("*").single();
+    const owner = ws === NO_ACCOUNTS ? {} : { workspace_id: ws };
+    let { data, error } = await this.db.from("agencies").insert({ ...toRow(f), ...owner } as Record<string, unknown>).select("*").single();
+    if (error && noStyleColumn(error.message)) {
+      ({ data, error } = await this.db.from("agencies").insert({ ...withoutStyle(toRow(f)), ...owner } as Record<string, unknown>).select("*").single());
+    }
     if (error) throw dbError(error.message);
     return fromRow(data as Row);
   }
 
   async update(ws: string, id: string, f: AgencyFields) {
-    const { data, error } = await scoped(this.db.from("agencies").update({ ...toRow(f), updated_at: new Date().toISOString() }), ws)
-      .eq("id", id)
-      .select("*")
-      .maybeSingle();
+    const save = (row: Record<string, unknown>) =>
+      scoped(this.db.from("agencies").update({ ...row, updated_at: new Date().toISOString() }), ws).eq("id", id).select("*").maybeSingle();
+    let { data, error } = await save(toRow(f));
+    if (error && noStyleColumn(error.message)) ({ data, error } = await save(withoutStyle(toRow(f))));
     if (error) throw dbError(error.message);
     return data ? fromRow(data as Row) : null;
   }
