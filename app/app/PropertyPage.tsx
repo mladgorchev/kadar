@@ -38,6 +38,10 @@ interface Photo {
   url: string | null;
 }
 
+/** Properties opened in this visit, so going back to one shows it at once (then it refreshes). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const opened = new Map<string, any>();
+
 interface Loaded {
   agencyId: string | null;
   sourceUrl: string | null;
@@ -85,29 +89,40 @@ export function PropertyPage(props: {
   const alive = useRef(true);
 
   /** Load the property. With `onlyFiles`, refresh just its photos and videos, so edits in progress are kept. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const show = useCallback((j: any, onlyFiles: boolean) => {
+    const p = j.property;
+    setPhotos(j.photos);
+    setVideos(j.videos);
+    if (onlyFiles) return setLoaded((l) => (l ? { ...l, agencyId: p.agencyId, photosRemovedAt: p.photosRemovedAt } : l));
+    skipSave.current = true;
+    setForm(toForm(p.data));
+    setScript(p.data.script || "");
+    setLang(p.data.lang === "en" ? "en" : "bg");
+    setVoice(p.data.voice === "male" ? "male" : "female");
+    setLoaded({ agencyId: p.agencyId, sourceUrl: p.sourceUrl, photosRemovedAt: p.photosRemovedAt, createdAt: p.createdAt });
+  }, []);
+
   const load = useCallback(async (onlyFiles = false) => {
     try {
       const res = await api(`/api/properties/${id}`);
       const j = await res.json();
       if (!res.ok) return setLoadError(j.error || "Имотът не се зареди.");
-      const p = j.property;
-      setPhotos(j.photos);
-      setVideos(j.videos);
-      if (onlyFiles) return setLoaded((l) => (l ? { ...l, photosRemovedAt: p.photosRemovedAt } : l));
-      skipSave.current = true;
-      setForm(toForm(p.data));
-      setScript(p.data.script || "");
-      setLang(p.data.lang === "en" ? "en" : "bg");
-      setVoice(p.data.voice === "male" ? "male" : "female");
-      setLoaded({ agencyId: p.agencyId, sourceUrl: p.sourceUrl, photosRemovedAt: p.photosRemovedAt, createdAt: p.createdAt });
+      opened.set(id, j);
+      if (alive.current) show(j, onlyFiles);
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : String(e));
     }
-  }, [api, id]);
+  }, [api, id, show]);
 
   useEffect(() => {
     alive.current = true;
-    load();
+    // Seen before in this visit: show it at once, then refresh its photos and videos (their links expire).
+    const seen = opened.get(id);
+    if (seen) {
+      show(seen, false);
+      load(true);
+    } else load();
     return () => {
       alive.current = false;
     };
@@ -125,7 +140,11 @@ export function PropertyPage(props: {
       try {
         const res = await api(`/api/properties/${id}`, putJson({ data: { ...fromForm(form), script, lang, voice } }));
         setSaveNote(res.ok ? "Запазено" : (await res.json()).error || "Не беше запазено.");
-        if (res.ok) props.onChanged();
+        if (res.ok) {
+          const c = opened.get(id);
+          if (c) c.property.data = { ...c.property.data, ...fromForm(form), script, lang, voice };
+          props.onChanged();
+        }
       } catch (e) {
         setSaveNote(e instanceof Error ? e.message : "Не беше запазено.");
       }
@@ -201,6 +220,8 @@ export function PropertyPage(props: {
     const res = await api(`/api/properties/${id}`, putJson({ agencyId: agencyId || null }));
     if (res.ok) {
       setLoaded((l) => (l ? { ...l, agencyId: agencyId || null } : l));
+      const c = opened.get(id);
+      if (c) c.property.agencyId = agencyId || null;
       props.onChanged();
     }
   };
@@ -306,6 +327,7 @@ export function PropertyPage(props: {
     if (!confirm(`Да изтрием ли „${titleOf(form)}“ и снимките му? Видеата остават в „Видеа“.`)) return;
     const res = await api(`/api/properties/${id}`, { method: "DELETE" });
     if (res.ok) {
+      opened.delete(id);
       props.onChanged();
       props.onBack();
     } else setError((await res.json()).error || "Имотът не беше изтрит.");

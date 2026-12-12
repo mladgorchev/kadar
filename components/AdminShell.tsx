@@ -93,7 +93,12 @@ export function AdminShell(props: Props) {
   const nav = (k: NavKey) => {
     setOpen(false);
     if (props.onNav) props.onNav(k);
-    else location.href = k === "team" ? "/app/team" : k === "properties" ? "/app" : `/app?view=${k}`;
+    else location.href = k === "properties" ? "/app" : `/app?view=${k}`;
+  };
+  const home = (e: React.MouseEvent) => {
+    if (!props.onNav || e.metaKey || e.ctrlKey) return;
+    e.preventDefault();
+    nav("properties");
   };
   const item = (k: NavKey, label: string, extra?: React.ReactNode) => (
     <button type="button" title={label} className={`nav-item${active === k ? " on" : ""}`} aria-current={active === k ? "page" : undefined} onClick={() => nav(k)}>
@@ -111,13 +116,17 @@ export function AdminShell(props: Props) {
         <button type="button" className="icon-btn" aria-label="Меню" aria-expanded={open} onClick={() => setOpen(!open)}>
           <Icon name="menu" />
         </button>
-        <Logo name={app} href="/app" />
+        <span className="logo-wrap" onClickCapture={home}>
+          <Logo name={app} href="/app" />
+        </span>
       </div>
 
       {open && <div className="scrim" onClick={() => setOpen(false)} />}
       <aside className={`sidebar${open ? " open" : ""}`} aria-label="Навигация">
         <div className="side-top">
+          <span className="logo-wrap" onClickCapture={home}>
           <Logo name={app} href="/app" />
+        </span>
           <button type="button" className="icon-btn slim-toggle" aria-label={slim ? "Разгъни менюто" : "Сгъни менюто"} title={slim ? "Разгъни менюто" : "Сгъни менюто"} onClick={toggleSlim}>
             <Icon name="panel" />
           </button>

@@ -7,6 +7,7 @@ import { formatPrice } from "@/lib/format";
 import { accountsOn, apiFetch, browserSupabase, loginUrl, WS_KEY } from "@/lib/client-auth";
 import { NewProperty, PropertiesList } from "./Properties";
 import { PropertyPage } from "./PropertyPage";
+import { Team } from "./Team";
 import { APP, BLANK_AGENCY, fmtDate, NeedsCode, toAgencyState, type AgencyState, type PropertySummary, type SavedAgency, type VideoItem } from "./shared";
 
 /** The signed-in person's workspace, from /api/workspace. */
@@ -18,7 +19,7 @@ interface WorkspaceView {
   usage: { used: number; limit: number } | null;
 }
 
-type View = "properties" | "new" | "property" | "videos" | "brand";
+type View = "properties" | "new" | "property" | "videos" | "brand" | "team";
 
 /** Logos are kept small (max 800 px wide, PNG keeps transparency) so they save quickly with the agency. */
 async function shrinkLogo(file: Blob): Promise<string> {
@@ -38,7 +39,7 @@ function fromUrl(): { view: View; propId: string | null } {
   const p = q.get("p");
   if (p) return { view: "property", propId: p };
   const v = q.get("view");
-  if (v === "new" || v === "videos" || v === "brand") return { view: v, propId: null };
+  if (v === "new" || v === "videos" || v === "brand" || v === "team") return { view: v, propId: null };
   return { view: "properties", propId: null };
 }
 
@@ -180,10 +181,21 @@ export default function Home() {
     }
   }
 
-  const switchWorkspace = (id: string) => {
-    localStorage.setItem(WS_KEY, id);
+  /** Change workspace in place: forget this one's data and load the other's. "" = the default one. */
+  const switchWorkspace = async (id: string) => {
+    if (id) localStorage.setItem(WS_KEY, id);
+    else localStorage.removeItem(WS_KEY);
     localStorage.removeItem("agencyId");
-    location.href = "/app";
+    skipSave.current = true;
+    setAgencies(null);
+    setAgencyId(null);
+    setAgency(BLANK_AGENCY);
+    setProperties(null);
+    setVideos(null);
+    go("properties");
+    await loadWorkspace();
+    loadAgencies();
+    loadProperties();
   };
 
   const signOut = async () => {
@@ -535,7 +547,15 @@ export default function Home() {
   };
 
   let body: React.ReactNode;
-  if (view === "brand") body = brandView;
+  if (view === "team")
+    body = (
+      <Team
+        info={ws}
+        onWorkspaceChanged={loadWorkspace}
+        onLeft={() => switchWorkspace("")}
+      />
+    );
+  else if (view === "brand") body = brandView;
   else if (view === "videos") body = videosView;
   else if (view === "new")
     body = (
@@ -582,15 +602,14 @@ export default function Home() {
       </>
     );
 
-  const active: NavKey = view === "brand" ? "brand" : view === "videos" ? "videos" : "properties";
+  const active: NavKey = view === "brand" || view === "videos" || view === "team" ? view : "properties";
 
   return (
     <AdminShell
       app={APP}
       active={active}
       onNav={(k) => {
-        if (k === "team") location.href = "/app/team";
-        else go(k);
+        go(k);
       }}
       ws={ws}
       onSwitchWorkspace={switchWorkspace}
