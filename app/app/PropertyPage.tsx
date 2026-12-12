@@ -667,6 +667,7 @@ export function PropertyPage(props: {
             </div>
           </section>
 
+          {(doneVideos.length > 0 || job?.status === "done") && (
           <section className="card caption">
             <div className="card-head">
               <h2>Текст за публикуване</h2>
@@ -686,15 +687,17 @@ export function PropertyPage(props: {
             {captionNote && <p className="muted" style={{ marginTop: 8 }}>{captionNote}</p>}
           </section>
 
+          )}
+
           {doneVideos.length > 0 && (
-            <section className="card howto">
-              <div className="card-head"><h2>Как да го добавите към обявата</h2></div>
+            <details className="card howto">
+              <summary>Как да го добавите към обявата</summary>
               <ol>
                 <li><strong>alo.bg:</strong> редактирайте обявата и качете файла като видео (до 30 сек.), или го качете в YouTube и поставете линка – показва се в галерията със снимки.</li>
                 <li><strong>imot.bg:</strong> добавете видеото към обявата. imot.bg избира най-добрите обяви с видео и ги публикува в своите Facebook, TikTok, Instagram и YouTube.</li>
                 <li><strong>Reels / TikTok / Stories:</strong> форматът е вертикален и е готов за качване.</li>
               </ol>
-            </section>
+            </details>
           )}
         </div>
       </div>

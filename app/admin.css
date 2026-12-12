@@ -539,3 +539,9 @@
   .adm table.props-table td:nth-last-child(2) { grid-column: 2; grid-row: 2; text-align: right; }
   .adm .photo-strip .thumbs { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 }
+/* Help that is read once: folded by default */
+details.howto summary { cursor: pointer; font-weight: 650; font-size: 14px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+details.howto summary::-webkit-details-marker { display: none; }
+details.howto summary::after { content: "+"; color: var(--ink-2); font-size: 18px; font-weight: 400; }
+details.howto[open] summary::after { content: "–"; }
+details.howto[open] summary { margin-bottom: 4px; }
