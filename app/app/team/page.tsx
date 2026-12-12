@@ -124,6 +124,8 @@ export default function TeamPage() {
 
   const initials = (e: string) => e.slice(0, 2).toUpperCase();
 
+  if (!info && !error) return <div className="adm-wait" aria-busy="true" />;
+
   return (
     <AdminShell
       app={APP}

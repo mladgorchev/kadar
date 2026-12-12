@@ -55,7 +55,7 @@ export default function Landing() {
             <a href="#how">Как работи</a>
             <a href="#features">Какво получавате</a>
             <a href="#faq">Въпроси</a>
-            <a className="btn" href="/app">Вход</a>
+            <a className="btn" href={process.env.NEXT_PUBLIC_SUPABASE_URL ? "/login" : "/app"}>Вход</a>
           </nav>
         </div>
       </header>

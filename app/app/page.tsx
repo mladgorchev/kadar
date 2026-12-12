@@ -150,6 +150,8 @@ export default function Home() {
   const [error, setError] = useState("");
   const [over, setOver] = useState(false);
   const [view, setView] = useState<NavKey>("create");
+  // With accounts, nothing is shown until we know someone is signed in (no flash of the admin before the login page).
+  const [ready, setReady] = useState(!accountsOn);
   const [accessCode, setAccessCode] = useState("");
   const [needCode, setNeedCode] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -177,6 +179,7 @@ export default function Home() {
       if (accountsOn) {
         const { data } = await browserSupabase()!.auth.getSession();
         if (!data.session) return location.replace(loginUrl("/app"));
+        setReady(true);
         await loadWorkspace();
       } else {
         setAccessCode(localStorage.getItem("accessCode") ?? "");
@@ -1131,6 +1134,8 @@ export default function Home() {
       </div>
     </>
   );
+
+  if (!ready) return <div className="adm-wait" aria-busy="true" />;
 
   return (
     <AdminShell
