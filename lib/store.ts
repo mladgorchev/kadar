@@ -22,6 +22,7 @@ export interface JobInput {
   logo: string | null;
   showTag: boolean;
   agencyId?: string; // saved agency this video was made for
+  workspaceId?: string; // workspace that owns the video
 }
 
 export interface JobRow {
@@ -34,6 +35,7 @@ export interface JobRow {
   duration_sec: number | null;
   voice_provider: string | null;
   input: JobInput;
+  workspace_id?: string | null;
 }
 
 export interface UploadTarget {
@@ -56,6 +58,20 @@ export interface Store {
   removeInputs(id: string, names: string[]): Promise<void>;
   /** Newest videos made for one saved agency. */
   listJobs(agencyId: string, limit: number): Promise<JobRow[]>;
+  /** Properties a workspace has made videos for (not counting failed ones), as normalised keys. */
+  propertyKeys(workspaceId: string): Promise<Set<string>>;
+}
+
+/** A job is visible only in its own workspace (jobs from before accounts belong to the local workspace). */
+export function ownsJob(ctx: { userId: string | null; workspaceId: string }, job: JobRow): boolean {
+  if (!ctx.userId) return true; // no accounts configured
+  return job.workspace_id === ctx.workspaceId;
+}
+
+/** One key per property, so re-rendering the same listing isn't counted as a new video. */
+export function propertyKey(p: Property): string {
+  const t = (p.title || [p.type, p.neighbourhood, p.city].join(" ")).toLowerCase().replace(/\s+/g, " ").trim();
+  return `${t}|${p.priceEur ?? ""}`;
 }
 
 const objectPath = (id: string, name: string) => `jobs/${id}/${name}`;
@@ -77,7 +93,7 @@ class SupabaseStore implements Store {
   }
 
   async createJob(id: string, input: JobInput) {
-    const { error } = await this.db.from("jobs").insert({ id, status: "uploading", input, warnings: [], ...(input.agencyId ? { agency_id: input.agencyId } : {}) });
+    const { error } = await this.db.from("jobs").insert({ id, status: "uploading", input, warnings: [], ...(input.agencyId ? { agency_id: input.agencyId } : {}), ...(input.workspaceId ? { workspace_id: input.workspaceId } : {}) });
     if (error) throw new Error(`Database: ${error.message}`);
   }
 
@@ -145,6 +161,12 @@ class SupabaseStore implements Store {
     const { data, error } = await this.db.from("jobs").select("*").eq("agency_id", agencyId).order("created_at", { ascending: false }).limit(limit);
     if (error) throw new Error(`Database: ${error.message}`);
     return data as JobRow[];
+  }
+
+  async propertyKeys(workspaceId: string) {
+    const { data, error } = await this.db.from("jobs").select("input").eq("workspace_id", workspaceId).neq("status", "error").limit(1000);
+    if (error) throw new Error(`Database: ${error.message}`);
+    return new Set((data as { input: JobInput }[]).map((r) => propertyKey(r.input.property)));
   }
 }
 
@@ -218,6 +240,10 @@ class LocalStore implements Store {
       .filter((r): r is JobRow => !!r && r.input.agencyId === agencyId)
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
       .slice(0, limit);
+  }
+
+  async propertyKeys() {
+    return new Set<string>(); // local runs have no plan limits
   }
 }
 

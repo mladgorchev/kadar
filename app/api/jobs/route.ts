@@ -1,8 +1,8 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
-import { denyWithoutAccess } from "@/lib/access";
+import { FREE_VIDEOS, requireCtx } from "@/lib/auth";
 import { getAgencies, isId } from "@/lib/agencies";
-import { getStore } from "@/lib/store";
+import { getStore, propertyKey } from "@/lib/store";
 import { parseAgency, parseLang, parseProperty, parseVoice } from "@/lib/validate";
 
 export const runtime = "nodejs";
@@ -16,8 +16,8 @@ const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "
  * Body: { data: {property, agency, script, lang, voice}, photos: [{type, size}], logo?: {type, size}, agencyId? }
  */
 export async function POST(req: Request) {
-  const denied = denyWithoutAccess(req);
-  if (denied) return denied;
+  const ctx = await requireCtx(req);
+  if (ctx instanceof Response) return ctx;
   const body = await req.json().catch(() => null);
   if (!body?.data) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
@@ -43,25 +43,36 @@ export async function POST(req: Request) {
   let agencyId: string | undefined;
   if (isId(body.agencyId)) {
     try {
-      agencyId = (await getAgencies().get(body.agencyId))?.id;
+      agencyId = (await getAgencies().get(ctx.workspaceId, body.agencyId))?.id;
     } catch {
       agencyId = undefined; // agencies table not set up yet: still make the video
     }
   }
 
   const store = getStore();
+  const property = parseProperty(body.data.property);
+
+  // Free plan: a few different properties. Re-rendering one already made is free.
+  if (ctx.plan === "free") {
+    const made = await store.propertyKeys(ctx.workspaceId);
+    if (!made.has(propertyKey(property)) && made.size >= FREE_VIDEOS) {
+      return NextResponse.json({ error: `Използвахте безплатните ${FREE_VIDEOS} видеа. Свържете се с нас за пакет или абонамент.`, code: "limit" }, { status: 402 });
+    }
+  }
+
   const id = randomUUID();
   await store.createJob(id, {
-    property: parseProperty(body.data.property),
+    property,
     agency: parseAgency(body.data.agency),
     script,
     lang: parseLang(body.data.lang),
     voice: parseVoice(body.data.voice),
     photos: files.filter((f) => f.name.startsWith("photo_")).map((f) => f.name),
     logo,
-    // Free videos carry the tag; a paid plan would switch it off here, never from the client.
-    showTag: process.env.SHOW_TAG !== "false",
+    // Free videos always carry the tag; otherwise SHOW_TAG decides. Never set from the client.
+    showTag: ctx.plan === "free" || process.env.SHOW_TAG !== "false",
     agencyId,
+    workspaceId: ctx.userId ? ctx.workspaceId : undefined,
   });
   const uploads = await store.uploadTargets(id, files);
   return NextResponse.json({ id, uploads });

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { denyWithoutAccess } from "@/lib/access";
+import { requireCtx } from "@/lib/auth";
 import { fetchWithRetry, isAllowedPhotoUrl } from "@/lib/listing-import";
 
 export const runtime = "nodejs";
@@ -11,8 +11,8 @@ const MAX_BYTES = 4 * 1024 * 1024; // stays under Vercel's 4.5 MB response limit
  * like a photo from the device. Only alo.bg listing photos are allowed.
  */
 export async function GET(req: Request) {
-  const denied = denyWithoutAccess(req);
-  if (denied) return denied;
+  const ctx = await requireCtx(req);
+  if (ctx instanceof Response) return ctx;
   const url = new URL(req.url).searchParams.get("url") ?? "";
   if (!isAllowedPhotoUrl(url)) return NextResponse.json({ error: "Този адрес не е разрешен." }, { status: 400 });
 

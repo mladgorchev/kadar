@@ -4,6 +4,7 @@ import { BRAND_FONTS, isBrandFont, type BrandFont } from "@/lib/fonts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { formatPrice } from "@/lib/format";
+import { accountsOn, apiFetch, browserSupabase, loginUrl, WS_KEY } from "@/lib/client-auth";
 
 type Lang = "bg" | "en";
 
@@ -67,6 +68,15 @@ async function shrinkLogo(file: Blob): Promise<string> {
   canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   bmp.close();
   return canvas.toDataURL("image/png");
+}
+
+/** The signed-in person's workspace, from /api/workspace. */
+interface WorkspaceView {
+  email: string | null;
+  workspace: { id: string; name: string; plan: "free" | "unlimited" };
+  role: "owner" | "admin" | "member";
+  workspaces: { id: string; name: string; role: string }[];
+  usage: { used: number; limit: number } | null;
 }
 
 interface JobView {
@@ -159,13 +169,21 @@ export default function Home() {
   const [videos, setVideos] = useState<VideoItem[]>([]);
   const [videosNote, setVideosNote] = useState("");
   const skipSave = useRef(true);
+  const [ws, setWs] = useState<WorkspaceView | null>(null);
 
-  // Agency profile lives in the browser until we add accounts.
+  // Signed in? Then load the workspace and its agencies. (Without accounts: the optional access code.)
   useEffect(() => {
+    (async () => {
+      if (accountsOn) {
+        const { data } = await browserSupabase()!.auth.getSession();
+        if (!data.session) return location.replace(loginUrl("/app"));
+        await loadWorkspace();
+      } else {
+        setAccessCode(localStorage.getItem("accessCode") ?? "");
+      }
+      loadAgencies();
+    })();
     try {
-      const code = localStorage.getItem("accessCode") ?? "";
-      setAccessCode(code);
-      loadAgencies(code);
       if (localStorage.getItem("voice") === "male") setVoice("male");
       const saved = localStorage.getItem("agency");
       if (saved) {
@@ -248,14 +266,42 @@ export default function Home() {
   });
   const payloadAgency = () => ({ name: agency.name, phone: agency.phone, brandColor: agency.brandColor, accentColor: agency.accentColor, font: agency.font });
 
-  /** fetch() to our API with the access code; a 401 asks the user for the code. */
+  /** fetch() to our API with the session (or access code). A 401 sends people to log in (or asks for the code). */
   const api = async (url: string, init: RequestInit = {}) => {
-    const res = await fetch(url, { ...init, headers: { ...(init.headers ?? {}), "x-access-code": accessCode } });
+    const res = await apiFetch(url, init);
     if (res.status === 401) {
+      if (accountsOn) {
+        location.replace(loginUrl("/app"));
+        throw new NeedsCode("Сесията изтече. Влезте отново.");
+      }
       setNeedCode(true);
       throw new NeedsCode("Въведете кода за достъп горе и опитайте отново.");
     }
     return res;
+  };
+
+  async function loadWorkspace() {
+    try {
+      const res = await apiFetch("/api/workspace");
+      if (res.status === 401) return location.replace(loginUrl("/app"));
+      const j = await res.json();
+      if (!res.ok) return setError(j.error || "Работното пространство не се зареди.");
+      setWs(j);
+      localStorage.setItem(WS_KEY, j.workspace.id);
+    } catch {}
+  }
+
+  const switchWorkspace = (id: string) => {
+    localStorage.setItem(WS_KEY, id);
+    localStorage.removeItem("agencyId");
+    location.reload();
+  };
+
+  const signOut = async () => {
+    await browserSupabase()?.auth.signOut();
+    localStorage.removeItem(WS_KEY);
+    localStorage.removeItem("agencyId");
+    location.replace("/login");
   };
 
   /** Fill the form from a listing link: its facts, then its photos (through our proxy, resized like uploads). */
@@ -370,10 +416,10 @@ export default function Home() {
   };
 
   // ---- Saved agencies (clients) and their videos ----
-  const loadVideos = async (id: string, code = accessCode) => {
+  const loadVideos = async (id: string) => {
     setVideosNote("");
     try {
-      const res = await fetch(`/api/agencies/${id}/videos`, { headers: { "x-access-code": code } });
+      const res = await apiFetch(`/api/agencies/${id}/videos`);
       const j = await res.json();
       if (!res.ok) return setVideosNote(j.error || "Видеата не се заредиха.");
       setVideos(j.videos);
@@ -382,7 +428,7 @@ export default function Home() {
     }
   };
 
-  const selectAgency = (a: SavedAgency, code = accessCode) => {
+  const selectAgency = (a: SavedAgency) => {
     skipSave.current = true; // loading it isn't an edit
     setAgencyId(a.id);
     setAgency(toAgencyState(a));
@@ -394,19 +440,19 @@ export default function Home() {
     try {
       localStorage.setItem("agencyId", a.id);
     } catch {}
-    loadVideos(a.id, code);
+    loadVideos(a.id);
   };
 
-  async function loadAgencies(code: string) {
+  async function loadAgencies() {
     try {
-      const res = await fetch("/api/agencies", { headers: { "x-access-code": code } });
+      const res = await apiFetch("/api/agencies");
       if (res.status === 401) return; // the code box appears on the first real request
       const j = await res.json();
       if (!res.ok) return setAgencyNote(j.error || "");
       setAgencies(j.agencies);
       const last = localStorage.getItem("agencyId");
       const pick = (j.agencies as SavedAgency[]).find((a) => a.id === last);
-      if (pick) selectAgency(pick, code);
+      if (pick) selectAgency(pick);
     } catch {}
   }
 
@@ -534,7 +580,7 @@ export default function Home() {
 
   const poll = (id: string, forAgency: string | null = null) => {
     const tick = async () => {
-      const res = await fetch(`/api/jobs/${id}`);
+      const res = await apiFetch(`/api/jobs/${id}`);
       if (!res.ok) {
         setJob(null);
         return setError("Задачата не е намерена. Опитайте отново.");
@@ -542,7 +588,10 @@ export default function Home() {
       const j: JobView = await res.json();
       setJob(j);
       if (j.status !== "done" && j.status !== "error") setTimeout(tick, 2000);
-      else if (forAgency) loadVideos(forAgency);
+      else {
+        if (forAgency) loadVideos(forAgency);
+        if (accountsOn) loadWorkspace(); // free-plan count
+      }
     };
     tick();
   };
@@ -563,9 +612,23 @@ export default function Home() {
       <header className="site">
         <div className="site-inner">
           <Logo name={APP} />
-          <button type="button" className="ghost" onClick={() => { setAgencyOpen(true); document.getElementById("agency")?.scrollIntoView({ behavior: "smooth" }); }}>
-            {agency.name || "Профил на агенцията"}
-          </button>
+          {ws ? (
+            <nav className="acct" aria-label="Акаунт">
+              {ws.workspaces.length > 1 ? (
+                <select value={ws.workspace.id} onChange={(e) => switchWorkspace(e.target.value)} aria-label="Работно пространство">
+                  {ws.workspaces.map((w) => <option key={w.id} value={w.id}>{w.name || "Работно пространство"}</option>)}
+                </select>
+              ) : (
+                <span className="muted ws-name" title={ws.email ?? ""}>{ws.workspace.name}</span>
+              )}
+              <a className="btn" href="/app/team">Екип</a>
+              <button type="button" onClick={signOut}>Изход</button>
+            </nav>
+          ) : (
+            <button type="button" className="ghost" onClick={() => { setAgencyOpen(true); document.getElementById("agency")?.scrollIntoView({ behavior: "smooth" }); }}>
+              {agency.name || "Профил на агенцията"}
+            </button>
+          )}
         </div>
       </header>
 
@@ -639,7 +702,7 @@ export default function Home() {
                 onClick={() => {
                   localStorage.setItem("accessCode", accessCode);
                   setNeedCode(false);
-                  loadAgencies(accessCode);
+                  loadAgencies();
                   setError("");
                 }}
               >
@@ -878,6 +941,11 @@ export default function Home() {
 
       <section className="card">
         <h2><span className="step">4</span>Видео</h2>
+        {ws?.usage && (
+          <p className={`usage ${ws.usage.used >= ws.usage.limit ? "warn" : "muted"}`}>
+            Безплатен план: {Math.min(ws.usage.used, ws.usage.limit)} от {ws.usage.limit} видеа. Повторно създаване на същия имот е безплатно.
+          </p>
+        )}
         <div className="row">
           <button type="button" className="primary" onClick={render} disabled={rendering}>
             {rendering ? "Създаваме…" : job?.status === "done" ? "Създай отново" : "Създай видео (вертикално 9:16)"}

@@ -1,17 +1,18 @@
 import { NextResponse } from "next/server";
-import { denyWithoutAccess } from "@/lib/access";
-import { isId } from "@/lib/agencies";
+import { getAgencies, isId } from "@/lib/agencies";
+import { requireCtx } from "@/lib/auth";
 import { getStore } from "@/lib/store";
 
 export const runtime = "nodejs";
 
 /** GET: the agency's newest videos, with fresh links to watch and download the finished ones. */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const denied = denyWithoutAccess(req);
-  if (denied) return denied;
+  const ctx = await requireCtx(req);
+  if (ctx instanceof Response) return ctx;
   const { id } = await params;
   if (!isId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   try {
+    if (!(await getAgencies().get(ctx.workspaceId, id))) return NextResponse.json({ error: "Not found" }, { status: 404 });
     const store = getStore();
     const rows = await store.listJobs(id, 50);
     const videos = await Promise.all(

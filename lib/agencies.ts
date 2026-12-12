@@ -4,6 +4,11 @@ import { promises as fs } from "fs";
 import path from "path";
 import { isBrandFont, type BrandFont } from "./fonts";
 
+/** Without accounts there is one shared workspace: no filter, as before accounts existed. */
+const NO_ACCOUNTS = "local";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const scoped = (q: any, ws: string) => (ws === NO_ACCOUNTS ? q : q.eq("workspace_id", ws));
+
 /**
  * Saved agencies, each with its branding, so videos for several clients can be made and found again.
  * Supabase table `agencies` (migration 0002), or data/agencies.json when running locally.
@@ -44,12 +49,13 @@ export function parseAgencyFields(v: unknown): AgencyFields {
 
 export const isId = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 
+/** All calls are scoped to one workspace; another workspace's agencies are invisible. */
 export interface AgencyStore {
-  list(): Promise<AgencyRecord[]>;
-  get(id: string): Promise<AgencyRecord | null>;
-  create(f: AgencyFields): Promise<AgencyRecord>;
-  update(id: string, f: AgencyFields): Promise<AgencyRecord | null>;
-  remove(id: string): Promise<void>;
+  list(ws: string): Promise<AgencyRecord[]>;
+  get(ws: string, id: string): Promise<AgencyRecord | null>;
+  create(ws: string, f: AgencyFields): Promise<AgencyRecord>;
+  update(ws: string, id: string, f: AgencyFields): Promise<AgencyRecord | null>;
+  remove(ws: string, id: string): Promise<void>;
 }
 
 /** Turn a missing-table error into a clear instruction. */
@@ -94,28 +100,26 @@ const toRow = (f: AgencyFields) => ({
 class SupabaseAgencies implements AgencyStore {
   constructor(private db: SupabaseClient) {}
 
-  async list() {
-    const { data, error } = await this.db.from("agencies").select("*").order("created_at", { ascending: true });
+  async list(ws: string) {
+    const { data, error } = await scoped(this.db.from("agencies").select("*"), ws).order("created_at", { ascending: true });
     if (error) throw dbError(error.message);
     return (data as Row[]).map(fromRow);
   }
 
-  async get(id: string) {
-    const { data, error } = await this.db.from("agencies").select("*").eq("id", id).maybeSingle();
+  async get(ws: string, id: string) {
+    const { data, error } = await scoped(this.db.from("agencies").select("*"), ws).eq("id", id).maybeSingle();
     if (error) throw dbError(error.message);
     return data ? fromRow(data as Row) : null;
   }
 
-  async create(f: AgencyFields) {
-    const { data, error } = await this.db.from("agencies").insert(toRow(f)).select("*").single();
+  async create(ws: string, f: AgencyFields) {
+    const { data, error } = await this.db.from("agencies").insert({ ...toRow(f), ...(ws === NO_ACCOUNTS ? {} : { workspace_id: ws }) } as Record<string, unknown>).select("*").single();
     if (error) throw dbError(error.message);
     return fromRow(data as Row);
   }
 
-  async update(id: string, f: AgencyFields) {
-    const { data, error } = await this.db
-      .from("agencies")
-      .update({ ...toRow(f), updated_at: new Date().toISOString() })
+  async update(ws: string, id: string, f: AgencyFields) {
+    const { data, error } = await scoped(this.db.from("agencies").update({ ...toRow(f), updated_at: new Date().toISOString() }), ws)
       .eq("id", id)
       .select("*")
       .maybeSingle();
@@ -123,8 +127,8 @@ class SupabaseAgencies implements AgencyStore {
     return data ? fromRow(data as Row) : null;
   }
 
-  async remove(id: string) {
-    const { error } = await this.db.from("agencies").delete().eq("id", id);
+  async remove(ws: string, id: string) {
+    const { error } = await scoped(this.db.from("agencies").delete(), ws).eq("id", id);
     if (error) throw dbError(error.message);
   }
 }
@@ -146,16 +150,16 @@ class LocalAgencies implements AgencyStore {
   async list() {
     return this.read();
   }
-  async get(id: string) {
+  async get(_ws: string, id: string) {
     return (await this.read()).find((a) => a.id === id) ?? null;
   }
-  async create(f: AgencyFields) {
+  async create(_ws: string, f: AgencyFields) {
     const all = await this.read();
     const rec: AgencyRecord = { ...f, id: randomUUID(), createdAt: new Date().toISOString() };
     await this.write([...all, rec]);
     return rec;
   }
-  async update(id: string, f: AgencyFields) {
+  async update(_ws: string, id: string, f: AgencyFields) {
     const all = await this.read();
     const i = all.findIndex((a) => a.id === id);
     if (i < 0) return null;
@@ -163,7 +167,7 @@ class LocalAgencies implements AgencyStore {
     await this.write(all);
     return all[i];
   }
-  async remove(id: string) {
+  async remove(_ws: string, id: string) {
     await this.write((await this.read()).filter((a) => a.id !== id));
   }
 }

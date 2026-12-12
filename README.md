@@ -9,7 +9,7 @@ Both have free plans that are enough for testing with the first agents. Total se
 **1. Supabase (database + file storage)**
 
 1. Create a project at supabase.com. Pick the **Frankfurt (eu-central-1)** region, closest to Bulgaria.
-2. Open **SQL Editor → New query**, paste the contents of `supabase/migrations/0001_jobs_and_storage.sql`, and click **Run**. This creates the `jobs` table and a private `kadar` storage bucket. Then do the same with `supabase/migrations/0002_agencies.sql`, which adds the `agencies` table (saved clients and their branding).
+2. Open **SQL Editor → New query**, paste the contents of `supabase/migrations/0001_jobs_and_storage.sql`, and click **Run**. This creates the `jobs` table and a private `kadar` storage bucket. Then do the same with `supabase/migrations/0002_agencies.sql` (saved agencies and their branding) and `supabase/migrations/0003_workspaces.sql` (accounts: workspaces, team members, invite links).
 3. Open **Project Settings → API** and copy the **Project URL** and the **secret key** (or the legacy `service_role` key). Keep the key private: it can read and write everything.
 
 **2. Vercel (the app)**
@@ -21,7 +21,10 @@ Both have free plans that are enough for testing with the first agents. Total se
    |---|---|
    | `SUPABASE_URL` | the Project URL |
    | `SUPABASE_SECRET_KEY` | the secret key |
-   | `ACCESS_CODE` | any code you give to test agents (stops strangers spending your credits) |
+   | `NEXT_PUBLIC_SUPABASE_URL` | the Project URL again (the browser needs it for sign-in) |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | the **publishable** key (or the legacy `anon` key): safe in the browser |
+   | `OWNER_EMAIL` | your email: your workspace has no video limit and takes over agencies and videos made before accounts |
+   | `ACCESS_CODE` | only without accounts: a code people must enter (stops strangers spending your credits) |
    | `ANTHROPIC_API_KEY` | for the script (optional: without it the template is used) |
    | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` (or the Google/Azure keys) | for the voice (without one there is no voiceover) |
    | `ELEVENLABS_VOICE_ID_MALE` | a second voice for the "Мъжки глас" choice (optional) |
@@ -77,6 +80,7 @@ To check the renderer without the UI, run `npm run test:render`. It uses `data/s
 | Voiceover + word timings | `lib/tts.ts` | Female voice by default; "Мъжки глас" uses `ELEVENLABS_VOICE_ID_MALE` (or Azure's Борислав / Ryan, or `GOOGLE_TTS_VOICE_*_MALE`), and falls back to the female voice with a note when none is set. Google (exact timings via SSML marks), ElevenLabs (exact, from character alignment), Azure (estimated timings), espeak-ng, silent. |
 | Subtitles | `lib/subtitles.ts` | ASS, 2–4 words per line, each word highlights as it is spoken. |
 | Render | `lib/render.ts` | One FFmpeg pass: blurred backdrop with the full photo on top (landscape photos aren't cropped away), alternating zoom in, pan and zoom out, then the colour bands, end card and mixed audio. All text (price, facts, end card, subtitles) is drawn by libass from one `.ass` file. |
+| Accounts and workspaces | `lib/auth.ts`, `lib/client-auth.ts`, `/login`, `/invite/:token`, `/app/team`, `/api/workspace…`, `/api/invites/:token` | Email and password sign-in with Supabase Auth. Every user gets a workspace on first use (they're its owner); agencies and videos belong to the workspace, so a team shares them. The browser sends its session token and the chosen workspace with each API call; the server checks membership and only ever reads that workspace's rows. Owners and admins create single-use invite links (7 days) to send by Viber, WhatsApp or email; only a hash of the token is stored. Roles: owner, admin (invite, remove members, edit agencies), member. Free plan: `FREE_VIDEOS` (default 3) different properties, counted by title and price, so re-rendering the same property is free; free videos always carry the tag. The `OWNER_EMAIL` workspace is unlimited. Without the `NEXT_PUBLIC_SUPABASE_*` settings the app runs without accounts, as before. |
 | Clients (saved agencies) | `lib/agencies.ts`, `/api/agencies`, `/api/agencies/:id/videos` | Agencies are saved on the server with their name, phone, colours, font and logo (a small PNG, resized in the browser). They show as tabs at the top of `/app`; picking one fills its branding, changes save automatically, and its videos are listed with links to watch and download (fresh 7-day links each time the list loads). New videos are linked to the selected agency (`jobs.agency_id`). When accounts come, users join an agency, which becomes the organisation. Without the 0002 migration the app still works, with the agency kept on the device. |
 | Branding | `lib/fonts.ts`, `fonts/` | Per agency: brand colour (price band, end card), an optional second colour (facts band, a short rule and "За оглед:" on the end card) and a heading font for the price, agency name and phone: DejaVu Sans, Yeseva One, Playfair Display, Cormorant Garamond or Montserrat. All are free under the SIL Open Font License (`fonts/LICENSE-OFL.txt`) and have Cyrillic. Text turns dark on light colours, so any colour stays readable. |
 | Jobs | `lib/jobs.ts`, `lib/store.ts` | `POST /api/jobs` creates a job and returns signed upload URLs; the browser uploads the photos; `POST /api/jobs/:id/start` renders; `GET /api/jobs/:id` reports progress and the video links. Stored in Supabase, or on disk when Supabase isn't configured. |

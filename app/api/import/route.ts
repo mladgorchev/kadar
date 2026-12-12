@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
-import { denyWithoutAccess } from "@/lib/access";
+import { requireCtx } from "@/lib/auth";
 import { ImportError, importListing } from "@/lib/listing-import";
 
 export const runtime = "nodejs";
 
 /** POST { url } → the listing's fields and photo URLs, to fill in the form. */
 export async function POST(req: Request) {
-  const denied = denyWithoutAccess(req);
-  if (denied) return denied;
+  const ctx = await requireCtx(req);
+  if (ctx instanceof Response) return ctx;
   const body = await req.json().catch(() => null);
   if (!body || typeof body.url !== "string") return NextResponse.json({ error: "Липсва линк." }, { status: 400 });
   try {
