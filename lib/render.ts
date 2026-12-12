@@ -63,7 +63,7 @@ function brandStyle(agency: Agency) {
     accent,
     font,
     // Facts, place and "За оглед:": DejaVu Sans unless another font was picked (drawn regular, not bold).
-    body: body ? { font: body.family, bold: body.bold, scale: body.scale } : { font: undefined, bold: false, scale: 1 },
+    body: body ? { font: body.family, bold: body.bold, scale: body.scale, mid: body.mid } : { font: undefined, bold: false, scale: 1, mid: BRAND_FONTS.default.mid },
     priceBg,
     onPrice: s.priceText || textOn(priceBg),
     band,
@@ -200,13 +200,18 @@ function overlays(req: RenderRequest, pl: Plan): Overlay[] {
   const hs = (size: number) => Math.round(size * st.font.scale);
   const body = { font: st.body.font, bold: false };
   const bs = (size: number) => Math.round(size * st.body.scale);
+  // Lines are placed by the middle of their letters (cy), so every font sits the same way: the price in the
+  // middle of its band (200–370), the facts and place in theirs, the end card lines where DejaVu Sans puts them.
+  const top = (cy: number, size: number, mid: number) => cy - size * mid;
+  const hy = (cy: number, size: number) => top(cy, size, st.font.mid);
+  const by = (cy: number, size: number) => top(cy, size, st.body.mid);
   const o: Overlay[] = [
-    { start: showFrom, end: showUntil, text: price || req.property.type, y: 226, size: hs(92), ...head, color: st.onPrice },
-    { start: showFrom, end: showUntil, text: factsLine(req.property, req.lang), y: 390, size: bs(48), ...body, color: st.onBand },
-    { start: showFrom, end: showUntil, text: placeLine(req.property), y: 460, size: bs(44), ...body, opacity: 0.9, color: st.onBand },
-    { start: endFrom, end: endUntil, text: req.agency.name, y: nameY, size: hs(72), ...head, color: st.onEnd },
-    { start: endFrom, end: endUntil, text: req.lang === "bg" ? "За оглед:" : "Viewings:", y: nameY + 140, size: bs(50), ...body, opacity: st.endAccent ? 1 : 0.85, color: st.endAccent || st.onEnd },
-    { start: endFrom, end: endUntil, text: req.agency.phone, y: nameY + 210, size: hs(96), ...head, color: st.onEnd },
+    { start: showFrom, end: showUntil, text: price || req.property.type, y: hy(285, hs(92)), size: hs(92), ...head, color: st.onPrice },
+    { start: showFrom, end: showUntil, text: factsLine(req.property, req.lang), y: by(413, bs(48)), size: bs(48), ...body, color: st.onBand },
+    { start: showFrom, end: showUntil, text: placeLine(req.property), y: by(481, bs(44)), size: bs(44), ...body, opacity: 0.9, color: st.onBand },
+    { start: endFrom, end: endUntil, text: req.agency.name, y: hy(nameY + 34, hs(72)), size: hs(72), ...head, color: st.onEnd },
+    { start: endFrom, end: endUntil, text: req.lang === "bg" ? "За оглед:" : "Viewings:", y: by(nameY + 164, bs(50)), size: bs(50), ...body, opacity: st.endAccent ? 1 : 0.85, color: st.endAccent || st.onEnd },
+    { start: endFrom, end: endUntil, text: req.agency.phone, y: hy(nameY + 255, hs(96)), size: hs(96), ...head, color: st.onEnd },
   ];
   if (req.showTag) {
     o.push({ start: endFrom, end: endUntil, text: req.lang === "bg" ? `Създадено с ${APP_NAME}` : `Made with ${APP_NAME}`, y: H - 260, size: 36, opacity: 0.75, color: st.onEnd });
