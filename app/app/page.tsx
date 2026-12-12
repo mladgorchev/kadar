@@ -709,18 +709,23 @@ export default function Home() {
               </div>
             </label>
           </div>
-          {(agencies || agencyNote) && (
+          {agencyId && (
             <div className="row" style={{ marginTop: 14 }}>
-              {agencies && !agencyId && (
-                <button type="button" className="primary" onClick={saveNewAgency}>Запази агенцията</button>
-              )}
-              {agencyId && (
-                <button type="button" onClick={deleteAgency}>Изтрий агенцията</button>
-              )}
-              {agencyNote && <span className={/Запаз(ено|ваме)/.test(agencyNote) ? "muted" : "err"}>{agencyNote}</span>}
+              <button type="button" onClick={deleteAgency}>Изтрий агенцията</button>
             </div>
           )}
         </details>
+        {/* Outside the fold, so saving a new client is always in view. */}
+        {((agencies && !agencyId) || (agencyNote && !/Запаз(ено|ваме)/.test(agencyNote))) && (
+          <div className="row" style={{ marginTop: 14 }}>
+            {agencies && !agencyId && (
+              <button type="button" className="primary" onClick={saveNewAgency}>
+                {agency.name.trim() ? `Запази „${agency.name.trim()}“ като клиент` : "Запази агенцията"}
+              </button>
+            )}
+            {agencyNote && <span className={/Запаз(ено|ваме)/.test(agencyNote) ? "muted" : "err"}>{agencyNote}</span>}
+          </div>
+        )}
       </section>
 
       <section className="card" id="property">
