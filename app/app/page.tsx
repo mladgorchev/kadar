@@ -487,6 +487,14 @@ export default function Home() {
       setAgencies((list) => [...(list ?? []), j.agency]);
       selectAgency(j.agency);
       setAgencyNote("Запазено");
+      // Signed up with just an email (no agency name yet): name the workspace after the first brand.
+      if (ws?.role === "owner" && ws.workspace.name === "Моето работно пространство" && !agencies?.length) {
+        apiFetch("/api/workspace", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: j.agency.name }) })
+          .then((r) => {
+            if (r.ok) loadWorkspace();
+          })
+          .catch(() => {});
+      }
     } catch (e) {
       setAgencyNote(e instanceof Error ? e.message : "Не беше запазена.");
     }

@@ -61,5 +61,8 @@ export function authMessage(e: { message?: string; code?: string } | null | unde
   if (c === "email_address_not_authorized") return "Регистрацията с имейл още не е настроена. Свържете се с нас.";
   if (c === "over_email_send_rate_limit" || /rate limit/i.test(m)) return "Твърде много опити. Изчакайте малко и опитайте отново.";
   if (c === "signup_disabled") return "Регистрацията е затворена.";
+  if (c === "otp_expired" || /Token has expired or is invalid/i.test(m)) return "Кодът е грешен или е изтекъл. Проверете го или поискайте нов.";
+  if (c === "over_request_rate_limit" || /only request this after/i.test(m)) return "Изчакайте малко преди да поискате нов код.";
+  if (c === "otp_disabled") return "Входът с код не е включен.";
   return m || "Нещо се обърка. Опитайте отново.";
 }
