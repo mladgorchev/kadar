@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import os from "os";
 import path from "path";
+import { showTagFor } from "@/lib/plans";
 import { requireCtx } from "@/lib/auth";
 import { getAgencies, isId } from "@/lib/agencies";
 import { getProperties, localPropertyDir, type PropertyRecord } from "@/lib/properties";
@@ -87,7 +88,7 @@ export async function POST(req: Request) {
         lang: parseLang(body.lang),
         photoPaths: cover ? [cover] : [],
         logoPath,
-        showTag: ctx.plan === "free" || process.env.SHOW_TAG !== "false",
+        showTag: showTagFor(ctx.plan),
       },
       work,
     );

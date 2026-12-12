@@ -10,18 +10,20 @@ import { PropertyPage } from "./PropertyPage";
 import { ColorChoice, Select, VideoPreview } from "./controls";
 import { autoColors, type StyleColor, type VideoStyle } from "@/lib/style";
 import { Team } from "./Team";
-import { agencyPayload, APP, BLANK_AGENCY, fmtDate, NeedsCode, toAgencyState, type AgencyState, type PropertySummary, type SavedAgency, type VideoItem } from "./shared";
+import { Plan, type BillingView } from "./Plan";
+import { agencyPayload, APP, BLANK_AGENCY, fmtDate, NeedsCode, toAgencyState, type AgencyState, type PropertySummary, type SavedAgency, type VideoItem, type PlanUsage } from "./shared";
 
 /** The signed-in person's workspace, from /api/workspace. */
 interface WorkspaceView {
   email: string | null;
-  workspace: { id: string; name: string; plan: "free" | "unlimited" };
+  workspace: { id: string; name: string; plan: "free" | "agent" | "agency" | "unlimited" };
   role: "owner" | "admin" | "member";
   workspaces: { id: string; name: string; role: string }[];
-  usage: { used: number; limit: number } | null;
+  usage: PlanUsage | null;
+  billing?: BillingView;
 }
 
-type View = "properties" | "new" | "property" | "videos" | "brand" | "team";
+type View = "properties" | "new" | "property" | "videos" | "brand" | "team" | "plan";
 
 /** Logos are kept small (max 800 px wide, PNG keeps transparency) so they save quickly with the agency. */
 async function shrinkLogo(file: Blob): Promise<string> {
@@ -41,7 +43,7 @@ function fromUrl(): { view: View; propId: string | null } {
   const p = q.get("p");
   if (p) return { view: "property", propId: p };
   const v = q.get("view");
-  if (v === "new" || v === "videos" || v === "brand" || v === "team") return { view: v, propId: null };
+  if (v === "new" || v === "videos" || v === "brand" || v === "team" || v === "plan") return { view: v, propId: null };
   return { view: "properties", propId: null };
 }
 
@@ -625,6 +627,7 @@ export default function Home() {
         onLeft={() => switchWorkspace("")}
       />
     );
+  else if (view === "plan") body = <Plan info={ws} onRefresh={loadWorkspace} />;
   else if (view === "brand") body = brandView;
   else if (view === "videos") body = videosView;
   else if (view === "new")
@@ -655,6 +658,7 @@ export default function Home() {
         brandFor={brandFor}
         usage={ws?.usage ?? null}
         notes={propNotes}
+        onPlan={() => go("plan")}
         onBack={() => go("properties")}
         onChanged={refresh}
         onOpenBrand={(id) => {
@@ -668,11 +672,11 @@ export default function Home() {
     body = (
       <>
         {codeCard && <div className="list-wrap">{codeCard}</div>}
-        <PropertiesList list={properties} note={propertiesNote} agencies={agencies} multi={multi} onOpen={(id) => go("property", id)} onNew={() => go("new")} />
+        <PropertiesList list={properties} note={propertiesNote} agencies={agencies} multi={multi} onOpen={(id) => go("property", id)} onNew={() => go("new")} usage={ws?.usage ?? null} onPlan={() => go("plan")} />
       </>
     );
 
-  const active: NavKey = view === "brand" || view === "videos" || view === "team" ? view : "properties";
+  const active: NavKey = view === "brand" || view === "videos" || view === "team" || view === "plan" ? view : "properties";
 
   return (
     <AdminShell

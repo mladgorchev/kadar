@@ -60,8 +60,11 @@ export interface Store {
   removeInputs(id: string, names: string[]): Promise<void>;
   /** Newest videos made for one saved agency. */
   listJobs(agencyId: string, limit: number): Promise<JobRow[]>;
-  /** Properties a workspace has made videos for (not counting failed ones): property ids, or title+price for older videos. */
-  propertyKeys(workspaceId: string): Promise<Set<string>>;
+  /**
+   * Properties a workspace has made videos for (not counting failed ones), each with the time of its first video:
+   * property ids (p:<id>), or title+price for older videos.
+   */
+  propertyKeys(workspaceId: string): Promise<Map<string, string>>;
   /** Newest videos of one property. */
   listByProperty(propertyId: string, limit: number): Promise<JobRow[]>;
   /** Newest videos of a workspace ("local" = all, without accounts). */
@@ -181,9 +184,20 @@ class SupabaseStore implements Store {
   }
 
   async propertyKeys(workspaceId: string) {
-    const { data, error } = await this.db.from("jobs").select("input, property_id").eq("workspace_id", workspaceId).neq("status", "error").limit(2000);
+    const { data, error } = await this.db
+      .from("jobs")
+      .select("input, property_id, created_at")
+      .eq("workspace_id", workspaceId)
+      .neq("status", "error")
+      .order("created_at", { ascending: true })
+      .limit(10000);
     if (error) throw new Error(`Database: ${error.message}`);
-    return new Set((data as { input: JobInput; property_id: string | null }[]).map(jobKey));
+    const firsts = new Map<string, string>();
+    for (const r of data as { input: JobInput; property_id: string | null; created_at: string }[]) {
+      const k = jobKey(r);
+      if (!firsts.has(k)) firsts.set(k, r.created_at);
+    }
+    return firsts;
   }
 
   async listByProperty(propertyId: string, limit: number) {
@@ -281,7 +295,7 @@ class LocalStore implements Store {
   }
 
   async propertyKeys() {
-    return new Set<string>(); // local runs have no plan limits
+    return new Map<string, string>(); // local runs have no plan limits
   }
 
   private async all() {

@@ -644,3 +644,32 @@ details.howto[open] summary { margin-bottom: 4px; }
 .dd-list { border-radius: 14px; }
 .badge-tone.crit { background: #fbe4e4; color: #8e2020; }
 .badge-tone:not(.ok):not(.warn):not(.info):not(.crit) { background: #efeee9; color: var(--ink-2); }
+
+/* ---------- Plan: sidebar box, limit banners, План и плащане ---------- */
+.adm button.plan-box {
+  width: 100%; border: 0; box-shadow: none; text-align: left; align-items: stretch; justify-content: flex-start; min-height: 0;
+  padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); color: var(--frame-ink); font-weight: 400; font-size: 13px; cursor: pointer;
+}
+.adm button.plan-box:hover:not(:disabled), .adm button.plan-box.on { background: rgba(255, 255, 255, 0.11); color: #fff; }
+.plan-box-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.plan-box-top strong { color: #fff; font-weight: 600; }
+.plan-box-link { font-size: 12px; color: #8fe0b6; }
+.meter.full > div { background: #f2b544; }
+.meter.light { height: 8px; background: #ecebe5; }
+.meter.light > div { background: var(--green); }
+.limit-banner { align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.limit-banner span { flex: 1 1 260px; }
+.plan-now-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.plan-now h2 { font-size: 22px; margin: 2px 0 0; }
+.plan-usage { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.plan-usage-line { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-weight: 600; }
+.plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.plan-card { display: flex; flex-direction: column; gap: 10px; position: relative; }
+.plan-card h3 { margin: 0; font-size: 16px; }
+.plan-card.featured { border-color: var(--cta); box-shadow: 0 0 0 1px var(--cta), var(--soft-shadow); }
+.plan-card.current { background: #f6fbf8; border-color: #cfe9dc; }
+.plan-price strong { font-size: 28px; letter-spacing: -0.02em; }
+.plan-card ul { margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 14px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.plan-action { min-height: 40px; display: flex; align-items: center; }
+.plan-action button, .plan-action .btn { width: 100%; }
+.plan-notes { font-size: 13px; line-height: 1.55; max-width: 760px; }

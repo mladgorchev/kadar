@@ -15,10 +15,10 @@ export interface ShellWorkspace {
   email: string | null;
   workspace: { id: string; name: string; plan: string };
   workspaces: { id: string; name: string }[];
-  usage: { used: number; limit: number } | null;
+  usage: { kind: "start" | "month"; used: number; limit: number; resetsAt: string | null } | null;
 }
 
-export type NavKey = "properties" | "videos" | "brand" | "team";
+export type NavKey = "properties" | "videos" | "brand" | "team" | "plan";
 
 interface Props {
   app: string;
@@ -38,6 +38,8 @@ interface Props {
   children: React.ReactNode;
 }
 
+const PLAN_NAME: Record<string, string> = { free: "Безплатен план", agent: "План Агент", agency: "План Агенция", unlimited: "Без ограничение" };
+
 const initials = (s: string) =>
   s
     .split(/\s+/)
@@ -54,6 +56,7 @@ function Icon({ name }: { name: NavKey | "create" | "plus" | "menu" | "out" | "p
     brand: <path d="M10 3.5a6.5 6.5 0 1 0 0 13c1 0 1.5-.6 1.5-1.4 0-.9-.7-1.2-.7-2 0-.8.6-1.3 1.5-1.3h1.4c1.6 0 2.8-1.2 2.8-2.9 0-3-2.9-5.4-6.5-5.4zM6.8 9.2h.01M8.8 6.6h.01M12 6.6h.01" />,
     team: <path d="M7.5 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM3 16c0-2.5 2-4.5 4.5-4.5S12 13.5 12 16M13 4.3a2.5 2.5 0 0 1 0 4.4M14.5 11.8c1.5.6 2.5 2.2 2.5 4.2" />,
     plus: <path d="M10 4.5v11M4.5 10h11" />,
+    plan: <path d="M3.5 6A1.5 1.5 0 0 1 5 4.5h10A1.5 1.5 0 0 1 16.5 6v8a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 14zM3.5 8.5h13M6.5 12.5h3" />,
     menu: <path d="M3.5 6h13M3.5 10h13M3.5 14h13" />,
     panel: <path d="M4.5 4h11A1.5 1.5 0 0 1 17 5.5v9a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5v-9A1.5 1.5 0 0 1 4.5 4zM8 4v12" />,
     out: <path d="M8 4H5.5A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8M12 13l3-3-3-3M15 10H8" />,
@@ -179,14 +182,18 @@ export function AdminShell(props: Props) {
 
         <div className="side-bottom">
           {ws?.usage && (
-            <div className="plan-box">
-              <span>
-                Безплатен план: {Math.min(ws.usage.used, ws.usage.limit)} от {ws.usage.limit} имота
+            <button type="button" className={`plan-box${active === "plan" ? " on" : ""}`} onClick={() => nav("plan")} title="План и плащане">
+              <span className="plan-box-top">
+                <strong>{PLAN_NAME[ws.workspace.plan] ?? "План"}</strong>
+                <span className="plan-box-link">План</span>
               </span>
-              <div className="meter">
-                <div style={{ width: `${Math.min(100, (ws.usage.used / ws.usage.limit) * 100)}%` }} />
+              <span>
+                {ws.usage.kind === "start" ? "Безплатни имоти" : "Този месец"}: {Math.min(ws.usage.used, ws.usage.limit)} от {ws.usage.limit}
+              </span>
+              <div className={`meter${ws.usage.used >= ws.usage.limit ? " full" : ""}`}>
+                <div style={{ width: `${Math.min(100, (ws.usage.used / Math.max(1, ws.usage.limit)) * 100)}%` }} />
               </div>
-            </div>
+            </button>
           )}
           {ws && (
             <div className="ws-menu" onClick={(e) => e.stopPropagation()}>
@@ -222,6 +229,9 @@ export function AdminShell(props: Props) {
                   <div className="popover-section">
                     <button type="button" role="menuitem" className="popover-item" onClick={() => nav("team")}>
                       <Icon name="team" /> Екип
+                    </button>
+                    <button type="button" role="menuitem" className="popover-item" onClick={() => nav("plan")}>
+                      <Icon name="plan" /> План и плащане
                     </button>
                     <button type="button" role="menuitem" className="popover-item" onClick={props.onSignOut}>
                       <Icon name="out" /> Изход

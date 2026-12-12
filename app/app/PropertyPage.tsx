@@ -32,6 +32,10 @@ import {
   type SavedAgency,
   type VideoItem,
   type Voice,
+  atLimit,
+  limitText,
+  usageLine,
+  type PlanUsage,
 } from "./shared";
 
 interface Photo {
@@ -57,8 +61,9 @@ export function PropertyPage(props: {
   multi: boolean;
   /** The branding a video of this property uses: its client's, or the current one. */
   brandFor: (agencyId: string | null) => AgencyState;
-  usage: { used: number; limit: number } | null;
+  usage: PlanUsage | null;
   notes: string[];
+  onPlan: () => void;
   onBack: () => void;
   onChanged: () => void; // list and usage need reloading
   onOpenBrand: (agencyId: string | null) => void;
@@ -283,7 +288,10 @@ export function PropertyPage(props: {
       if (!saved.ok) throw new Error((await saved.json()).error || "данните не бяха запазени");
       const res = await api("/api/jobs", json({ propertyId: id, data: { agency: agencyPayload(brand), script, lang, voice }, logo: logo ? { type: logo.type, size: logo.size } : null }));
       const created = await res.json();
-      if (!res.ok) throw new Error(created.error || "Грешка");
+      if (!res.ok) {
+        if (res.status === 402) props.onChanged(); // the usage shown was out of date
+        throw new Error(created.error || "Грешка");
+      }
       for (const u of created.uploads as { url: string; method: string; headers: Record<string, string> }[]) {
         const r = await fetch(u.url, { method: u.method, headers: u.headers, body: logo });
         if (!r.ok) throw new Error(`логото не беше качено (${r.status})`);
@@ -346,6 +354,9 @@ export function PropertyPage(props: {
 
   const client = loaded.agencyId ? props.agencies?.find((a) => a.id === loaded.agencyId) ?? null : null;
   const doneVideos = videos.filter((v) => v.status === "done");
+  // A property with a video already counts toward the plan; more videos of it are always free.
+  const counted = videos.some((v) => v.status !== "error");
+  const blocked = !counted && atLimit(props.usage);
   const place = [form.neighbourhood, form.city].filter(Boolean).join(", ");
 
   const facts = [form.priceEur ? formatPrice(Number(form.priceEur.replace(/\s/g, "").replace(",", "."))) : "", form.sizeM2 ? `${form.sizeM2} м²` : "", place].filter(Boolean).join(" · ");
@@ -634,13 +645,16 @@ export function PropertyPage(props: {
           <section className="card" id="video">
             <div className="card-head"><h2>Ново видео</h2><span className="muted">9:16, 1080×1920</span></div>
             <div className="stack">
-              {props.usage && (
-                <div className={`banner${props.usage.used >= props.usage.limit ? " warn" : ""}`}>
-                  <span className="usage">
-                    Безплатен план: {Math.min(props.usage.used, props.usage.limit)} от {props.usage.limit} имота. Още видеа за същия имот са безплатни.
-                  </span>
+              {props.usage && (counted ? (
+                <p className="field-hint">Още видеа за този имот са безплатни. {usageLine(props.usage)}.</p>
+              ) : blocked ? (
+                <div className="banner warn limit-banner">
+                  <span>{limitText(props.usage)} Още видеа за вече направените имоти са безплатни.</span>
+                  <button type="button" className="primary" onClick={props.onPlan}>Виж плановете</button>
                 </div>
-              )}
+              ) : (
+                <p className="field-hint">{usageLine(props.usage)}. Още видеа за същия имот са безплатни.</p>
+              ))}
               {!rendering && job?.status !== "done" && (
                 <VideoPreview api={api} agency={brand} agencyId={loaded.agencyId} propertyId={id} property={fromForm(form)} lang={lang} compact />
               )}
@@ -649,7 +663,7 @@ export function PropertyPage(props: {
                   {Math.min(photos.length, MAX_VIDEO_PHOTOS)} снимки, {words ? `около ${estSec} сек.` : "без текст още"}
                 </p>
               )}
-              <button type="button" className="cta big" onClick={makeVideo} disabled={rendering}>
+              <button type="button" className="cta big" onClick={makeVideo} disabled={rendering || blocked}>
                 {rendering ? "Създаваме…" : job?.status === "done" ? "Създай още едно" : "Създай видео"}
               </button>
               {error && <div className="banner crit">{error}</div>}

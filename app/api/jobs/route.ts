@@ -1,6 +1,8 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
-import { FREE_VIDEOS, requireCtx } from "@/lib/auth";
+import { requireCtx } from "@/lib/auth";
+import { allowance } from "@/lib/billing";
+import { limitMessage, showTagFor } from "@/lib/plans";
 import { getAgencies, isId } from "@/lib/agencies";
 import { getProperties, type PropertyRecord } from "@/lib/properties";
 import { getStore, propertyKey } from "@/lib/store";
@@ -63,13 +65,10 @@ export async function POST(req: Request) {
   const store = getStore();
   const property = prop ? parseProperty(prop.data) : parseProperty(body.data.property);
 
-  // Free plan: a few different properties. More videos of a property already made are free.
-  if (ctx.plan === "free") {
-    const made = await store.propertyKeys(ctx.workspaceId);
-    const key = prop ? `p:${prop.id}` : propertyKey(property);
-    if (!made.has(key) && made.size >= FREE_VIDEOS) {
-      return NextResponse.json({ error: `Използвахте безплатните ${FREE_VIDEOS} имота. Свържете се с нас за пакет или абонамент.`, code: "limit" }, { status: 402 });
-    }
+  // Plan limits count properties: more videos of a property already made are always free.
+  if (ctx.plan !== "unlimited") {
+    const { ok, usage } = await allowance(ctx, prop ? `p:${prop.id}` : propertyKey(property));
+    if (!ok && usage) return NextResponse.json({ error: limitMessage(ctx.plan, usage), code: "limit", usage }, { status: 402 });
   }
 
   const id = randomUUID();
@@ -81,8 +80,8 @@ export async function POST(req: Request) {
     voice: parseVoice(body.data.voice),
     photos: prop ? prop.photos.map((n, i) => `photo_${String(i).padStart(2, "0")}.${n.split(".").pop()}`) : files.filter((f) => f.name.startsWith("photo_")).map((f) => f.name),
     logo,
-    // Free videos always carry the tag; otherwise SHOW_TAG decides. Never set from the client.
-    showTag: ctx.plan === "free" || process.env.SHOW_TAG !== "false",
+    // Free videos always carry the tag, paid ones never; the owner's follow SHOW_TAG. Never set from the client.
+    showTag: showTagFor(ctx.plan),
     agencyId,
     workspaceId: ctx.userId ? ctx.workspaceId : undefined,
     propertyId: prop?.id,

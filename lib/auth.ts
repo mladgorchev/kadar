@@ -1,7 +1,10 @@
 import { createHash } from "crypto";
 import { NextResponse } from "next/server";
 import { denyWithoutAccess } from "./access";
+import type { Plan } from "./plans";
 import { getAdmin } from "./supabase-admin";
+
+export type { Plan };
 
 /**
  * Who is calling, and in which workspace.
@@ -11,7 +14,6 @@ import { getAdmin } from "./supabase-admin";
  *  - No accounts configured (local runs): one shared "local" workspace, guarded by ACCESS_CODE if set.
  */
 export type Role = "owner" | "admin" | "member";
-export type Plan = "free" | "unlimited";
 
 export interface Ctx {
   userId: string | null;
@@ -120,7 +122,5 @@ async function adoptOrphans(workspaceId: string) {
 
 export const canManage = (ctx: Ctx) => ctx.role === "owner" || ctx.role === "admin";
 
-/** Free plan: this many different properties. Re-rendering the same property doesn't use another. */
-export const FREE_VIDEOS = Math.max(0, Number(process.env.FREE_VIDEOS ?? 3) || 3);
 
 export const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);

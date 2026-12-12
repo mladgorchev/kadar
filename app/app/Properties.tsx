@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { PageHeader } from "@/components/AdminShell";
 import { formatPrice } from "@/lib/format";
-import { emptyProperty, fromForm, fmtDay, json, MAX_PROPERTY_PHOTOS, NeedsCode, prepareImage, titleOf, uploadPhotos, eachLimited, type Api, type PropertySummary, type SavedAgency } from "./shared";
+import { emptyProperty, fromForm, fmtDay, json, MAX_PROPERTY_PHOTOS, NeedsCode, prepareImage, titleOf, uploadPhotos, eachLimited, atLimit, limitText, type Api, type PlanUsage, type PropertySummary, type SavedAgency } from "./shared";
 
 /** Имоти: every property of the workspace, newest first, as cards with the cover photo. */
 export function PropertiesList(props: {
@@ -13,8 +13,11 @@ export function PropertiesList(props: {
   multi: boolean;
   onOpen: (id: string) => void;
   onNew: () => void;
+  usage?: PlanUsage | null;
+  onPlan?: () => void;
 }) {
   const { list, agencies, multi } = props;
+  const full = atLimit(props.usage);
   const [q, setQ] = useState("");
   const [client, setClient] = useState("all");
   const byId = useMemo(() => new Map((agencies ?? []).map((a) => [a.id, a])), [agencies]);
@@ -32,6 +35,12 @@ export function PropertiesList(props: {
       </PageHeader>
       <div className="list-wrap">
         {props.note && <div className="banner crit">{props.note}</div>}
+        {full && props.usage && (
+          <div className="banner warn limit-banner">
+            <span>{limitText(props.usage)} Още видеа за вече направените имоти са безплатни.</span>
+            {props.onPlan && <button type="button" className="primary" onClick={props.onPlan}>Виж плановете</button>}
+          </div>
+        )}
         {list === null && !props.note && <p className="muted">Зареждаме…</p>}
         {list && list.length === 0 && (
           <section className="card">

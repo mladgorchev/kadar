@@ -1,24 +1,33 @@
 import { NextResponse } from "next/server";
-import { accountsEnabled, canManage, FREE_VIDEOS, listMemberships, requireCtx } from "@/lib/auth";
-import { getStore } from "@/lib/store";
+import { accountsEnabled, canManage, listMemberships, requireCtx } from "@/lib/auth";
+import { usageFor } from "@/lib/billing";
+import { billingEnabled } from "@/lib/stripe";
 import { getAdmin } from "@/lib/supabase-admin";
 
 export const runtime = "nodejs";
 
-/** GET: the current workspace, the caller's role, all their workspaces, and free-plan usage. */
+/** GET: the current workspace, the caller's role, all their workspaces, the plan's usage and billing state. */
 export async function GET(req: Request) {
   const ctx = await requireCtx(req);
   if (ctx instanceof Response) return ctx;
   try {
     const workspaces = ctx.userId ? await listMemberships(ctx.userId) : [];
-    const used = ctx.plan === "free" ? (await getStore().propertyKeys(ctx.workspaceId)).size : null;
+    const { usage, billing } = ctx.userId ? await usageFor(ctx) : { usage: null, billing: null };
     return NextResponse.json({
       accounts: accountsEnabled(),
       email: ctx.email,
       workspace: { id: ctx.workspaceId, name: ctx.workspaceName, plan: ctx.plan },
       role: ctx.role,
       workspaces,
-      usage: ctx.plan === "free" ? { used, limit: FREE_VIDEOS } : null,
+      usage,
+      billing: {
+        enabled: billingEnabled(),
+        status: billing?.plan_status ?? null,
+        periodEnd: billing?.period_end ?? null,
+        cancelAt: billing?.cancel_at ?? null,
+        hasCustomer: !!billing?.stripe_customer_id,
+        canManage: canManage(ctx),
+      },
     });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });

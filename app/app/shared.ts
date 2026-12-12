@@ -205,3 +205,31 @@ export async function uploadPhotos(api: Api, propertyId: string, blobs: Blob[], 
 
 export const fmtDate = (iso: string) => new Date(iso).toLocaleString("bg-BG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 export const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("bg-BG", { day: "numeric", month: "short", year: "numeric" });
+
+/** The plan's usage, from /api/workspace: "start" = the free properties to begin with, "month" = this month's. */
+export interface PlanUsage {
+  kind: "start" | "month";
+  free: boolean;
+  used: number;
+  limit: number;
+  resetsAt: string | null;
+}
+
+export const atLimit = (u: PlanUsage | null | undefined) => !!u && u.used >= u.limit;
+
+export const dayBg = (iso: string) => new Date(iso).toLocaleDateString("bg-BG", { day: "numeric", month: "long", timeZone: "Europe/Sofia" });
+
+/** Why no new property can get a video now, and when it can. */
+export function limitText(u: PlanUsage): string {
+  const when = u.resetsAt ? dayBg(u.resetsAt) : "";
+  return u.free
+    ? `Използвахте безплатните имоти.${when ? ` Следващият безплатен имот е от ${when}.` : ""}`
+    : `Използвахте имотите за този месец (${u.used} от ${u.limit}).${when ? ` Нови имоти отново от ${when}.` : ""}`;
+}
+
+/** One line for the sidebar and banners, e.g. "Този месец: 5 от 20 имота". */
+export function usageLine(u: PlanUsage): string {
+  const n = Math.min(u.used, u.limit);
+  const word = u.limit === 1 ? "имот" : "имота";
+  return u.kind === "start" ? `Безплатни имоти: ${n} от ${u.limit}` : `Този месец: ${n} от ${u.limit} ${word}`;
+}

@@ -21,7 +21,7 @@ export interface WorkspaceInfo {
   workspace: { id: string; name: string; plan: string };
   workspaces: { id: string; name: string }[];
   role: "owner" | "admin" | "member";
-  usage: { used: number; limit: number } | null;
+  usage: { kind: "start" | "month"; used: number; limit: number; resetsAt: string | null } | null;
 }
 
 const ROLE: Record<string, string> = { owner: "Собственик", admin: "Администратор", member: "Член" };
@@ -193,7 +193,9 @@ export function Team(props: { info: WorkspaceInfo | null; onWorkspaceChanged: ()
               )}
               <div className="card-section">
                 <p className="muted">
-                  План: {info.workspace.plan === "unlimited" ? "без ограничение" : `безплатен, ${info.usage?.used ?? 0} от ${info.usage?.limit ?? 3} имота`}
+                  План: {({ free: "Безплатен", agent: "Агент", agency: "Агенция", unlimited: "Без ограничение" } as Record<string, string>)[info.workspace.plan] ?? info.workspace.plan}
+                  {info.usage ? `, ${info.usage.kind === "start" ? "безплатни имоти" : "този месец"} ${Math.min(info.usage.used, info.usage.limit)} от ${info.usage.limit}` : ""}.{" "}
+                  <a href="/app?view=plan">План и плащане</a>
                 </p>
               </div>
             </section>

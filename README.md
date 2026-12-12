@@ -9,7 +9,7 @@ Both have free plans that are enough for testing with the first agents. Total se
 **1. Supabase (database + file storage)**
 
 1. Create a project at supabase.com. Pick the **Frankfurt (eu-central-1)** region, closest to Bulgaria.
-2. Open **SQL Editor → New query**, paste the contents of `supabase/migrations/0001_jobs_and_storage.sql`, and click **Run**. This creates the `jobs` table and a private `kadar` storage bucket. Then do the same with `supabase/migrations/0002_agencies.sql` (saved agencies and their branding) `supabase/migrations/0003_workspaces.sql` (accounts: workspaces, team members, invite links) `supabase/migrations/0004_properties.sql` (properties: each listing with its details, photos and videos; existing videos are grouped into properties) and `supabase/migrations/0005_video_style.sql` (each agency's video colours and second font).
+2. Open **SQL Editor → New query**, paste the contents of `supabase/migrations/0001_jobs_and_storage.sql`, and click **Run**. This creates the `jobs` table and a private `kadar` storage bucket. Then do the same with `supabase/migrations/0002_agencies.sql` (saved agencies and their branding) `supabase/migrations/0003_workspaces.sql` (accounts: workspaces, team members, invite links) `supabase/migrations/0004_properties.sql` (properties: each listing with its details, photos and videos; existing videos are grouped into properties) `supabase/migrations/0005_video_style.sql` (each agency's video colours and second font) and `supabase/migrations/0006_billing.sql` (paid plans through Stripe).
 3. Open **Project Settings → API** and copy the **Project URL** and the **secret key** (or the legacy `service_role` key). Keep the key private: it can read and write everything.
 
 **2. Vercel (the app)**
@@ -33,6 +33,9 @@ Both have free plans that are enough for testing with the first agents. Total se
    | `TTS_PROVIDER` | `elevenlabs` to use it even if another voice key is set (optional) |
    | `CRON_SECRET` | any long random text: only Vercel's daily clean-up can then call `/api/cron/cleanup` (recommended) |
    | `PHOTO_RETENTION_DAYS` | days a property keeps its photos after its last edit or video (optional; default 90) |
+   | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | for paid plans: see "Payments (Stripe)" below (optional: without them the plan page shows the plans and "Пишете ни") |
+   | `SITE_URL` | the site's address, e.g. `https://ogledom.bg`, for Stripe's return links (optional; default: the address the request came to) |
+   | `NEXT_PUBLIC_CONTACT_EMAIL` | the "Пишете ни" link for large agencies on the plan page (optional) |
    | `NEXT_PUBLIC_APP_NAME` | the app's name (optional) |
    | `CONTACT_EMAIL`, `CONTACT_PHONE`, `DEMO_VIDEO_URL` | for the home page (optional) |
 
@@ -49,6 +52,26 @@ Off until email sending works, because Supabase's built-in email only sends 2 em
 3. In Vercel set `NEXT_PUBLIC_EMAIL_CODE_LOGIN=true` and redeploy.
 
 The sign-in page then asks only for the email, sends a 6-digit code (valid 1 hour, a new one after 60 seconds), and signs the person in, creating the account the first time. Existing password accounts can use either. Someone who signs up with just an email gets a workspace named after the first brand they save.
+
+**Payments (Stripe)**
+
+Plans are counted in properties: a property is used the first time a video is made for it, and more videos of it are always free.
+
+| Plan | Price | New properties | Tag |
+|---|---|---|---|
+| Безплатен | €0 | 3 to start with, then 1 a calendar month | yes |
+| Агент | €19/month | 20 per billing month | no |
+| Агенция | €59/month | 80 per billing month | no |
+| Голяма агенция | by agreement | a Stripe price with `metadata.plan=agency` and `metadata.limit=200` (or any number) | no |
+
+Founders' price: promotion code `OSNOVATEL` takes €7 off Агент for as long as they stay (€12/month), first 20 agencies.
+
+1. Make the plans in Stripe once per mode (test, then live): `STRIPE_SECRET_KEY=sk_… npx tsx scripts/stripe-setup.ts`. It creates the two monthly prices (found by lookup key, `ogledom_agent_monthly` and `ogledom_agency_monthly`), the founders' coupon and code, and the customer portal (card, invoices, company details, change plan, cancel at the end of the month). Safe to run again; a changed price in `lib/plans.ts` makes a new Stripe price and moves the lookup key to it.
+2. In Stripe → Developers → Webhooks, add an endpoint `https://<site>/api/billing/webhook` with the events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`. Copy its signing secret (`whsec_…`).
+3. In Vercel set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, and redeploy.
+4. In Stripe → Settings: turn on emailing invoices and receipts (Customer emails), and add the invoice footer for business customers outside the UK, e.g. "Reverse charge: the customer accounts for VAT". The checkout asks for the company name, address and ЕИК/VAT number, which go on the invoices.
+
+The plan page (`/app?view=plan`) shows the plan and its use, and opens Stripe's checkout or customer portal; only owners and admins can pay or change the plan. The webhook reads the subscription back from Stripe and sets the workspace's plan; a failed renewal keeps the plan while Stripe retries (`past_due`), and a cancelled subscription returns the workspace to the free plan at the end of the paid month. The `OWNER_EMAIL` workspace is never changed by Stripe. To move to another Stripe account (e.g. a company instead of a sole trader): run the setup script with the new key, change the two settings, and move existing subscriptions.
 
 **How it fits Vercel's limits**
 
@@ -94,10 +117,11 @@ To check the renderer without the UI, run `npm run test:render`. It uses `data/s
 | Voiceover + word timings | `lib/tts.ts` | Female voice by default; "Мъжки глас" uses `ELEVENLABS_VOICE_ID_MALE` (or Azure's Борислав / Ryan, or `GOOGLE_TTS_VOICE_*_MALE`), and falls back to the female voice with a note when none is set. Google (exact timings via SSML marks), ElevenLabs (exact, from character alignment), Azure (estimated timings), espeak-ng, silent. |
 | Subtitles | `lib/subtitles.ts` | ASS, 2–4 words per line, each word highlights as it is spoken. |
 | Render | `lib/render.ts` | One FFmpeg pass: blurred backdrop with the full photo on top (landscape photos aren't cropped away), alternating zoom in, pan and zoom out, then the colour bands, end card and mixed audio. All text (price, facts, end card, subtitles) is drawn by libass from one `.ass` file. |
-| Accounts and workspaces | `lib/auth.ts`, `lib/client-auth.ts`, `/login`, `/invite/:token`, `/app/team`, `/api/workspace…`, `/api/invites/:token` | Sign-in with Supabase Auth: email and password, or a 6-digit code by email when `NEXT_PUBLIC_EMAIL_CODE_LOGIN=true`. Every user gets a workspace on first use (they're its owner); agencies and videos belong to the workspace, so a team shares them. The browser sends its session token and the chosen workspace with each API call; the server checks membership and only ever reads that workspace's rows. Owners and admins create single-use invite links (7 days) to send by Viber, WhatsApp or email; only a hash of the token is stored. Roles: owner, admin (invite, remove members, edit agencies), member. Free plan: videos for `FREE_VIDEOS` (default 3) different properties; more videos of the same property are free (videos from before properties count by title and price); free videos always carry the tag. The `OWNER_EMAIL` workspace is unlimited. Without the `NEXT_PUBLIC_SUPABASE_*` settings the app runs without accounts, as before. |
+| Accounts and workspaces | `lib/auth.ts`, `lib/client-auth.ts`, `/login`, `/invite/:token`, `/app/team`, `/api/workspace…`, `/api/invites/:token` | Sign-in with Supabase Auth: email and password, or a 6-digit code by email when `NEXT_PUBLIC_EMAIL_CODE_LOGIN=true`. Every user gets a workspace on first use (they're its owner); agencies and videos belong to the workspace, so a team shares them. The browser sends its session token and the chosen workspace with each API call; the server checks membership and only ever reads that workspace's rows. Owners and admins create single-use invite links (7 days) to send by Viber, WhatsApp or email; only a hash of the token is stored. Roles: owner, admin (invite, remove members, edit agencies), member. Plans and their limits: see "Payments (Stripe)" (`lib/plans.ts`, `lib/billing.ts`); videos from before properties count by title and price. The `OWNER_EMAIL` workspace is unlimited. Without the `NEXT_PUBLIC_SUPABASE_*` settings the app runs without accounts, as before. |
 | Clients (saved agencies) | `lib/agencies.ts`, `/api/agencies`, `/api/agencies/:id/videos` | Agencies are saved on the server with their name, phone, colours, font and logo (a small PNG, resized in the browser). They show as tabs at the top of `/app`; picking one fills its branding, changes save automatically, and its videos are listed with links to watch and download (fresh 7-day links each time the list loads). New videos are linked to the selected agency (`jobs.agency_id`). When accounts come, users join an agency, which becomes the organisation. Without the 0002 migration the app still works, with the agency kept on the device. |
 | Branding | `lib/fonts.ts`, `fonts/` | Per agency: brand colour (price band, end card), an optional second colour (facts band, a short rule and "За оглед:" on the end card) and a heading font for the price, agency name and phone: DejaVu Sans, Yeseva One, Playfair Display, Cormorant Garamond or Montserrat. All are free under the SIL Open Font License (`fonts/LICENSE-OFL.txt`) and have Cyrillic. Text turns dark on light colours, so any colour stays readable. Optional per-part colours (`lib/style.ts`: price band background/text, facts band background/text, highlighted subtitle word, end card background/text; empty = automatic) and a second font for the facts and "За оглед:" lines; without the 0005 migration they aren't saved. The font menus show each font in its own typeface (`/api/fonts/<file>.ttf`). |
 | Preview | `POST /api/preview`, `renderPreview` in `lib/render.ts`, `VideoPreview` in `app/app/controls.tsx` | Two frames (one during the video, the end card) drawn by the same FFmpeg/libass code as the video, at half size, in about 0.2 s. Uses the property's cover photo, or the workspace's latest property, or a grey backdrop. Shown on the Марка page and above "Ново видео"; redraws as colours and fonts change. |
+| Plans and payments | `lib/plans.ts`, `lib/billing.ts`, `lib/stripe.ts`, `/api/billing/checkout`, `/api/billing/portal`, `/api/billing/webhook`, `app/app/Plan.tsx`, `scripts/stripe-setup.ts` | Usage is counted from each property's first video; `POST /api/jobs` refuses a new property over the limit (402), and the list and property page say so before the agent tries. Stripe is called with plain HTTPS requests (no SDK); webhooks are checked with the signing secret. |
 | Jobs | `lib/jobs.ts`, `lib/store.ts` | `POST /api/jobs` creates a job and returns signed upload URLs; the browser uploads the photos; `POST /api/jobs/:id/start` renders; `GET /api/jobs/:id` reports progress and the video links. Stored in Supabase, or on disk when Supabase isn't configured. |
 
 Timing: the slideshow lasts as long as the voice, and the photos share that time evenly. The 3.2 s end card comes after it; when the voice is a little too long for 30 s, the pause after it and the end card shrink (down to 2 s) first. The app warns when the video would be over 30 s, because alo.bg accepts uploads only up to 30 s.
@@ -112,4 +136,4 @@ Timing: the slideshow lasts as long as the voice, and the photos share that time
 
 ## Not built yet (from the brief's "Later" list)
 
-Import from imot.bg and other sites, floor plans (blocked by Cloudflare: needs the agent's browser, e.g. a bookmarklet), a 16:9 version, Bulgarian and English in one go, bulk generation, payments and credits.
+Import from imot.bg and other sites, floor plans (blocked by Cloudflare: needs the agent's browser, e.g. a bookmarklet), a 16:9 version, Bulgarian and English in one go, bulk generation, packs of videos paid once (credits).
