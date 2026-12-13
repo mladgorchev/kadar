@@ -16,7 +16,8 @@ const VOICE_DELAY = 0.4; // voice starts after the first frame settles
 const MAX_TOTAL = 30; // alo.bg accepts uploaded videos up to 30 s
 const MIN_PER_PHOTO = 2.2;
 
-export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME || "Ogledom";
+export { APP_NAME } from "./brand";
+import { madeWith } from "./brand";
 
 /** Bundled fonts (DejaVu plus the brand heading fonts in lib/fonts.ts, all with Cyrillic), so text looks the same locally and on Vercel. */
 const FONTS_DIR = process.env.FONTS_DIR || path.join(/*turbopackIgnore: true*/ process.cwd(), "fonts");
@@ -214,7 +215,7 @@ function overlays(req: RenderRequest, pl: Plan): Overlay[] {
     { start: endFrom, end: endUntil, text: req.agency.phone, y: hy(nameY + 255, hs(96)), size: hs(96), ...head, color: st.onEnd },
   ];
   if (req.showTag) {
-    o.push({ start: endFrom, end: endUntil, text: req.lang === "bg" ? `Създадено с ${APP_NAME}` : `Made with ${APP_NAME}`, y: H - 260, size: 36, opacity: 0.75, color: st.onEnd });
+    o.push({ start: endFrom, end: endUntil, text: madeWith(req.lang), y: H - 260, size: 36, opacity: 0.75, color: st.onEnd });
   }
   return o;
 }

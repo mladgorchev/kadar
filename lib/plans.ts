@@ -85,7 +85,7 @@ export function limitMessage(plan: Plan, usage: Usage): string {
     : `Използвахте ${usage.limit}-те имота за този месец. Нови имоти отново от ${when}, или изберете по-голям план в „План и плащане“.`;
 }
 
-/** The "Създадено с Ogledom" tag: always on free videos, never on paid ones; the owner's follow SHOW_TAG. */
+/** The "Създадено с Огледом" tag: always on free videos, never on paid ones; the owner's follow SHOW_TAG. */
 export function showTagFor(plan: Plan): boolean {
   if (plan === "free") return true;
   if (plan === "unlimited") return process.env.SHOW_TAG !== "false";

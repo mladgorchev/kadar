@@ -3,8 +3,9 @@
 import { use, useEffect, useState } from "react";
 import { AuthFrame } from "@/components/AuthFrame";
 import { apiFetch, browserSupabase, loginUrl, WS_KEY } from "@/lib/client-auth";
+import { APP_NAME } from "@/lib/brand";
 
-const APP = process.env.NEXT_PUBLIC_APP_NAME || "Ogledom";
+const APP = APP_NAME;
 
 interface InviteInfo {
   valid: boolean;

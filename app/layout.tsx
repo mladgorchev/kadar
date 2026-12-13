@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { Onest } from "next/font/google";
 import "./globals.css";
+import { APP_NAME } from "@/lib/brand";
 
 const onest = Onest({ subsets: ["latin", "cyrillic"], display: "swap", variable: "--font" });
 
-const APP = process.env.NEXT_PUBLIC_APP_NAME || "Ogledom";
+const APP = APP_NAME;
 
 export const metadata: Metadata = {
   title: `${APP} – видео за обявата за минута`,

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import "../admin.css";
+import { APP_NAME } from "@/lib/brand";
 
-const APP = process.env.NEXT_PUBLIC_APP_NAME || "Ogledom";
+const APP = APP_NAME;
 
 export const metadata: Metadata = {
   title: `Създай видео – ${APP}`,

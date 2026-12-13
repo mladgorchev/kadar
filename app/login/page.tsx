@@ -4,8 +4,9 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AuthFrame } from "@/components/AuthFrame";
 import { accountsOn, authMessage, browserSupabase, safeNext } from "@/lib/client-auth";
+import { APP_NAME } from "@/lib/brand";
 
-const APP = process.env.NEXT_PUBLIC_APP_NAME || "Ogledom";
+const APP = APP_NAME;
 // Sign-in with a code sent by email. Needs working email sending in Supabase (custom SMTP), so it is off until
 // NEXT_PUBLIC_EMAIL_CODE_LOGIN=true; then it is the main way in and the password is the fallback.
 const CODE_LOGIN = process.env.NEXT_PUBLIC_EMAIL_CODE_LOGIN === "true";

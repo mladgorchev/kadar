@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { Logo } from "@/components/Logo";
 import "./landing.css";
+import { APP_NAME } from "@/lib/brand";
 
-const APP = process.env.NEXT_PUBLIC_APP_NAME || "Ogledom";
+const APP = APP_NAME;
 // Contact details and the sample video come from env vars, so they can change without code.
 const EMAIL = process.env.CONTACT_EMAIL?.trim() ?? "";
 const PHONE = process.env.CONTACT_PHONE?.trim() ?? "";

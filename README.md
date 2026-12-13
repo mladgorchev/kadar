@@ -36,7 +36,8 @@ Both have free plans that are enough for testing with the first agents. Total se
    | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | for paid plans: see "Payments (Stripe)" below (optional: without them the plan page shows the plans and "Пишете ни") |
    | `SITE_URL` | the site's address, e.g. `https://ogledom.bg`, for Stripe's return links (optional; default: the address the request came to) |
    | `NEXT_PUBLIC_CONTACT_EMAIL` | the "Пишете ни" link for large agencies on the plan page (optional) |
-   | `NEXT_PUBLIC_APP_NAME` | the app's name (optional) |
+   | `NEXT_PUBLIC_APP_NAME` | the app's name (optional; default Огледом, in Cyrillic so it reads as „оглед“ and not as the English "ogle") |
+   | `NEXT_PUBLIC_APP_DOMAIN` | the site's domain, e.g. `ogledom.bg`: free English videos end with it instead of "Made with Огледом" (optional) |
    | `CONTACT_EMAIL`, `CONTACT_PHONE`, `DEMO_VIDEO_URL` | for the home page (optional) |
 
 3. Click **Deploy**. Every push to `main` deploys again automatically. After changing environment variables, redeploy (Deployments → ⋯ → Redeploy).

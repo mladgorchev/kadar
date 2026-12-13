@@ -26,8 +26,8 @@ async function main() {
     const productId = `ogledom_${plan}`;
     const product = await getOrNull<{ id: string }>(`products/${productId}`);
     const productFields = {
-      name: `Ogledom ${p.label}`,
-      description: `До ${p.limit} имота на месец, видеа без надпис „Създадено с Ogledom“.`,
+      name: `Огледом ${p.label}`,
+      description: `До ${p.limit} имота на месец, видеа без надпис „Създадено с Огледом“.`,
       metadata: { plan, limit: String(p.limit) },
     };
     if (!product) await stripe("POST", "products", { id: productId, ...productFields });
@@ -79,7 +79,7 @@ async function main() {
 
   // Customer portal: card, invoices, company details, change plan, cancel at the end of the month.
   const portal = {
-    business_profile: { headline: "Ogledom: план и плащане" },
+    business_profile: { headline: "Огледом: план и плащане" },
     features: {
       customer_update: { enabled: true, allowed_updates: ["name", "email", "address", "tax_id"] },
       invoice_history: { enabled: true },

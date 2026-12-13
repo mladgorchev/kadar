@@ -3,10 +3,11 @@
 import type { VideoStyle } from "@/lib/style";
 
 import type { BrandFont } from "@/lib/fonts";
+import { APP_NAME } from "@/lib/brand";
 
 /** Helpers and types shared by the app's screens (properties, property page, brand). */
 
-export const APP = process.env.NEXT_PUBLIC_APP_NAME || "Ogledom";
+export const APP = APP_NAME;
 export const MAX_VIDEO_PHOTOS = 15; // a video uses up to this many photos, cover first
 export const MAX_PROPERTY_PHOTOS = 30;
 const MAX_SIDE = 2400;
