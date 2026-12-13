@@ -131,7 +131,7 @@ Timing: the slideshow lasts as long as the voice, and the photos share that time
 
 - **Voice:** compare Google, Azure and ElevenLabs Bulgarian voices on 3–4 real scripts. This is open question 1 in the brief. Google and ElevenLabs give exact subtitle timing. Azure needs the Speech SDK's word-boundary events to get the same.
 - **Music:** put 3–5 royalty-free tracks in `public/music/`. The generated pad is only a placeholder.
-- **App name:** Ogledom by default. `NEXT_PUBLIC_APP_NAME` overrides it; it appears in the UI and in the "Създадено с …" end-card tag. `SHOW_TAG=false` removes the tag.
+- **App name:** Огледом by default (Cyrillic on purpose). `NEXT_PUBLIC_APP_NAME` overrides it; it appears in the UI and in the "Създадено с …" end-card tag. `SHOW_TAG=false` removes the tag.
 - **Listing import:** only use it for listings of the agency the video is for. The photos belong to the agency or its photographer.
 - **Portal instructions:** check the attach-video steps on `app/app/PropertyPage.tsx` against the current alo.bg and imot.bg listing editors. They are written from the brief, not from the portals' own help pages.
 
