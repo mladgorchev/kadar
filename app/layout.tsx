@@ -2,17 +2,23 @@ import type { Metadata, Viewport } from "next";
 import { Onest } from "next/font/google";
 import "./globals.css";
 import { APP_NAME } from "@/lib/brand";
+import { SITE, SITE_DESCRIPTION } from "@/lib/seo";
 
 const onest = Onest({ subsets: ["latin", "cyrillic"], display: "swap", variable: "--font" });
 
 const APP = APP_NAME;
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
   title: `${APP} – видео за обявата за минута`,
-  description: "Качете снимките на имота и получете кратко видео с глас и субтитри за imot.bg, alo.bg и социалните мрежи.",
+  description: SITE_DESCRIPTION,
+  applicationName: APP,
+  openGraph: { siteName: APP, locale: "bg_BG", type: "website" },
+  twitter: { card: "summary_large_image" },
+  formatDetection: { telephone: false },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0e3b2c" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

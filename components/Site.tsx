@@ -1,4 +1,5 @@
 import { Logo } from "./Logo";
+import { HeaderAccount } from "./HeaderAccount";
 import { APP_NAME } from "@/lib/brand";
 
 /** Where "Опитайте безплатно" goes: sign-up with accounts, else straight to the app. */
@@ -17,10 +18,7 @@ export function SiteHeader({ active }: { active?: "home" | "prices" | "blog" }) 
           <a href="/ceni" className={active === "prices" ? "on" : ""}>Цени</a>
           <a href="/blog" className={active === "blog" ? "on" : ""}>Блог</a>
         </nav>
-        <div className="sx-header-actions">
-          <a className="sx-link" href={LOGIN_URL}>Вход</a>
-          <a className="btn cta sx-btn" href={SIGNUP_URL}>Опитайте безплатно</a>
-        </div>
+        <HeaderAccount loginUrl={LOGIN_URL} signupUrl={SIGNUP_URL} />
       </div>
     </header>
   );

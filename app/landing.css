@@ -37,13 +37,19 @@
 .sx-header-actions { margin-left: auto; display: flex; align-items: center; gap: 14px; }
 .sx-link { font-weight: 600; text-decoration: none; color: var(--sx-ink); }
 .sx-link:hover { color: var(--green); }
-.sx .sx-btn { min-height: 44px; padding: 0 18px; }
+.sx .sx-btn { min-height: 44px; padding: 0 18px; white-space: nowrap; }
 @media (max-width: 820px) {
   .sx-nav { display: none; }
   .sx-header-inner { padding: 10px 16px; }
   .sx .sx-btn { min-height: 40px; padding: 0 14px; font-size: 0.92rem; }
 }
 @media (max-width: 420px) { .sx-link { display: none; } }
+@media (max-width: 360px) { .sx .sx-btn { padding: 0 10px; font-size: 0.85rem; white-space: normal; text-align: center; line-height: 1.15; } .sx-header-actions { gap: 8px; } }
+.sx-user { display: flex; align-items: center; gap: 10px; min-width: 0; text-decoration: none; color: var(--sx-ink); font-weight: 600; }
+.sx-user:hover .sx-user-name { color: var(--green); }
+.sx-user-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sx-avatar { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--navy); color: #fff; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.02em; }
+@media (max-width: 720px) { .sx-user-name { display: none; } }
 
 /* ---------- Hero ---------- */
 .sx-hero { padding: 56px 0 40px; }

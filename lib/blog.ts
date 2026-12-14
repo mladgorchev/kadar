@@ -18,6 +18,7 @@ export interface Post {
   date: string;
   html: string;
   minutes: number;
+  words: number;
 }
 
 const DIR = path.join(/*turbopackIgnore: true*/ process.cwd(), "content", "blog");
@@ -93,6 +94,7 @@ function parse(slug: string, raw: string): Post {
     date: meta.date || "",
     html: markdown(body),
     minutes: Math.max(1, Math.round(words / 200)),
+    words,
   };
 }
 

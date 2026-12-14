@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import "./landing.css";
 import { APP_NAME } from "@/lib/brand";
 import { PLAN_CARDS } from "@/lib/plan-cards";
-import { FREE_START } from "@/lib/plans";
+import { FREE_START, PROPERTY_VIDEOS_CAP, PROPERTY_VIDEOS_DAYS } from "@/lib/plans";
+import { faqPage, JsonLd, organization, pageMeta, SITE, SITE_DESCRIPTION, software, webPage, website } from "@/lib/seo";
 import { Arrow, CONTACT_EMAIL, SIGNUP_URL, SiteFooter, SiteHeader } from "@/components/Site";
 
 const APP = APP_NAME;
@@ -10,11 +11,12 @@ const APP = APP_NAME;
 const PHONE = process.env.CONTACT_PHONE?.trim() ?? "";
 const DEMO = process.env.DEMO_VIDEO_URL?.trim() ?? "";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: `${APP} – видео за всяка обява за имот`,
-  description:
-    "Кратко вертикално видео за обявата: истинските снимки, глас на български, субтитри, цена и Вашето лого. За alo.bg, imot.bg, Facebook, Instagram и TikTok.",
-};
+  description: SITE_DESCRIPTION,
+  path: "/",
+  shareTitle: `${APP}: видео за всяка обява за имот за минута`,
+});
 
 const tel = PHONE.replace(/[^\d+]/g, "");
 const viberNumber = tel.startsWith("+") ? tel : tel.startsWith("0") ? `+359${tel.slice(1)}` : tel;
@@ -65,12 +67,13 @@ const FAQ = [
   { q: "Какво ми трябва?", a: "Линк към обява в alo.bg, или снимките на имота и основните данни. Нищо не се инсталира: работи в браузъра и на телефона." },
   { q: "Къде мога да го използвам?", a: "Видеото е вертикално (9:16), около 20–30 секунди: за обявата в alo.bg и imot.bg, Reels, TikTok, Stories и Viber." },
   { q: "Променяте ли снимките?", a: "Не. Използваме само реалните снимки на имота, без генерирани или „подобрени“ кадри." },
-  { q: "Мога ли да направя няколко видеа за един имот?", a: "Да, колкото искате, и те не се броят отново: например с други снимки или на английски." },
+  { q: "Мога ли да направя няколко видеа за един имот?", a: `Да, до ${PROPERTY_VIDEOS_CAP} за ${PROPERTY_VIDEOS_DAYS} дни, и те не се броят отново: например с нова цена, по-добри снимки или на английски.` },
 ];
 
 export default function Landing() {
   return (
     <div className="sx">
+      <JsonLd graph={[organization(), website(), software(), { ...webPage("/", `${APP} – видео за всяка обява за имот`, SITE_DESCRIPTION), about: { "@id": `${SITE}/#software` } }, faqPage(`${SITE}/`, FAQ)]} />
       <SiteHeader active="home" />
 
       <main>

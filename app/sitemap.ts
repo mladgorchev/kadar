@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getPosts } from "@/lib/blog";
 
-const SITE = (process.env.SITE_URL || "https://ogledom.bg").replace(/\/$/, "");
+import { SITE } from "@/lib/seo";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const posts = await getPosts();

@@ -6,6 +6,7 @@ import { APP_NAME } from "@/lib/brand";
 import { dateBg, getPost, getPosts } from "@/lib/blog";
 import { FREE_START } from "@/lib/plans";
 import { SIGNUP_URL, SiteFooter, SiteHeader } from "@/components/Site";
+import { breadcrumbs, IDS, JsonLd, organization, pageMeta, SITE, website } from "@/lib/seo";
 
 export const dynamicParams = false;
 
@@ -16,11 +17,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const post = await getPost((await params).slug);
   if (!post) return {};
-  return {
-    title: `${post.title} – ${APP_NAME}`,
-    description: post.description,
-    openGraph: { title: post.title, description: post.description, type: "article", publishedTime: post.date },
-  };
+  return pageMeta({ title: `${post.title} – ${APP_NAME}`, description: post.description, path: `/blog/${post.slug}`, type: "article", published: post.date, shareTitle: post.title });
 }
 
 export default async function PostPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -28,6 +25,30 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   if (!post) notFound();
   return (
     <div className="sx">
+      <JsonLd
+        graph={[
+          organization(),
+          website(),
+          {
+            "@type": "BlogPosting",
+            "@id": `${SITE}/blog/${post.slug}#article`,
+            headline: post.title,
+            description: post.description,
+            datePublished: post.date,
+            dateModified: post.date,
+            inLanguage: "bg",
+            url: `${SITE}/blog/${post.slug}`,
+            mainEntityOfPage: `${SITE}/blog/${post.slug}`,
+            image: `${SITE}/blog/${post.slug}/opengraph-image`,
+            wordCount: post.words,
+            timeRequired: `PT${post.minutes}M`,
+            author: { "@id": IDS.org },
+            publisher: { "@id": IDS.org },
+            isPartOf: { "@id": `${SITE}/blog#webpage` },
+          },
+          breadcrumbs([{ name: APP_NAME, path: "/" }, { name: "Блог", path: "/blog" }, { name: post.title, path: `/blog/${post.slug}` }]),
+        ]}
+      />
       <SiteHeader active="blog" />
       <main>
         <article className="bl-article">

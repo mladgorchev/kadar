@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const SITE = (process.env.SITE_URL || "https://ogledom.bg").replace(/\/$/, "");
+import { SITE } from "@/lib/seo";
 
 /** The app, sign-in and the API stay out of search results. */
 export default function robots(): MetadataRoute.Robots {

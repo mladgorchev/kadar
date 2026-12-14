@@ -4,11 +4,10 @@ import { APP_NAME } from "@/lib/brand";
 import { PLAN_CARDS, PRICE_FAQ } from "@/lib/plan-cards";
 import { FREE_START, PAID_PLANS, PROPERTY_VIDEOS_CAP, PROPERTY_VIDEOS_DAYS } from "@/lib/plans";
 import { CONTACT_EMAIL, SIGNUP_URL, SiteFooter, SiteHeader } from "@/components/Site";
+import { breadcrumbs, faqPage, JsonLd, organization, pageMeta, SITE, software, webPage, website } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: `Цени – ${APP_NAME}`,
-  description: `Видео за обявите Ви: ${FREE_START} имота безплатно, после от €${PAID_PLANS.agent.priceEur} на месец. Плащате за имотите, не за видеата.`,
-};
+const DESCRIPTION = `Видео за обявите Ви: ${FREE_START} имота безплатно, после от €${PAID_PLANS.agent.priceEur} на месец. Плащате за имотите, не за видеата.`;
+export const metadata: Metadata = pageMeta({ title: `Цени – ${APP_NAME}`, description: DESCRIPTION, path: "/ceni", shareTitle: `Цени на ${APP_NAME}` });
 
 // After signing up, paid plans open the plan page in the app.
 const planUrl = SIGNUP_URL.includes("next=") ? SIGNUP_URL.replace("next=/app", `next=${encodeURIComponent("/app?view=plan")}`) : "/app?view=plan";
@@ -30,6 +29,16 @@ const ROWS: { label: string; free: string; agent: string; agency: string }[] = [
 export default function Prices() {
   return (
     <div className="sx">
+      <JsonLd
+        graph={[
+          organization(),
+          website(),
+          software(),
+          { ...webPage("/ceni", `Цени – ${APP_NAME}`, DESCRIPTION), about: { "@id": `${SITE}/#software` } },
+          faqPage(`${SITE}/ceni`, PRICE_FAQ),
+          breadcrumbs([{ name: APP_NAME, path: "/" }, { name: "Цени", path: "/ceni" }]),
+        ]}
+      />
       <SiteHeader active="prices" />
       <main>
         <section className="sx-page-head">
