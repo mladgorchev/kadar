@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/AdminShell";
+import { BannerCard } from "./BannerCard";
 import { VideoPreview } from "./controls";
 import { BRAND_FONTS } from "@/lib/fonts";
 import { formatPrice } from "@/lib/format";
@@ -610,6 +611,8 @@ export function PropertyPage(props: {
               </table>
             )}
           </section>
+
+          <BannerCard form={form} photos={photos} brand={brand} counted={counted} tag={props.usage?.free === true} />
 
           <div className="row end">
             <button type="button" className="critical-soft" onClick={deleteProperty}>Изтрий имота</button>

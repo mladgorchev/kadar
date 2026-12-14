@@ -676,3 +676,13 @@ details.howto[open] summary { margin-bottom: 4px; }
 
 /* Fields that can't change any more (the place of a property with a video) */
 .adm input:disabled, .adm textarea:disabled { color: #6b716e; background: var(--hover); cursor: not-allowed; }
+
+/* ---------- Banner (Продаден, Отдаден, Намалена цена) ---------- */
+.banner-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 24px; align-items: start; }
+.banner-field > span { display: block; font-size: 13px; color: var(--ink-2); font-weight: 500; margin-bottom: 5px; }
+.banner-grid .seg { flex-wrap: wrap; }
+.banner-preview { background: #f1f2f1; border-radius: 12px; padding: 12px; display: flex; justify-content: center; }
+.banner-preview canvas { width: 100%; height: auto; border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14); display: block; }
+.banner-preview.story canvas { max-width: 220px; }
+.adm .warn-text { color: var(--crit-ink); }
+@media (max-width: 700px) { .banner-grid { grid-template-columns: minmax(0, 1fr); } .banner-preview { order: -1; } .banner-preview canvas { max-width: 320px; } }

@@ -1,0 +1,224 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { madeWith } from "@/lib/brand";
+import {
+  BANNER_FORMATS,
+  BANNER_KINDS,
+  BANNER_LAYOUTS,
+  bannerCaption,
+  bannerFileName,
+  type BannerFormat,
+  type BannerKind,
+  type BannerLayout,
+  drawBanner,
+  loadImage,
+} from "@/lib/banner";
+import { BRAND_FONTS } from "@/lib/fonts";
+import { type AgencyState, type PropertyForm, titleOf } from "./shared";
+
+/** The agency's video font as a page font ("banner-<key>"), loaded once. Falls back to the page font. */
+const loadedFonts = new Map<string, Promise<string>>();
+function brandFontFamily(key: keyof typeof BRAND_FONTS): Promise<string> {
+  let p = loadedFonts.get(key);
+  if (!p) {
+    const family = `banner-${key}`;
+    const face = new FontFace(family, `url(/api/fonts/${BRAND_FONTS[key].file}) format("truetype")`, { weight: "100 900" });
+    p = face
+      .load()
+      .then((f) => {
+        document.fonts.add(f);
+        return family;
+      })
+      .catch(() => getComputedStyle(document.body).fontFamily);
+    loadedFonts.set(key, p);
+  }
+  return p;
+}
+
+const num = (s: string) => {
+  const n = Number(s.replace(/\s/g, "").replace(",", "."));
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+
+/**
+ * Banners for a property that has a video: Продаден, Отдаден, Намалена цена. Drawn in the browser
+ * (lib/banner.ts) from the property's photos and the brand; the preview is the downloaded file.
+ */
+export function BannerCard(props: {
+  form: PropertyForm;
+  photos: { name: string; url: string | null }[];
+  brand: AgencyState;
+  /** Banners are for properties that already count (have a video). */
+  counted: boolean;
+  /** Free plan: the banner carries the "Създадено с …" line, like free videos. */
+  tag: boolean;
+}) {
+  const { form, brand } = props;
+  const [kind, setKind] = useState<BannerKind>("sold");
+  const [layout, setLayout] = useState<BannerLayout>("photo");
+  const [format, setFormat] = useState<BannerFormat>("post");
+  const [oldPrice, setOldPrice] = useState("");
+  const [newPrice, setNewPrice] = useState(form.priceEur);
+  const [images, setImages] = useState<{ photos: HTMLImageElement[]; logo: HTMLImageElement | null } | null>(null);
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const canvas = useRef<HTMLCanvasElement>(null);
+
+  // The first four photos and the logo, loaded once per change.
+  const urls = props.photos.slice(0, 4).map((p) => p.url).filter((u): u is string => !!u);
+  const urlKey = JSON.stringify([urls.map((u) => u.split("?")[0]), brand.logoDataUrl?.length]);
+  useEffect(() => {
+    if (!props.counted) return;
+    let live = true;
+    (async () => {
+      const photos = (await Promise.all(urls.map(loadImage))).filter((i): i is HTMLImageElement => !!i);
+      const logo = brand.logoDataUrl ? await loadImage(brand.logoDataUrl) : null;
+      if (live) setImages({ photos, logo });
+    })();
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlKey, props.counted]);
+
+  const title = form.title.trim() || titleOf(form) || "Имот";
+  const place = [form.neighbourhood.trim(), form.city.trim()].filter(Boolean).join(", ");
+  const size = num(form.sizeM2);
+  const facts = [size ? `${Math.round(size * 10) / 10} м²` : "", form.rooms.trim(), form.floor.trim() ? `ет. ${form.floor.trim()}` : ""].filter(Boolean);
+  const oldP = num(oldPrice);
+  const newP = num(newPrice);
+  const priceProblem = kind === "reduced" && (!newP ? "Въведете новата цена." : oldP && oldP <= newP ? "Старата цена трябва да е по-висока от новата." : "");
+
+  // Draw whenever anything changes.
+  useEffect(() => {
+    if (!images || !canvas.current) return;
+    let live = true;
+    (async () => {
+      const key = brand.font in BRAND_FONTS ? brand.font : "default";
+      const f = BRAND_FONTS[key];
+      const head = await brandFontFamily(key);
+      const body = getComputedStyle(document.body).fontFamily;
+      await Promise.all([document.fonts.load(`600 30px ${body}`), document.fonts.load(`500 30px ${body}`)]).catch(() => {});
+      if (!live || !canvas.current) return;
+      try {
+        drawBanner(canvas.current, {
+          kind,
+          layout,
+          format,
+          title,
+          type: form.type,
+          place,
+          facts,
+          oldPrice: oldP,
+          newPrice: newP,
+          photos: images.photos,
+          logo: images.logo,
+          agencyName: brand.name,
+          phone: brand.phone,
+          brandColor: brand.brandColor,
+          accentColor: brand.accentColor,
+          headFont: head,
+          headWeight: f.bold ? 700 : 400,
+          bodyFont: body,
+          tag: props.tag ? madeWith("bg") : null,
+        });
+        setError("");
+      } catch (e) {
+        setError((e as Error).message);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [images, kind, layout, format, title, form.type, place, facts.join("|"), oldP, newP, brand.name, brand.phone, brand.brandColor, brand.accentColor, brand.font, props.tag]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const download = () => {
+    if (!canvas.current || priceProblem) return;
+    canvas.current.toBlob(
+      (blob) => {
+        if (!blob) return setError("Банерът не можа да се запази. Опитайте отново.");
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = bannerFileName(kind, title);
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      },
+      "image/jpeg",
+      0.92,
+    );
+  };
+  const caption = bannerCaption(kind, { title, place, facts, oldPrice: oldP, newPrice: newP, phone: brand.phone, agencyName: brand.name });
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(caption);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setError("Текстът не можа да се копира.");
+    }
+  };
+
+  return (
+    <section className="card" id="banner">
+      <div className="card-head">
+        <h2>Банер</h2>
+        <span className="muted">Продаден, отдаден, нова цена</span>
+      </div>
+      {!props.counted ? (
+        <p className="field-hint">Банерите са за имоти с видео: направете първо видео, после покажете, когато имотът е продаден, отдаден или с нова цена.</p>
+      ) : (
+        <div className="banner-grid">
+          <div className="stack">
+            <div className="seg" role="group" aria-label="Вид">
+              {BANNER_KINDS.map((k) => (
+                <button key={k.key} type="button" className={kind === k.key ? "on" : ""} aria-pressed={kind === k.key} onClick={() => setKind(k.key)}>{k.label}</button>
+              ))}
+            </div>
+            {kind === "reduced" && (
+              <div className="grid">
+                <label>
+                  <span>Стара цена (EUR)</span>
+                  <input value={oldPrice} onChange={(e) => setOldPrice(e.target.value)} inputMode="decimal" placeholder="185000" />
+                </label>
+                <label>
+                  <span>Нова цена (EUR)</span>
+                  <input value={newPrice} onChange={(e) => setNewPrice(e.target.value)} inputMode="decimal" placeholder="168000" />
+                </label>
+              </div>
+            )}
+            <div className="banner-field">
+              <span>Изглед</span>
+              <div className="seg" role="group" aria-label="Изглед">
+                {BANNER_LAYOUTS.map((l) => (
+                  <button key={l.key} type="button" className={layout === l.key ? "on" : ""} aria-pressed={layout === l.key} onClick={() => setLayout(l.key)}>{l.label}</button>
+                ))}
+              </div>
+            </div>
+            <div className="banner-field">
+              <span>Размер</span>
+              <div className="seg" role="group" aria-label="Размер">
+                {BANNER_FORMATS.map((f) => (
+                  <button key={f.key} type="button" className={format === f.key ? "on" : ""} aria-pressed={format === f.key} onClick={() => setFormat(f.key)}>{f.label}</button>
+                ))}
+              </div>
+            </div>
+            {priceProblem && <p className="field-hint warn-text">{priceProblem}</p>}
+            {error && <p className="field-hint warn-text">{error}</p>}
+            <button type="button" className="primary" onClick={download} disabled={!images || !!priceProblem}>Изтегли банера</button>
+            <label>
+              <span>Текст за публикацията</span>
+              <textarea value={caption} readOnly rows={5} />
+            </label>
+            <button type="button" onClick={copy}>{copied ? "Копирано" : "Копирай текста"}</button>
+            {!brand.phone.trim() && <p className="field-hint">Добавете телефон в марката, за да се вижда на банера.</p>}
+            <p className="field-hint">Цветовете, шрифтът, логото и телефонът са от {brand.name.trim() ? `марката „${brand.name.trim()}“` : "марката"}. Снимките са първите от имота.</p>
+          </div>
+          <div className={`banner-preview ${format}`}>
+            {images ? <canvas ref={canvas} aria-label="Преглед на банера" /> : <p className="muted">Зареждаме снимките…</p>}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
