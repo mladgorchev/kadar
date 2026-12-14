@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/AdminShell";
 import { apiFetch } from "@/lib/client-auth";
 import { APP_NAME } from "@/lib/brand";
 import { PAID_PLANS } from "@/lib/plans";
+import { PLAN_CARDS, type PlanCard } from "@/lib/plan-cards";
 import { dayBg, usageLine, type PlanUsage } from "./shared";
 
 export interface BillingView {
@@ -24,20 +25,8 @@ export interface PlanInfo {
 
 const CONTACT = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "";
 
-interface Card {
-  key: "free" | "agent" | "agency" | "large";
-  name: string;
-  price: string;
-  per: string;
-  points: string[];
-}
-
-const CARDS: Card[] = [
-  { key: "free", name: "Безплатен", price: "€0", per: "", points: ["3 имота за начало", "после 1 нов имот на месец", `надпис „Създадено с ${APP_NAME}“ в края`] },
-  { key: "agent", name: PAID_PLANS.agent.label, price: `€${PAID_PLANS.agent.priceEur}`, per: "на месец", points: [`до ${PAID_PLANS.agent.limit} нови имота на месец`, "без надпис", "видеа на български и английски"] },
-  { key: "agency", name: PAID_PLANS.agency.label, price: `€${PAID_PLANS.agency.priceEur}`, per: "на месец", points: [`до ${PAID_PLANS.agency.limit} нови имота на месец`, "без надпис", "марки на няколко агенции и екип"] },
-  { key: "large", name: "Голяма агенция", price: "от €99", per: "на месец", points: ["200 и повече имота на месец", "по договаряне"] },
-];
+type Card = PlanCard;
+const CARDS = PLAN_CARDS;
 
 /** План и плащане: the current plan and its usage, the plans, and Stripe's pages for paying and invoices. */
 export function Plan(props: { info: PlanInfo | null; onRefresh: () => Promise<void> | void }) {

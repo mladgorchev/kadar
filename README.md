@@ -38,7 +38,7 @@ Both have free plans that are enough for testing with the first agents. Total se
    | `NEXT_PUBLIC_CONTACT_EMAIL` | the "Пишете ни" link for large agencies on the plan page (optional) |
    | `NEXT_PUBLIC_APP_NAME` | the app's name (optional; default Огледом, in Cyrillic so it reads as „оглед“ and not as the English "ogle") |
    | `NEXT_PUBLIC_APP_DOMAIN` | the site's domain, e.g. `ogledom.bg`: free English videos end with it instead of "Made with Огледом" (optional) |
-   | `CONTACT_EMAIL`, `CONTACT_PHONE`, `DEMO_VIDEO_URL` | for the home page (optional) |
+   | `CONTACT_EMAIL`, `CONTACT_PHONE`, `DEMO_VIDEO_URL` | for the public pages (optional): the email in the footer and the "Пишете ни" button, a Viber button, and a real sample video in the phone on the home page |
 
 3. Click **Deploy**. Every push to `main` deploys again automatically. After changing environment variables, redeploy (Deployments → ⋯ → Redeploy).
 
@@ -109,7 +109,9 @@ To check the renderer without the UI, run `npm run test:render`. It uses `data/s
 
 | Step | File | Notes |
 |---|---|---|
-| Home page | `app/page.tsx`, `app/landing.css` | One page for agents: what it does, how it works, FAQ, contact. Contact buttons come from `CONTACT_EMAIL` and `CONTACT_PHONE` (also used for Viber); the phone shows `DEMO_VIDEO_URL` if set, otherwise an illustration of a video frame. The app itself is at `/app`. |
+| Home page | `app/page.tsx`, `app/landing.css`, `components/Site.tsx` | For brokers and agencies: the outcome heading, the phone with a sample video (`DEMO_VIDEO_URL`, else an illustration), where the video can go, cards for brokers / agencies / social media, how it works, short prices, FAQ. `Site.tsx` has the header and footer shared by all public pages. The app itself is at `/app`. |
+| Prices | `app/ceni/page.tsx`, `lib/plan-cards.ts` | `/ceni`: plan cards, a comparison table and price questions. The plan cards and their wording live in `lib/plan-cards.ts`, shared with the app's „План и плащане“ view; limits and prices come from `lib/plans.ts`. |
+| Blog | `lib/blog.ts`, `content/blog/*.md`, `app/blog/` | `/blog` and `/blog/<slug>`. To add a post, add a markdown file to `content/blog/` (the file name is the address) starting with `title`, `description` and `date` (YYYY-MM-DD) between `---` lines; a post with a future date stays hidden until that day's next deploy. The converter handles headings, lists, quotes, bold, italic and links. `app/sitemap.ts` lists the pages and posts and `app/robots.ts` keeps `/app`, `/api`, `/login` and invites out of search. |
 | Import from a listing link | `lib/listing-import.ts`, `POST /api/import`, `GET /api/import/photo` | alo.bg only. Reads the listing's facts table, description and full-size photos (in page order). Photos pass through `/api/import/photo`, which only fetches `www.alo.bg/user_files/…_big.jpg`, so the browser can resize them like its own uploads. imot.bg is behind Cloudflare and blocks server requests, so the app tells the agent to fill in the form instead. |
 | Properties (Имоти) | `lib/properties.ts`, `/api/properties…`, `app/app/Properties.tsx`, `app/app/PropertyPage.tsx` | The main record. A property is made from a listing link (details and photos filled in) or by hand, and holds its details, voice text, photos (up to 30; a video uses the first 15) and its videos (`jobs.property_id`). Details save automatically. "Ново видео" saves the latest edits, copies the photos into a new job and renders it; one property can have any number of videos. The list shows each property with its cover, price and video count; `?p=<id>` opens one. |
 | Photos, reorder, cover | `app/app/PropertyPage.tsx`, `app/app/shared.ts` | Photos are downscaled to 2400 px and re-encoded as JPEG in the browser. That keeps mobile uploads small and fixes EXIF rotation. They upload straight to Storage with signed URLs. |
