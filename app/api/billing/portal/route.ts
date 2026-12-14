@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { canManage, requireCtx } from "@/lib/auth";
-import { getBilling, portalConfiguration } from "@/lib/billing";
+import { getBilling, knownCustomer, portalConfiguration } from "@/lib/billing";
 import { billingEnabled, stripe } from "@/lib/stripe";
 
 export const runtime = "nodejs";
@@ -13,7 +13,7 @@ export async function POST(req: Request) {
   if (!billingEnabled()) return NextResponse.json({ error: "Плащанията още не са включени." }, { status: 503 });
   try {
     const billing = await getBilling(ctx.workspaceId);
-    if (!billing?.stripe_customer_id) return NextResponse.json({ error: "Още нямате плащания." }, { status: 400 });
+    if (!billing?.stripe_customer_id || !(await knownCustomer(billing.stripe_customer_id))) return NextResponse.json({ error: "Още нямате плащания." }, { status: 400 });
     const site = (process.env.SITE_URL || new URL(req.url).origin).replace(/\/$/, "");
     const configuration = await portalConfiguration();
     const s = await stripe<{ url: string }>("POST", "billing_portal/sessions", {

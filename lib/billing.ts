@@ -1,7 +1,7 @@
 import type { Ctx } from "./auth";
 import { isPaidPlan, isPlan, mayMake, type Plan, type PlanState, PAID_PLANS, usageOf, type Usage } from "./plans";
 import { getStore } from "./store";
-import { stripe, type StripePrice, type StripeSubscription } from "./stripe";
+import { stripe, StripeError, type StripePrice, type StripeSubscription } from "./stripe";
 import { getAdmin } from "./supabase-admin";
 
 /** A workspace's plan and Stripe links, as stored (migration 0006). */
@@ -116,8 +116,22 @@ export async function syncSubscription(sub: StripeSubscription): Promise<{ works
 }
 
 /** The workspace's Stripe customer, made on first checkout and remembered. */
+/**
+ * Whether a saved customer still exists in the Stripe account and mode of the current key. A test-mode id is
+ * unknown to the live key (and the other way round), e.g. after switching the site from test to live.
+ */
+export async function knownCustomer(id: string): Promise<boolean> {
+  try {
+    const c = await stripe<{ deleted?: boolean }>("GET", `customers/${id}`);
+    return !c.deleted;
+  } catch (e) {
+    if (e instanceof StripeError && e.status === 404) return false;
+    throw e;
+  }
+}
+
 export async function customerFor(ctx: Ctx, billing: BillingRow): Promise<string> {
-  if (billing.stripe_customer_id) return billing.stripe_customer_id;
+  if (billing.stripe_customer_id && (await knownCustomer(billing.stripe_customer_id))) return billing.stripe_customer_id;
   const c = await stripe<{ id: string }>("POST", "customers", {
     email: ctx.email ?? undefined,
     name: billing.name || undefined,
