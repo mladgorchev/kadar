@@ -7,6 +7,7 @@ import { accountsOn, apiFetch, loginUrl, WS_KEY } from "@/lib/client-auth";
 interface Member {
   userId: string;
   email: string;
+  name: string | null;
   role: "owner" | "admin" | "member";
   you: boolean;
 }
@@ -18,6 +19,7 @@ interface Invite {
 }
 export interface WorkspaceInfo {
   email: string | null;
+  name?: string | null;
   workspace: { id: string; name: string; plan: string };
   workspaces: { id: string; name: string }[];
   role: "owner" | "admin" | "member";
@@ -108,7 +110,10 @@ export function Team(props: { info: WorkspaceInfo | null; onWorkspaceChanged: ()
     load();
   };
 
-  const initials = (e: string) => e.slice(0, 2).toUpperCase();
+  const initials = (s: string) => {
+    const words = s.includes("@") ? [] : s.split(/\s+/).filter(Boolean);
+    return (words.length > 1 ? words[0][0] + words[words.length - 1][0] : s.slice(0, 2)).toUpperCase();
+  };
 
   return (
     <>
@@ -125,10 +130,10 @@ export function Team(props: { info: WorkspaceInfo | null; onWorkspaceChanged: ()
               <div>
                 {members.map((m) => (
                   <div className="member" key={m.userId}>
-                    <span className="avatar light">{initials(m.email)}</span>
+                    <span className="avatar light">{initials(m.name || m.email)}</span>
                     <div className="member-info">
-                      <strong>{m.email}{m.you ? " (вие)" : ""}</strong>
-                      <span className="muted">{ROLE[m.role]}</span>
+                      <strong>{m.name || m.email}{m.you ? " (вие)" : ""}</strong>
+                      <span className="muted">{m.name ? `${m.email} · ` : ""}{ROLE[m.role]}</span>
                     </div>
                     {m.role !== "owner" && (m.you || (manage && !(m.role === "admin" && info.role !== "owner"))) && (
                       <button type="button" className="plain" onClick={() => remove(m)}>{m.you ? "Напусни" : "Премахни"}</button>

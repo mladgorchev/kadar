@@ -18,6 +18,8 @@ export type Role = "owner" | "admin" | "member";
 export interface Ctx {
   userId: string | null;
   email: string | null;
+  /** The person's name from their profile (Supabase user metadata full_name), if they gave one. */
+  name: string | null;
   workspaceId: string;
   workspaceName: string;
   role: Role;
@@ -25,6 +27,10 @@ export interface Ctx {
 }
 
 export const LOCAL_WORKSPACE = "local";
+
+/** A person's name as they entered it in Профил, or null. */
+export const personName = (meta: Record<string, unknown> | null | undefined): string | null =>
+  typeof meta?.full_name === "string" && meta.full_name.trim() ? meta.full_name.trim().slice(0, 80) : null;
 
 /** Accounts are on when the browser can talk to Supabase Auth and the server has the secret key. */
 export function accountsEnabled(): boolean {
@@ -87,7 +93,7 @@ export async function requireCtx(req: Request): Promise<Ctx | NextResponse> {
   if (!accountsEnabled()) {
     const denied = denyWithoutAccess(req);
     if (denied) return denied;
-    return { userId: null, email: null, workspaceId: LOCAL_WORKSPACE, workspaceName: "", role: "owner", plan: "unlimited" };
+    return { userId: null, email: null, name: null, workspaceId: LOCAL_WORKSPACE, workspaceName: "", role: "owner", plan: "unlimited" };
   }
   const user = await requireUser(req);
   if (user instanceof NextResponse) return user;
@@ -106,7 +112,7 @@ export async function requireCtx(req: Request): Promise<Ctx | NextResponse> {
     const wanted = req.headers.get("x-workspace-id");
     const ws = list.find((w) => w.id === wanted) ?? list[0];
     if (!ws) return fail(500, "Няма работно пространство.");
-    return { userId: user.id, email: user.email, workspaceId: ws.id, workspaceName: ws.name, role: ws.role, plan: ws.plan };
+    return { userId: user.id, email: user.email, name: personName(user.meta), workspaceId: ws.id, workspaceName: ws.name, role: ws.role, plan: ws.plan };
   } catch (e) {
     return fail(500, (e as Error).message);
   }

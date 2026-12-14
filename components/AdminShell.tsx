@@ -13,12 +13,13 @@ export interface ShellClient {
 
 export interface ShellWorkspace {
   email: string | null;
+  name?: string | null;
   workspace: { id: string; name: string; plan: string };
   workspaces: { id: string; name: string }[];
   usage: { kind: "start" | "month"; used: number; limit: number; resetsAt: string | null } | null;
 }
 
-export type NavKey = "properties" | "videos" | "brand" | "team" | "plan";
+export type NavKey = "properties" | "videos" | "brand" | "team" | "plan" | "profile";
 
 interface Props {
   app: string;
@@ -59,6 +60,7 @@ function Icon({ name }: { name: NavKey | "create" | "plus" | "menu" | "out" | "p
     plan: <path d="M3.5 6A1.5 1.5 0 0 1 5 4.5h10A1.5 1.5 0 0 1 16.5 6v8a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 14zM3.5 8.5h13M6.5 12.5h3" />,
     menu: <path d="M3.5 6h13M3.5 10h13M3.5 14h13" />,
     panel: <path d="M4.5 4h11A1.5 1.5 0 0 1 17 5.5v9a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5v-9A1.5 1.5 0 0 1 4.5 4zM8 4v12" />,
+    profile: <path d="M10 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4.5 16.5c.6-2.6 2.8-4.5 5.5-4.5s4.9 1.9 5.5 4.5" />,
     out: <path d="M8 4H5.5A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8M12 13l3-3-3-3M15 10H8" />,
   };
   return (
@@ -206,6 +208,7 @@ export function AdminShell(props: Props) {
                 <div className="popover" role="menu">
                   <div className="popover-head">
                     <strong>{wsName}</strong>
+                    {ws.name && <span>{ws.name}</span>}
                     {ws.email && <span className="muted">{ws.email}</span>}
                   </div>
                   {ws.workspaces.length > 1 && (
@@ -227,6 +230,9 @@ export function AdminShell(props: Props) {
                     </div>
                   )}
                   <div className="popover-section">
+                    <button type="button" role="menuitem" className="popover-item" onClick={() => nav("profile")}>
+                      <Icon name="profile" /> Профил
+                    </button>
                     <button type="button" role="menuitem" className="popover-item" onClick={() => nav("team")}>
                       <Icon name="team" /> Екип
                     </button>

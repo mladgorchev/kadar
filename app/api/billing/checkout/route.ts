@@ -42,6 +42,8 @@ export async function POST(req: Request) {
       allow_promotion_codes: true,
       billing_address_collection: "required",
       tax_id_collection: { enabled: true, required: "if_supported" },
+      // The legal name for the invoice (e.g. „Морски Имоти ЕООД“), which is often not the brand's name.
+      name_collection: { business: { enabled: true, optional: false } },
       customer_update: { name: "auto", address: "auto" },
       locale: "bg",
       success_url: `${site}/app?view=plan&paid=1`,

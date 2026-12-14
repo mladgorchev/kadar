@@ -16,6 +16,7 @@ export async function GET(req: Request) {
     return NextResponse.json({
       accounts: accountsEnabled(),
       email: ctx.email,
+      name: ctx.name,
       workspace: { id: ctx.workspaceId, name: ctx.workspaceName, plan: ctx.plan },
       role: ctx.role,
       workspaces,

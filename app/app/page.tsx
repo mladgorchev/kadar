@@ -10,12 +10,14 @@ import { PropertyPage } from "./PropertyPage";
 import { ColorChoice, Select, VideoPreview } from "./controls";
 import { autoColors, type StyleColor, type VideoStyle } from "@/lib/style";
 import { Team } from "./Team";
+import { Profile } from "./Profile";
 import { Plan, type BillingView } from "./Plan";
 import { agencyPayload, APP, BLANK_AGENCY, fmtDate, NeedsCode, toAgencyState, type AgencyState, type PropertySummary, type SavedAgency, type VideoItem, type PlanUsage } from "./shared";
 
 /** The signed-in person's workspace, from /api/workspace. */
 interface WorkspaceView {
   email: string | null;
+  name?: string | null;
   workspace: { id: string; name: string; plan: "free" | "agent" | "agency" | "unlimited" };
   role: "owner" | "admin" | "member";
   workspaces: { id: string; name: string; role: string }[];
@@ -23,7 +25,7 @@ interface WorkspaceView {
   billing?: BillingView;
 }
 
-type View = "properties" | "new" | "property" | "videos" | "brand" | "team" | "plan";
+type View = "properties" | "new" | "property" | "videos" | "brand" | "team" | "plan" | "profile";
 
 /** Logos are kept small (max 800 px wide, PNG keeps transparency) so they save quickly with the agency. */
 async function shrinkLogo(file: Blob): Promise<string> {
@@ -43,7 +45,7 @@ function fromUrl(): { view: View; propId: string | null } {
   const p = q.get("p");
   if (p) return { view: "property", propId: p };
   const v = q.get("view");
-  if (v === "new" || v === "videos" || v === "brand" || v === "team" || v === "plan") return { view: v, propId: null };
+  if (v === "new" || v === "videos" || v === "brand" || v === "team" || v === "plan" || v === "profile") return { view: v, propId: null };
   return { view: "properties", propId: null };
 }
 
@@ -627,6 +629,7 @@ export default function Home() {
         onLeft={() => switchWorkspace("")}
       />
     );
+  else if (view === "profile") body = <Profile info={ws} onSaved={loadWorkspace} />;
   else if (view === "plan") body = <Plan info={ws} onRefresh={loadWorkspace} />;
   else if (view === "brand") body = brandView;
   else if (view === "videos") body = videosView;
@@ -676,7 +679,7 @@ export default function Home() {
       </>
     );
 
-  const active: NavKey = view === "brand" || view === "videos" || view === "team" || view === "plan" ? view : "properties";
+  const active: NavKey = view === "brand" || view === "videos" || view === "team" || view === "plan" || view === "profile" ? view : "properties";
 
   return (
     <AdminShell
