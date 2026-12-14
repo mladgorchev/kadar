@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "../landing.css";
 import { APP_NAME } from "@/lib/brand";
 import { PLAN_CARDS, PRICE_FAQ } from "@/lib/plan-cards";
-import { FREE_START, PAID_PLANS } from "@/lib/plans";
+import { FREE_START, PAID_PLANS, PROPERTY_VIDEOS_CAP, PROPERTY_VIDEOS_DAYS } from "@/lib/plans";
 import { CONTACT_EMAIL, SIGNUP_URL, SiteFooter, SiteHeader } from "@/components/Site";
 
 export const metadata: Metadata = {
@@ -14,9 +14,10 @@ export const metadata: Metadata = {
 const planUrl = SIGNUP_URL.includes("next=") ? SIGNUP_URL.replace("next=/app", `next=${encodeURIComponent("/app?view=plan")}`) : "/app?view=plan";
 
 /** What each plan includes, side by side. */
+const SAME = `безплатни, до ${PROPERTY_VIDEOS_CAP} за ${PROPERTY_VIDEOS_DAYS} дни`;
 const ROWS: { label: string; free: string; agent: string; agency: string }[] = [
   { label: "Нови имоти", free: `${FREE_START} за начало, после 1 на месец`, agent: `${PAID_PLANS.agent.limit} на месец`, agency: `${PAID_PLANS.agency.limit} на месец` },
-  { label: "Видеа за същия имот", free: "без ограничение", agent: "без ограничение", agency: "без ограничение" },
+  { label: "Видеа за същия имот", free: SAME, agent: SAME, agency: SAME },
   { label: "Глас, субтитри, цена на екрана", free: "✓", agent: "✓", agency: "✓" },
   { label: "Вашето лого, цветове и шрифт", free: "✓", agent: "✓", agency: "✓" },
   { label: "Български и английски", free: "✓", agent: "✓", agency: "✓" },
@@ -36,8 +37,8 @@ export default function Prices() {
             <p className="sx-eyebrow">Цени</p>
             <h1>Плащате за имотите, не за видеата</h1>
             <p className="sx-lead">
-              Имотът се брои, когато направите първото видео за него. Още видеа за същия имот (поправка, нови снимки, английска
-              версия) са винаги безплатни.
+              Имотът се брои, когато направите първото видео за него. Още видеа за същия имот (нова цена, по-добри снимки, английска
+              версия) са безплатни.
             </p>
           </div>
         </section>

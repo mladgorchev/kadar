@@ -56,7 +56,11 @@ The sign-in page then asks only for the email, sends a 6-digit code (valid 1 hou
 
 **Payments (Stripe)**
 
-Plans are counted in properties: a property is used the first time a video is made for it, and more videos of it are always free.
+Plans are counted in properties: a property is used the first time a video is made for it, and more videos of it are free (`lib/property-count.ts`), with three guards against reusing an old property for a different one:
+
+- **Photos decide.** Each video stores a fingerprint of every photo (`lib/fingerprint.ts`: a 64-bit difference hash made with FFmpeg, the same for a resized or re-compressed copy). A new video is compared with the first video of each "count" of the property: if at least half of its photos were in one, it belongs to that count; otherwise it is counted as a new property (`jobs.input.countKey`), and the agent is told why if the plan has no room left. Photos without detail (a plain wall) and videos from before fingerprints never cause a recount.
+- **The place is fixed.** Once a property has a video, its city and quarter can't be changed (the fields are locked and the API refuses it); another place is another property.
+- **Fair use.** At most 10 videos per property in 30 days (`PROPERTY_VIDEOS_CAP`, `PROPERTY_VIDEOS_DAYS` in `lib/plans.ts`).
 
 | Plan | Price | New properties | Tag |
 |---|---|---|---|

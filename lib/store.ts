@@ -24,6 +24,11 @@ export interface JobInput {
   agencyId?: string; // saved agency this video was made for
   workspaceId?: string; // workspace that owns the video
   propertyId?: string; // the property (имот) it was made from
+  /** What the plan counts this video as (see lib/property-count.ts); older videos have none: their property. */
+  countKey?: string;
+  /** The property's photo files the video was made from, and their fingerprints (null: unreadable). */
+  sourcePhotos?: string[];
+  photoHashes?: (string | null)[];
 }
 
 export interface JobRow {
@@ -71,8 +76,8 @@ export interface Store {
   listWorkspace(workspaceId: string, limit: number): Promise<JobRow[]>;
 }
 
-/** The free-plan key of a video: its property, or (videos from before properties) its title and price. */
-export const jobKey = (r: { property_id?: string | null; input: JobInput }) => (r.property_id ?? r.input.propertyId ? `p:${r.property_id ?? r.input.propertyId}` : propertyKey(r.input.property));
+/** The plan key of a video: what it was counted as, else its property, or (videos from before properties) its title and price. */
+export const jobKey = (r: { property_id?: string | null; input: JobInput }) => r.input?.countKey ?? (r.property_id ?? r.input.propertyId ? `p:${r.property_id ?? r.input.propertyId}` : propertyKey(r.input.property));
 
 /** A job is visible only in its own workspace (jobs from before accounts belong to the local workspace). */
 export function ownsJob(ctx: { userId: string | null; workspaceId: string }, job: JobRow): boolean {

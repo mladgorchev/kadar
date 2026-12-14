@@ -14,6 +14,9 @@ export const isPlan = (v: unknown): v is Plan => v === "free" || v === "agent" |
 
 export const FREE_START = Math.max(0, Number(process.env.FREE_VIDEOS ?? 3) || 3);
 export const FREE_MONTHLY = 1;
+/** Fair use: at most this many videos of one property in this many days (every plan but unlimited). */
+export const PROPERTY_VIDEOS_CAP = 10;
+export const PROPERTY_VIDEOS_DAYS = 30;
 
 export const PAID_PLANS = {
   agent: { label: "Агент", priceEur: 19, limit: 20, lookupKey: "ogledom_agent_monthly" },
@@ -83,6 +86,14 @@ export function limitMessage(plan: Plan, usage: Usage): string {
   return plan === "free"
     ? `Използвахте безплатните имоти. Следващият безплатен имот е от ${when}, или изберете план в „План и плащане“.`
     : `Използвахте ${usage.limit}-те имота за този месец. Нови имоти отново от ${when}, или изберете по-голям план в „План и плащане“.`;
+}
+
+/** Said before the limit message when an old property's photos were mostly replaced. */
+export const RECOUNT_NOTE = "Повечето снимки са различни от първото видео на този имот, затова видеото се брои като нов имот.";
+
+/** The message when one property has had its videos for the period. */
+export function capMessage(until: string): string {
+  return `За един имот може до ${PROPERTY_VIDEOS_CAP} видеа за ${PROPERTY_VIDEOS_DAYS} дни. Следващото видео за този имот може от ${dateBg(until)}`;
 }
 
 /** The "Създадено с Огледом" tag: always on free videos, never on paid ones; the owner's follow SHOW_TAG. */

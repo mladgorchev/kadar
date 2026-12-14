@@ -9,6 +9,9 @@ export const runtime = "nodejs";
 
 type Params = { params: Promise<{ id: string }> };
 
+const norm = (v: string | undefined) => (v ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+const LOCKED_PLACE = "Градът и кварталът не се сменят, след като имотът има видео. За друг имот създайте нов имот.";
+
 /** GET: the property, links to its photos (1 hour) and its videos. */
 export async function GET(req: Request, { params }: Params) {
   const ctx = await requireCtx(req);
@@ -41,7 +44,15 @@ export async function PUT(req: Request, { params }: Params) {
     const cur = await props.get(ctx.workspaceId, id);
     if (!cur) return NextResponse.json({ error: "Имотът не е намерен." }, { status: 404 });
     const patch: PropertyPatch = {};
-    if (body.data) patch.data = parsePropertyData(body.data);
+    if (body.data) {
+      patch.data = parsePropertyData(body.data);
+      // After the first video the place is fixed: another city or quarter is another property.
+      const moved = (["city", "neighbourhood"] as const).filter((f) => norm(cur.data[f]) && norm(patch.data![f]) !== norm(cur.data[f]));
+      if (moved.length) {
+        const made = (await getStore().listByProperty(id, 50)).some((r) => r.status !== "error");
+        if (made) return NextResponse.json({ error: LOCKED_PLACE, code: "place" }, { status: 400 });
+      }
+    }
     if (body.agencyId === null) patch.agencyId = null;
     else if (isId(body.agencyId)) {
       const a = await getAgencies().get(ctx.workspaceId, body.agencyId).catch(() => null);

@@ -79,6 +79,8 @@ export interface PropertyStore {
   listFiles(id: string): Promise<string[]>;
   photoUrls(id: string, names: string[]): Promise<Record<string, string>>;
   removeFiles(id: string, names: string[]): Promise<void>;
+  /** One photo's bytes (for its fingerprint). */
+  readPhoto(id: string, name: string): Promise<Buffer>;
   /** Copy photos into a video job's folder (inside Storage), named photo_00.jpg, photo_01.jpg, … */
   copyToJob(id: string, names: string[], jobId: string): Promise<string[]>;
   /** Properties (any workspace) with photos that nobody has touched since `before`. */
@@ -207,6 +209,12 @@ class SupabaseProperties implements PropertyStore {
     if (names.length) await this.files().remove(names.map((n) => `${folder(id)}/${n}`));
   }
 
+  async readPhoto(id: string, name: string) {
+    const { data, error } = await this.files().download(`${folder(id)}/${name}`);
+    if (error || !data) throw new Error(`Storage: ${error?.message ?? "photo not found"}`);
+    return Buffer.from(await data.arrayBuffer());
+  }
+
   async copyToJob(id: string, names: string[], jobId: string) {
     const out: string[] = [];
     for (const [i, n] of names.entries()) {
@@ -308,6 +316,10 @@ class LocalProperties implements PropertyStore {
   }
   async removeFiles(id: string, names: string[]) {
     await Promise.all(names.map((n) => fs.rm(path.join(localPropertyDir(id), n), { force: true })));
+  }
+  async readPhoto(id: string, name: string) {
+    if (!PHOTO_NAME.test(name)) throw new Error("bad photo name");
+    return fs.readFile(path.join(localPropertyDir(id), name));
   }
   async copyToJob(id: string, names: string[], jobId: string) {
     const { localJobDir } = await import("./store");

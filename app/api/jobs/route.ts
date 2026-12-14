@@ -2,7 +2,8 @@ import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { requireCtx } from "@/lib/auth";
 import { allowance } from "@/lib/billing";
-import { limitMessage, showTagFor } from "@/lib/plans";
+import { capMessage, limitMessage, RECOUNT_NOTE, showTagFor } from "@/lib/plans";
+import { type CountDecision, decideCount } from "@/lib/property-count";
 import { getAgencies, isId } from "@/lib/agencies";
 import { getProperties, type PropertyRecord } from "@/lib/properties";
 import { getStore, propertyKey } from "@/lib/store";
@@ -65,13 +66,25 @@ export async function POST(req: Request) {
   const store = getStore();
   const property = prop ? parseProperty(prop.data) : parseProperty(body.data.property);
 
-  // Plan limits count properties: more videos of a property already made are always free.
+  // Plan limits count properties: more videos of a property already made are free, while its photos stay the same.
+  const id = randomUUID();
+  let count: CountDecision | null = null;
+  if (prop) {
+    try {
+      count = await decideCount(prop, id);
+    } catch (e) {
+      return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+    }
+  }
   if (ctx.plan !== "unlimited") {
-    const { ok, usage } = await allowance(ctx, prop ? `p:${prop.id}` : propertyKey(property));
-    if (!ok && usage) return NextResponse.json({ error: limitMessage(ctx.plan, usage), code: "limit", usage }, { status: 402 });
+    if (count?.capped) return NextResponse.json({ error: capMessage(count.capped.until), code: "cap" }, { status: 429 });
+    const { ok, usage } = await allowance(ctx, count ? count.key : propertyKey(property));
+    if (!ok && usage) {
+      const msg = limitMessage(ctx.plan, usage);
+      return NextResponse.json({ error: count?.recount ? `${RECOUNT_NOTE} ${msg}` : msg, code: "limit", usage }, { status: 402 });
+    }
   }
 
-  const id = randomUUID();
   await store.createJob(id, {
     property,
     agency: parseAgency(body.data.agency),
@@ -85,6 +98,7 @@ export async function POST(req: Request) {
     agencyId,
     workspaceId: ctx.userId ? ctx.workspaceId : undefined,
     propertyId: prop?.id,
+    ...(count ? { countKey: count.key, sourcePhotos: count.sourcePhotos, photoHashes: count.photoHashes } : {}),
   });
   if (prop) {
     const props = getProperties();

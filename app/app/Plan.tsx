@@ -93,7 +93,7 @@ export function Plan(props: { info: PlanInfo | null; onRefresh: () => Promise<vo
 
   return (
     <>
-      <PageHeader title="План и плащане" sub="Плащате за имотите, не за видеата: още видеа за един и същи имот са винаги безплатни." />
+      <PageHeader title="План и плащане" sub="Плащате за имотите, не за видеата: още видеа за един и същи имот са безплатни." />
       <div className="list-wrap stack plan-page">
         {paid && (
           <div className={`banner ${isPaid ? "ok" : "info"}`}>

@@ -202,7 +202,7 @@ export default function Landing() {
                 </div>
               ))}
             </div>
-            <p className="sx-fine">Цените са в евро, без ДДС. Още видеа за един и същи имот са винаги безплатни.</p>
+            <p className="sx-fine">Цените са в евро, без ДДС. Още видеа за един и същи имот са безплатни.</p>
           </div>
         </section>
 

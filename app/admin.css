@@ -673,3 +673,6 @@ details.howto[open] summary { margin-bottom: 4px; }
 .plan-action { min-height: 40px; display: flex; align-items: center; }
 .plan-action button, .plan-action .btn { width: 100%; }
 .plan-notes { font-size: 13px; line-height: 1.55; max-width: 760px; }
+
+/* Fields that can't change any more (the place of a property with a video) */
+.adm input:disabled, .adm textarea:disabled { color: #6b716e; background: var(--hover); cursor: not-allowed; }

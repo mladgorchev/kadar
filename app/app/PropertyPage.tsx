@@ -49,6 +49,8 @@ const opened = new Map<string, any>();
 
 interface Loaded {
   agencyId: string | null;
+  /** City and quarter as saved: fixed once the property has a video. */
+  place: { city: string; neighbourhood: string };
   sourceUrl: string | null;
   photosRemovedAt: string | null;
   createdAt: string;
@@ -100,13 +102,14 @@ export function PropertyPage(props: {
     const p = j.property;
     setPhotos(j.photos);
     setVideos(j.videos);
-    if (onlyFiles) return setLoaded((l) => (l ? { ...l, agencyId: p.agencyId, photosRemovedAt: p.photosRemovedAt } : l));
+    const place = { city: p.data.city ?? "", neighbourhood: p.data.neighbourhood ?? "" };
+    if (onlyFiles) return setLoaded((l) => (l ? { ...l, agencyId: p.agencyId, photosRemovedAt: p.photosRemovedAt, place } : l));
     skipSave.current = true;
     setForm(toForm(p.data));
     setScript(p.data.script || "");
     setLang(p.data.lang === "en" ? "en" : "bg");
     setVoice(p.data.voice === "male" ? "male" : "female");
-    setLoaded({ agencyId: p.agencyId, sourceUrl: p.sourceUrl, photosRemovedAt: p.photosRemovedAt, createdAt: p.createdAt });
+    setLoaded({ agencyId: p.agencyId, place, sourceUrl: p.sourceUrl, photosRemovedAt: p.photosRemovedAt, createdAt: p.createdAt });
   }, []);
 
   const load = useCallback(async (onlyFiles = false) => {
@@ -358,6 +361,9 @@ export function PropertyPage(props: {
   const counted = videos.some((v) => v.status !== "error");
   const blocked = !counted && atLimit(props.usage);
   const place = [form.neighbourhood, form.city].filter(Boolean).join(", ");
+  const lockCity = counted && !!loaded.place.city.trim();
+  const lockQuarter = counted && !!loaded.place.neighbourhood.trim();
+  const lockNote = "Не се сменя, след като имотът има видео. За друг имот създайте нов имот.";
 
   const facts = [form.priceEur ? formatPrice(Number(form.priceEur.replace(/\s/g, "").replace(",", "."))) : "", form.sizeM2 ? `${form.sizeM2} м²` : "", place].filter(Boolean).join(" · ");
 
@@ -500,11 +506,11 @@ export function PropertyPage(props: {
               </label>
               <label>
                 <span>Град</span>
-                <input value={form.city} onChange={setF("city")} placeholder="Бургас" />
+                <input value={form.city} onChange={setF("city")} placeholder="Бургас" disabled={lockCity} title={lockCity ? lockNote : undefined} />
               </label>
               <label>
                 <span>Квартал</span>
-                <input value={form.neighbourhood} onChange={setF("neighbourhood")} placeholder="Лазур" />
+                <input value={form.neighbourhood} onChange={setF("neighbourhood")} placeholder="Лазур" disabled={lockQuarter} title={lockQuarter ? lockNote : undefined} />
               </label>
               <label>
                 <span>Площ (м²)</span>
@@ -529,6 +535,7 @@ export function PropertyPage(props: {
                 <p className="field-hint">Само факти: изложение, тераси, обзавеждане.</p>
               </label>
             </div>
+            {(lockCity || lockQuarter) && <p className="field-hint">Градът и кварталът не се сменят, след като имотът има видео. За друг имот създайте нов имот.</p>}
           </section>
 
           <section className="card">
@@ -646,14 +653,14 @@ export function PropertyPage(props: {
             <div className="card-head"><h2>Ново видео</h2><span className="muted">9:16, 1080×1920</span></div>
             <div className="stack">
               {props.usage && (counted ? (
-                <p className="field-hint">Още видеа за този имот са безплатни. {usageLine(props.usage)}.</p>
+                <p className="field-hint">Още видеа за този имот са безплатни, докато снимките са същите. {usageLine(props.usage)}.</p>
               ) : blocked ? (
                 <div className="banner warn limit-banner">
                   <span>{limitText(props.usage)} Още видеа за вече направените имоти са безплатни.</span>
                   <button type="button" className="primary" onClick={props.onPlan}>Виж плановете</button>
                 </div>
               ) : (
-                <p className="field-hint">{usageLine(props.usage)}. Още видеа за същия имот са безплатни.</p>
+                <p className="field-hint">{usageLine(props.usage)}. Още видеа за същия имот са безплатни, докато снимките са същите.</p>
               ))}
               {!rendering && job?.status !== "done" && (
                 <VideoPreview api={api} agency={brand} agencyId={loaded.agencyId} propertyId={id} property={fromForm(form)} lang={lang} compact />
