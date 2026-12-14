@@ -5,7 +5,7 @@ import "../blog.css";
 import { APP_NAME } from "@/lib/brand";
 import { dateBg, getPost, getPosts } from "@/lib/blog";
 import { FREE_START } from "@/lib/plans";
-import { SIGNUP_URL, SiteFooter, SiteHeader } from "@/components/Site";
+import { Arrow, SIGNUP_URL, SiteFooter, SiteHeader } from "@/components/Site";
 import { breadcrumbs, IDS, JsonLd, organization, pageMeta, SITE, website } from "@/lib/seo";
 
 export const dynamicParams = false;
@@ -23,6 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function PostPage({ params }: { params: Promise<{ slug: string }> }) {
   const post = await getPost((await params).slug);
   if (!post) notFound();
+  const more = (await getPosts()).filter((p) => p.slug !== post.slug).slice(0, 3);
   return (
     <div className="sx">
       <JsonLd
@@ -59,6 +60,22 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
             <div className="bl-body" dangerouslySetInnerHTML={{ __html: post.html }} />
           </div>
         </article>
+        {more.length > 0 && (
+          <section className="bl-more">
+            <div className="sx-wrap">
+              <h2>Още от блога</h2>
+              <div className="bl-more-list">
+                {more.map((p) => (
+                  <a key={p.slug} href={`/blog/${p.slug}`} className="bl-card">
+                    <div className="bl-meta">{p.minutes} мин. четене</div>
+                    <h3>{p.title}</h3>
+                    <span className="bl-read">Прочетете <Arrow /></span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
         <section className="sx-cta">
           <div className="sx-wrap narrow center">
             <h2>Видео за обявата Ви за минута</h2>

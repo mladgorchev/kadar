@@ -22,3 +22,11 @@
 .bl-body a { color: var(--green); font-weight: 600; }
 .bl-body blockquote { margin: 0 0 20px; padding: 14px 20px; border-radius: 14px; background: var(--sx-sand); }
 .bl-body blockquote p { margin: 0; }
+
+/* Под статията: още публикации. */
+.bl-more { padding: 0 0 64px; }
+.bl-more h2 { font-size: 1.5rem; letter-spacing: -0.025em; margin: 0 0 18px; }
+.bl-more-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.bl-more .bl-card { padding: 22px; }
+.bl-more .bl-card h3 { margin: 0; font-size: 1.15rem; line-height: 1.25; letter-spacing: -0.015em; flex: 1; }
+@media (max-width: 900px) { .bl-more-list { grid-template-columns: 1fr; } }

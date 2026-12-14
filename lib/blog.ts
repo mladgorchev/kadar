@@ -103,7 +103,7 @@ export async function getPosts(): Promise<Post[]> {
   const posts = await Promise.all(
     files.filter((f) => /^[a-z0-9-]+\.md$/.test(f)).map(async (f) => parse(f.replace(/\.md$/, ""), await fs.readFile(path.join(DIR, f), "utf8"))),
   );
-  return posts.filter((p) => p.date && p.date <= new Date().toISOString().slice(0, 10)).sort((a, b) => b.date.localeCompare(a.date));
+  return posts.filter((p) => p.date && p.date <= new Date().toISOString().slice(0, 10)).sort((a, b) => b.date.localeCompare(a.date) || b.slug.localeCompare(a.slug));
 }
 
 export async function getPost(slug: string): Promise<Post | null> {
