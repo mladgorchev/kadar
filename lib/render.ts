@@ -2,7 +2,7 @@ import { existsSync, promises as fs } from "fs";
 import path from "path";
 import { factsLine, formatPrice, placeLine } from "./format";
 import { FFMPEG, probeMedia, run } from "./proc";
-import { buildAss, type Overlay } from "./subtitles";
+import { BAND_IN_MS, BAND_OUT_MS, BAND_SLIDE, buildAss, type Overlay } from "./subtitles";
 import { BRAND_FONTS } from "./fonts";
 import type { Agency, RenderRequest, VoiceResult } from "./types";
 
@@ -124,6 +124,31 @@ export function plan(photoCount: number, voiceDuration: number): Plan {
 }
 
 const MAX_ZOOM = 1.1;
+
+/**
+ * How a photo sits in the frame. "tall": a 4:5 window (1080×1350, about 70% of the screen) that pans
+ * slowly across the photo, so the room is still shown whole over the clip. "whole": the full photo at
+ * the frame's width over a blurred copy (about a third of the screen for a landscape photo).
+ */
+export type PhotoFit = "tall" | "whole";
+export const PHOTO_FIT_DEFAULT: PhotoFit = process.env.PHOTO_FIT === "whole" ? "whole" : "tall";
+const TALL_H = Number(process.env.PHOTO_TALL_H) || 1080;
+/** Share of the spare width the pan travels, centred: enough to reveal the room, slow enough to read. */
+const PAN_SHARE = 0.5;
+
+/**
+ * Camera move in "tall" mode over a photo wider than the window: a pan left→right or right→left
+ * (alternating) across PAN_SHARE of the spare width, with a gentle zoom. Same expressions as motion().
+ */
+function panMotion(i: number, frames: number): { x: string; y: string; w: string; h: string } {
+  const p = `(on/${Math.max(1, frames - 1)})`;
+  const dir = i % 2 === 0 ? p : `(1-${p})`;
+  const z = `pow(1.04,${p})`;
+  const h = `(H/${z})`;
+  const w = `(${h}*${W}/${TALL_H})`;
+  const spare = `(W-${w})`;
+  return { w, h, x: `(${spare}*(${(1 - PAN_SHARE) / 2}+${PAN_SHARE}*${dir}))`, y: `((H-${h})/2)` };
+}
 // The photo is scaled to this much larger than the frame before the camera moves over it,
 // so at full zoom it is still downscaled (sharp), never upscaled.
 const OVERSCAN = 1.12;
@@ -201,15 +226,16 @@ function overlays(req: RenderRequest, pl: Plan): Overlay[] {
   const hs = (size: number) => Math.round(size * st.font.scale);
   const body = { font: st.body.font, bold: false };
   const bs = (size: number) => Math.round(size * st.body.scale);
+  const anim = { slide: BAND_SLIDE, fadeOut: BAND_OUT_MS };
   // Lines are placed by the middle of their letters (cy), so every font sits the same way: the price in the
   // middle of its band (200–370), the facts and place in theirs, the end card lines where DejaVu Sans puts them.
   const top = (cy: number, size: number, mid: number) => cy - size * mid;
   const hy = (cy: number, size: number) => top(cy, size, st.font.mid);
   const by = (cy: number, size: number) => top(cy, size, st.body.mid);
   const o: Overlay[] = [
-    { start: showFrom, end: showUntil, text: price || req.property.type, y: hy(285, hs(92)), size: hs(92), ...head, color: st.onPrice },
-    { start: showFrom, end: showUntil, text: factsLine(req.property, req.lang), y: by(413, bs(48)), size: bs(48), ...body, color: st.onBand },
-    { start: showFrom, end: showUntil, text: placeLine(req.property), y: by(481, bs(44)), size: bs(44), ...body, opacity: 0.9, color: st.onBand },
+    { start: showFrom, end: showUntil, text: price || req.property.type, y: hy(285, hs(92)), size: hs(92), ...head, color: st.onPrice, ...anim },
+    { start: showFrom, end: showUntil, text: factsLine(req.property, req.lang), y: by(413, bs(48)), size: bs(48), ...body, color: st.onBand, ...anim },
+    { start: showFrom, end: showUntil, text: placeLine(req.property), y: by(481, bs(44)), size: bs(44), ...body, opacity: 0.9, color: st.onBand, ...anim },
     { start: endFrom, end: endUntil, text: req.agency.name, y: hy(nameY + 34, hs(72)), size: hs(72), ...head, color: st.onEnd },
     { start: endFrom, end: endUntil, text: req.lang === "bg" ? "За оглед:" : "Viewings:", y: by(nameY + 164, bs(50)), size: bs(50), ...body, opacity: st.endAccent ? 1 : 0.85, color: st.endAccent || st.onEnd },
     { start: endFrom, end: endUntil, text: req.agency.phone, y: hy(nameY + 255, hs(96)), size: hs(96), ...head, color: st.onEnd },
@@ -227,6 +253,28 @@ function bandBoxes(st: ReturnType<typeof brandStyle>, hasPlace: boolean, enable?
     `drawbox=x=0:y=200:w=iw:h=170:color=${ffColor(st.priceBg)}@0.92:t=fill${on},` +
     `drawbox=x=0:y=370:w=iw:h=${hasPlace ? 170 : 96}:color=${st.band ? `${ffColor(st.band)}@0.94` : "black@0.55"}:t=fill${on}`
   );
+}
+
+/**
+ * The same bands in the video, animated: they fade in while rising BAND_SLIDE px from `from`, and fade out
+ * before `until` (the end card). Each is a coloured layer with an alpha fade, overlaid at a moving y; the
+ * band text in the .ass file moves the same way at the same time.
+ */
+function animatedBands(input: string, out: string, st: ReturnType<typeof brandStyle>, hasPlace: boolean, from: number, until: number): string[] {
+  const inS = BAND_IN_MS / 1000;
+  const outS = BAND_OUT_MS / 1000;
+  const dur = (until + 1).toFixed(2);
+  const layer = (name: string, color: string, h: number) =>
+    `color=c=${color}:s=${W}x${h}:r=${FPS}:d=${dur},format=rgba,` +
+    `fade=t=in:st=${from}:d=${inS}:alpha=1,fade=t=out:st=${(until - outS).toFixed(3)}:d=${outS}:alpha=1[${name}]`;
+  const y = (top: number) => `'${top}+${BAND_SLIDE}*(1-min(1,max(0,(t-${from})/${inS})))'`;
+  const factsH = hasPlace ? 170 : 96;
+  return [
+    layer("bandP", `${ffColor(st.priceBg)}@0.92`, 170),
+    layer("bandF", st.band ? `${ffColor(st.band)}@0.94` : "black@0.55", factsH),
+    `[${input}][bandP]overlay=x=0:y=${y(200)}:eval=frame:shortest=1[bp1]`,
+    `[bp1][bandF]overlay=x=0:y=${y(370)}:eval=frame:shortest=1[${out}]`,
+  ];
 }
 
 /**
@@ -287,7 +335,13 @@ export async function renderPreview(req: RenderRequest, workDir: string): Promis
   return out;
 }
 
-export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDir: string, outFile: string): Promise<{ duration: number; warnings: string[] }> {
+export async function renderVideo(
+  req: RenderRequest,
+  voice: VoiceResult,
+  workDir: string,
+  outFile: string,
+  fit: PhotoFit = PHOTO_FIT_DEFAULT,
+): Promise<{ duration: number; warnings: string[] }> {
   const photos = req.photoPaths;
   if (!photos.length) throw new Error("No photos");
   const pl = plan(photos.length, voice.duration);
@@ -313,13 +367,18 @@ export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDi
     const fgW = W;
     let fgH = even((W * h) / w);
     if (fgH > H) fgH = H; // tall photo: crop to the frame
-    const m = motion(i, frames);
+    // A photo wider than 4:5 in "tall" mode: keep its whole width (scaled to the window's height) and pan.
+    const pan = fit === "tall" && fgH < TALL_H;
+    if (pan) fgH = TALL_H;
+    const srcW = pan ? even(((TALL_H * OVERSCAN * w) / h)) : even(fgW * OVERSCAN);
+    const srcH = even(fgH * OVERSCAN);
+    const m = pan ? panMotion(i, frames) : motion(i, frames);
     filters.push(
       `[${i}:v]format=yuv420p,split[a${i}][b${i}]`,
       `[a${i}]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=40:2,eq=brightness=-0.12:saturation=0.8,` +
         `loop=loop=${frames - 1}:size=1:start=0,settb=AVTB,setpts=N/${FPS}/TB[bg${i}]`,
-      `[b${i}]scale=${even(fgW * OVERSCAN)}:${even(fgH * OVERSCAN)}:force_original_aspect_ratio=increase:flags=lanczos,` +
-        `crop=${even(fgW * OVERSCAN)}:${even(fgH * OVERSCAN)},` +
+      `[b${i}]scale=${srcW}:${srcH}:force_original_aspect_ratio=increase:flags=lanczos,` +
+        `crop=${srcW}:${srcH},` +
         `loop=loop=${frames - 1}:size=1:start=0,settb=AVTB,setpts=N/${FPS}/TB,` +
         `perspective=eval=frame:interpolation=cubic:sense=source:` +
         `x0='${m.x}':y0='${m.y}':x1='${m.x}+${m.w}':y1='${m.y}':x2='${m.x}':y2='${m.y}+${m.h}':x3='${m.x}+${m.w}':y3='${m.y}+${m.h}',` +
@@ -338,9 +397,7 @@ export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDi
   }
 
   // ---- Bands behind the price / facts text (the text itself is in subs.ass) ----
-  const showUntil = (pl.slideshow - XFADE).toFixed(2);
-  const on = `enable='between(t,0.3,${showUntil})'`;
-  filters.push(`[${last}]${bandBoxes(st, !!place, on)}[show]`);
+  filters.push(...animatedBands(last, "show", st, !!place, 0.3, pl.slideshow - XFADE));
 
   // ---- Branded end card ----
   const endIdx = photos.length;

@@ -52,6 +52,13 @@ export function groupWords(words: WordTiming[], maxWords = 4, maxChars = 26): Wo
 }
 
 /** A line of fixed on-screen text (price, facts, end card), drawn by libass like the subtitles. */
+/** How long the price and facts bands take to slide in, and their text with them. */
+export const BAND_IN_MS = 450;
+/** How far they rise as they come in. */
+export const BAND_SLIDE = 36;
+/** How long they take to fade out before the end card. */
+export const BAND_OUT_MS = 400;
+
 export interface Overlay {
   start: number;
   end: number;
@@ -62,6 +69,10 @@ export interface Overlay {
   opacity?: number; // 0..1
   font?: string; // font family; default DejaVu Sans
   color?: string; // #rrggbb; default white
+  /** Slide up this many pixels while fading in (in step with the bands behind it). */
+  slide?: number;
+  /** Fade out over this many ms at the end. */
+  fadeOut?: number;
 }
 
 function overlayLine(o: Overlay, width: number): string {
@@ -71,7 +82,11 @@ function overlayLine(o: Overlay, width: number): string {
     .toUpperCase();
   const font = o.font ? `\\fn${o.font.replace(/[\\{}]/g, "")}` : "";
   const color = o.color ? `\\1c${assColor(o.color).replace(/^&H00/, "&H")}&` : "";
-  const tags = `{\\an8\\pos(${Math.round(width / 2)},${Math.round(o.y)})${font}\\fs${o.size}\\b${o.bold ? 1 : 0}${color}\\1a&H${alpha}&\\fad(400,0)}`;
+  const x = Math.round(width / 2);
+  const y = Math.round(o.y);
+  const place = o.slide ? `\\move(${x},${y + o.slide},${x},${y},0,${BAND_IN_MS})` : `\\pos(${x},${y})`;
+  const fade = `\\fad(${o.slide ? BAND_IN_MS : 400},${o.fadeOut ?? 0})`;
+  const tags = `{\\an8${place}${font}\\fs${o.size}\\b${o.bold ? 1 : 0}${color}\\1a&H${alpha}&${fade}}`;
   return `Dialogue: 1,${ts(o.start)},${ts(o.end)},Overlay,,0,0,0,,${tags}${assText(o.text)}`;
 }
 /**
