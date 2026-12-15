@@ -6,3 +6,4 @@
 - Commit and push straight to `main`; Vercel deploys every push.
 - This project is separate from Dharma Jobs: none of its rules or files apply here.
 - The repo is public: keep outreach contact data and other private data out of it.
+- Feature ideas for later go in docs/ideas.md (newest first). Don't build them until the owner says so.
