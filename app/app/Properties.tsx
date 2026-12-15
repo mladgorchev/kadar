@@ -46,7 +46,7 @@ export function PropertiesList(props: {
           <section className="card">
             <div className="empty">
               <strong>Добавете първия си имот</strong>
-              <span>Поставете линк към обявата или въведете данните и снимките. После правите видеа за имота, когато поискате.</span>
+              <span>Качете снимките и въведете данните, или поставете линк към обявата. После правите видеа за имота, когато поискате.</span>
               <button type="button" className="primary" onClick={props.onNew}><Plus /> Нов имот</button>
             </div>
           </section>
@@ -221,7 +221,7 @@ export function NewProperty(props: {
 
   return (
     <>
-      <PageHeader title="Нов имот" sub="Започнете от обявата: попълваме данните и снимките вместо вас.">
+      <PageHeader title="Нов имот" sub="Качете снимките и въведете данните, или поставете линк към обява в alo.bg и ги попълваме вместо Вас.">
         <button type="button" onClick={props.onCancel} disabled={!!busy}>Отказ</button>
       </PageHeader>
       <div className="layout single">
@@ -262,9 +262,9 @@ export function NewProperty(props: {
               </div>
             )}
             {error && <div className="banner crit" style={{ marginTop: 12 }}>{error}</div>}
-            <p className="field-hint">Засега внасяме от alo.bg. За други сайтове въведете имота ръчно.</p>
+            <p className="field-hint">Засега внасяме от alo.bg. За други сайтове качете снимките сами.</p>
             <div className="or"><span>или</span></div>
-            <button type="button" onClick={byHand} disabled={!!busy} style={{ width: "100%" }}>Въведи имота ръчно</button>
+            <button type="button" onClick={byHand} disabled={!!busy} style={{ width: "100%" }}>Качи снимките и въведи данните</button>
           </section>
         </div>
       </div>

@@ -8,7 +8,8 @@ import path from "path";
  *   description: …   (one or two sentences, for Google and the list)
  *   date: 2026-12-14
  *   ---
- * The body supports ## and ### headings, paragraphs, - and 1. lists, > quotes, **bold**, *italic* and [links](…).
+ * The body supports ## and ### headings, paragraphs, - and 1. lists, > quotes, **bold**, *italic*, [links](…)
+ * and images on a line of their own: ![caption](/blog/img/name.webp) (the caption is also the alt text).
  * Posts are read when the site is built.
  */
 export interface Post {
@@ -65,6 +66,13 @@ export function markdown(md: string): string {
       out.push(`<${ordered ? "ol" : "ul"}>${items.join("")}</${ordered ? "ol" : "ul"}>`);
       continue;
     }
+    const img = /^!\[([^\]]*)\]\((\/[^)\s]+)\)\s*$/.exec(line);
+    if (img) {
+      const alt = esc(img[1]);
+      out.push(`<figure><img src="${esc(img[2])}" alt="${alt}" loading="lazy" decoding="async" />${alt ? `<figcaption>${alt}</figcaption>` : ""}</figure>`);
+      i++;
+      continue;
+    }
     if (/^>\s?/.test(line)) {
       const q: string[] = [];
       while (i < lines.length && /^>\s?/.test(lines[i])) q.push(lines[i++].replace(/^>\s?/, ""));
@@ -72,7 +80,7 @@ export function markdown(md: string): string {
       continue;
     }
     const p: string[] = [];
-    while (i < lines.length && lines[i].trim() && !/^(#{2,3}\s|>\s?|\s*[-*]\s+|\s*\d+\.\s+)/.test(lines[i])) p.push(lines[i++]);
+    while (i < lines.length && lines[i].trim() && !/^(#{2,3}\s|>\s?|\s*[-*]\s+|\s*\d+\.\s+|!\[)/.test(lines[i])) p.push(lines[i++]);
     out.push(`<p>${inline(p.join(" "))}</p>`);
   }
   return out.join("\n");
