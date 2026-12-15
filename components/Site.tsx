@@ -37,13 +37,16 @@ export function SiteFooter() {
           <a href="/ceni">Цени</a>
           <a href="/blog">Блог</a>
           <a href={LOGIN_URL}>Вход</a>
-          <a href="/usloviya">Общи условия</a>
-          <a href="/poveritelnost">Поверителност</a>
           {CONTACT_EMAIL && <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>}
         </nav>
       </div>
       <div className="sx-footer-bottom">
-        © {new Date().getFullYear()} {APP_NAME}. {APP_NAME} е търговско име на Младен Горчев, търговец, регистриран в Обединеното кралство.
+        <span>© {new Date().getFullYear()} {APP_NAME}</span>
+        <nav className="sx-footer-legal" aria-label="Правна информация">
+          <a href="/usloviya">Общи условия</a>
+          <a href="/poveritelnost">Поверителност</a>
+          <a href="/poveritelnost#7-бисквитки-и-данни-в-браузъра">Бисквитки</a>
+        </nav>
       </div>
     </footer>
   );

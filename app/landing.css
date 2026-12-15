@@ -194,7 +194,10 @@
 .sx-footer-links { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; }
 .sx-footer-links a { text-decoration: none; font-weight: 550; color: var(--sx-ink-2); }
 .sx-footer-links a:hover { color: var(--sx-ink); }
-.sx-footer-bottom { max-width: 1160px; margin: 26px auto 0; padding: 0 24px; font-size: 0.85rem; color: var(--sx-ink-2); }
+.sx-footer-bottom { max-width: 1160px; margin: 26px auto 0; padding: 0 24px; font-size: 0.85rem; color: var(--sx-ink-2); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 18px; }
+.sx-footer-legal { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.8rem; }
+.sx-footer-legal a { color: var(--sx-ink-2); text-decoration: none; }
+.sx-footer-legal a:hover { color: var(--sx-ink); text-decoration: underline; }
 
 /* ---------- Page heads (/ceni, /blog) ---------- */
 .sx-page-head { padding: 52px 0 28px; }
