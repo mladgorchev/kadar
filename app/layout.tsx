@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Onest } from "next/font/google";
 import { SiteAnalytics } from "@/components/SiteAnalytics";
+import { CookieNotice } from "@/components/CookieNotice";
 import "./globals.css";
 import { APP_NAME } from "@/lib/brand";
 import { SITE, SITE_DESCRIPTION } from "@/lib/seo";
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {children}
         <SiteAnalytics />
+        <CookieNotice />
       </body>
     </html>
   );

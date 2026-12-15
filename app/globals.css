@@ -206,3 +206,12 @@ ul.members li { display: flex; justify-content: space-between; align-items: cent
 .invite-link input { flex: 1; font-size: 0.88rem; }
 .usage { margin: 0 0 10px; }
 .ws-name { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.auth-legal { margin: 2px 0 0; font-size: 0.8rem; line-height: 1.45; color: var(--muted); }
+.auth-legal a { color: inherit; }
+
+/* The small notice about cookies (see components/CookieNotice.tsx). */
+.cookie-note { position: fixed; left: 16px; bottom: 16px; z-index: 60; max-width: 360px; display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 16px; background: #14231c; color: #e9f1ec; border-radius: 14px; box-shadow: 0 10px 30px rgba(10, 30, 20, 0.25); font-size: 0.85rem; line-height: 1.45; }
+.cookie-note a { color: #fff; }
+.cookie-note button { flex: none; min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: #fff; color: #14231c; font: inherit; font-weight: 650; cursor: pointer; }
+@media (max-width: 480px) { .cookie-note { left: 10px; right: 10px; bottom: 10px; max-width: none; } }
