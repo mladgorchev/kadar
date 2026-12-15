@@ -57,6 +57,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
             <a className="bl-back" href="/blog">← Блог</a>
             <h1>{post.title}</h1>
             <div className="bl-meta">{dateBg(post.date)} · {post.minutes} мин. четене</div>
+            {post.art && <img className="bl-hero-art" src={post.art} alt="" width={800} height={500} fetchPriority="high" />}
             <div className="bl-body" dangerouslySetInnerHTML={{ __html: post.html }} />
           </div>
         </article>
@@ -67,6 +68,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
               <div className="bl-more-list">
                 {more.map((p) => (
                   <a key={p.slug} href={`/blog/${p.slug}`} className="bl-card">
+                    {p.art && <img className="bl-art" src={p.art} alt="" width={800} height={500} loading="lazy" />}
                     <div className="bl-meta">{p.minutes} мин. четене</div>
                     <h3>{p.title}</h3>
                     <span className="bl-read">Прочетете <Arrow /></span>

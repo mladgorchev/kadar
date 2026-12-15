@@ -34,3 +34,10 @@
 .bl-body figure img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--sx-line); box-shadow: 0 12px 30px -14px rgba(14, 40, 28, 0.25); background: #fff; }
 .bl-body figcaption { margin-top: 8px; font-size: 0.9rem; color: var(--sx-ink-2); text-align: center; }
 .bl-body figure img { width: auto; max-width: 100%; max-height: 640px; margin: 0 auto; }
+/* Drawings (public/blog/art/<slug>.svg): on top of each card, beside the text on the first one, and above an article. */
+.bl-art { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; border-radius: 14px; margin-bottom: 6px; }
+.bl-card.first:has(.bl-art) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; align-content: center; }
+.bl-card.first .bl-art { grid-column: 2; grid-row: 1 / span 5; margin: 0; align-self: center; }
+.bl-card.first > :not(.bl-art) { grid-column: 1; }
+@media (max-width: 700px) { .bl-card.first:has(.bl-art) { display: flex; } .bl-card.first .bl-art { margin-bottom: 6px; } }
+.bl-hero-art { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; border-radius: 18px; margin: 4px 0 30px; }

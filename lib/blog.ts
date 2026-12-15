@@ -1,4 +1,4 @@
-import { promises as fs } from "fs";
+import { existsSync, promises as fs } from "fs";
 import path from "path";
 
 /**
@@ -19,6 +19,8 @@ export interface Post {
   date: string;
   html: string;
   minutes: number;
+  /** The post's drawing, public/blog/art/<slug>.svg, when there is one. */
+  art: string | null;
   words: number;
 }
 
@@ -102,6 +104,7 @@ function parse(slug: string, raw: string): Post {
     date: meta.date || "",
     html: markdown(body),
     minutes: Math.max(1, Math.round(words / 200)),
+    art: existsSync(path.join(/*turbopackIgnore: true*/ process.cwd(), "public", "blog", "art", `${slug}.svg`)) ? `/blog/art/${slug}.svg` : null,
     words,
   };
 }

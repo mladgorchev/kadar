@@ -19,7 +19,7 @@ export const PLAN_CARDS: PlanCard[] = [
     price: "€0",
     per: "",
     for: "За да опитате",
-    points: [`${FREE_START} имота за начало`, `после ${FREE_MONTHLY} нов имот на месец`, `надпис „Създадено с ${APP_NAME}“ в края`],
+    points: [`${FREE_START} имота за начало`, `после ${FREE_MONTHLY} нов имот на месец`, "банери „Продаден“, „Отдаден“ и „Намалена цена“", `надпис „Създадено с ${APP_NAME}“ в края`],
   },
   {
     key: "agent",

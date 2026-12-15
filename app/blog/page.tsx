@@ -40,6 +40,7 @@ export default async function Blog() {
             <div className="bl-list">
               {posts.map((p, i) => (
                 <a key={p.slug} href={`/blog/${p.slug}`} className={`bl-card${i === 0 ? " first" : ""}`}>
+                  {p.art && <img className="bl-art" src={p.art} alt="" width={800} height={500} loading={i < 2 ? "eager" : "lazy"} />}
                   <div className="bl-meta">{dateBg(p.date)} · {p.minutes} мин. четене</div>
                   <h2>{p.title}</h2>
                   <p>{p.description}</p>
