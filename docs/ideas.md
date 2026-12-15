@@ -25,12 +25,6 @@ Blog posts only, no product changes: they list once, so the free videos cover th
 watching: landlords with a few flats re-let every year; if they show up in sign-ups, a small plan for
 them may make sense.
 
-## Ready, waiting for review
-
-### Banners for Продаден / Отдаден / Намалена цена
-Built on the `banners` branch (not merged): a designed image from the property's photos for sold, let
-and reduced-price posts, in post and story sizes, with the brand and a ready caption.
-
 ## Photo improvements
 
 The site promises real photos ("без генерирани или „подобрени“ кадри"). Both features below keep that
