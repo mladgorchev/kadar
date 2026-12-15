@@ -80,13 +80,17 @@
 .sx-phone { position: relative; z-index: 1; width: 280px; aspect-ratio: 9 / 18.5; border-radius: 40px; padding: 10px; background: #0d1a14; box-shadow: 0 40px 70px -20px rgba(14, 59, 44, 0.5), inset 0 0 0 2px rgba(255, 255, 255, 0.08); }
 .sx-phone video, .sx-mock { width: 100%; height: 100%; border-radius: 31px; object-fit: cover; display: block; background: #000; }
 .sx-mock { position: relative; overflow: hidden; }
-.sx-mock-photo { position: absolute; inset: 0; background: linear-gradient(170deg, #efe4d4 0%, #d7c4a8 35%, #9a8468 70%, #5d4d3d 100%); }
-.sx-mock-photo::after { content: ""; position: absolute; left: 12%; right: 12%; top: 40%; height: 26%; background: linear-gradient(180deg, #f8f2e8, #e4d6c2); border-radius: 6px; box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.22); }
+.sx-mock-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 38% 50%; animation: sx-mock-pan 14s ease-in-out infinite alternate; }
+@keyframes sx-mock-pan { from { transform: scale(1.04); } to { transform: scale(1.14) translateX(2%); } }
+@media (prefers-reduced-motion: reduce) { .sx-mock-photo { animation: none; } }
+.sx .sx-mock-play { position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%); width: 68px; height: 68px; border-radius: 50%; display: grid; place-items: center; padding-left: 4px; background: rgba(255, 255, 255, 0.92); color: var(--orange); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); transition: transform 0.15s ease; }
+.sx .sx-mock-play:hover { transform: translate(-50%, -50%) scale(1.08); }
+.sx-mock-play:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .sx-mock-price { position: absolute; left: 0; right: 0; top: 12%; background: #1e5aa8; color: #fff; font-weight: 800; font-size: 1.55rem; text-align: center; padding: 10px 0; }
 .sx-mock-facts { position: absolute; left: 0; right: 0; top: calc(12% + 52px); background: #f07a32; color: #fff; text-align: center; font-size: 0.78rem; line-height: 1.5; padding: 7px 0; white-space: pre; }
 .sx-mock-sub { position: absolute; left: 0; right: 0; bottom: 24%; text-align: center; color: #fff; font-weight: 800; font-size: 1.15rem; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
 .sx-mock-sub b { color: #ffd84a; }
-.sx-mock-tag { position: absolute; top: 10px; right: 14px; font-size: 0.65rem; color: rgba(255, 255, 255, 0.75); }
+.sx-mock-tag { position: absolute; top: 10px; right: 14px; font-size: 0.65rem; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
 
 /* ---------- Where it goes ---------- */
 .sx-where { padding: 6px 0 26px; }
