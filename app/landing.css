@@ -30,7 +30,9 @@
 /* ---------- Header: logo, a pill of links, actions ---------- */
 .sx-header { position: sticky; top: 0; z-index: 20; background: rgba(251, 250, 246, 0.86); backdrop-filter: saturate(1.4) blur(12px); }
 .sx-header-inner { max-width: 1160px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 18px; min-height: 70px; }
-.sx-header .brand { font-size: 1.45rem; }
+.sx-header .brand { font-size: 1.7rem; gap: 10px; }
+.sx-header .brand svg { width: 36px; height: 36px; }
+@media (max-width: 820px) { .sx-header .brand { font-size: 1.5rem; gap: 8px; } .sx-header .brand svg { width: 32px; height: 32px; } }
 .sx-nav { display: flex; gap: 2px; padding: 4px; margin-left: 10px; background: #fff; border: 1px solid var(--sx-line); border-radius: 14px; }
 .sx-nav a { padding: 8px 14px; border-radius: 10px; text-decoration: none; font-weight: 550; font-size: 0.95rem; color: var(--sx-ink-2); }
 .sx-nav a:hover, .sx-nav a.on { color: var(--sx-ink); background: var(--sx-sand); }
