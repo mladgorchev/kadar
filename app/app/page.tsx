@@ -11,6 +11,7 @@ import { ColorChoice, Select, VideoPreview } from "./controls";
 import { autoColors, type StyleColor, type VideoStyle } from "@/lib/style";
 import { Team } from "./Team";
 import { Profile } from "./Profile";
+import { JobWatcher, revealVideos } from "./JobWatcher";
 import { Plan, type BillingView } from "./Plan";
 import { agencyPayload, APP, BLANK_AGENCY, fmtDate, NeedsCode, toAgencyState, type AgencyState, type PropertySummary, type SavedAgency, type VideoItem, type PlanUsage } from "./shared";
 
@@ -703,6 +704,7 @@ export default function Home() {
       propertyCount={properties?.length}
     >
       {body}
+      <JobWatcher currentPropertyId={view === "property" ? propId : null} onOpen={(pid) => { go("property", pid); revealVideos(); }} onFinished={refresh} />
     </AdminShell>
   );
 }

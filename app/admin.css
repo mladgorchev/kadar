@@ -676,3 +676,17 @@ details.howto[open] summary { margin-bottom: 4px; }
 
 /* Fields that can't change any more (the place of a property with a video) */
 .adm input:disabled, .adm textarea:disabled { color: #6b716e; background: var(--hover); cursor: not-allowed; }
+
+/* „Видеото е готово“: a card in the corner, wherever the agent is in the app (app/app/JobWatcher.tsx). */
+.job-toasts { position: fixed; right: 20px; bottom: 20px; z-index: 70; display: flex; flex-direction: column; gap: 10px; width: min(380px, calc(100vw - 24px)); }
+.job-toast { display: flex; align-items: center; gap: 12px; padding: 12px 10px 12px 14px; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 12px; box-shadow: 0 12px 32px rgba(14, 40, 28, 0.18); animation: job-toast-in 0.25s ease-out; }
+.job-toast.bad { border-left-color: var(--err); }
+.job-toast-icon { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--green-soft); color: var(--green); font-weight: 800; }
+.job-toast.bad .job-toast-icon { background: #fbe9e7; color: var(--err); }
+.job-toast-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.job-toast-text strong { font-size: 0.95rem; }
+.job-toast-text span { font-size: 0.85rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.job-toast-open { flex: none; min-height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--navy); color: #fff; font: inherit; font-weight: 650; cursor: pointer; }
+.job-toast-close { flex: none; width: 28px; height: 28px; border: 0; background: none; color: var(--muted); font-size: 1.3rem; line-height: 1; cursor: pointer; }
+@keyframes job-toast-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (max-width: 480px) { .job-toasts { right: 12px; bottom: 12px; } }

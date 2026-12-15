@@ -37,6 +37,7 @@ import {
   usageLine,
   type PlanUsage,
 } from "./shared";
+import { askToNotify, propertyLabel, watchJob } from "./JobWatcher";
 
 interface Photo {
   name: string;
@@ -283,6 +284,7 @@ export function PropertyPage(props: {
     if (!script.trim()) return setError("Генерирайте или напишете текст за гласа.");
     if (photos.length > MAX_VIDEO_PHOTOS) return setError(`Видеото използва до ${MAX_VIDEO_PHOTOS} снимки. Махнете някои или ги подредете: първите ${MAX_VIDEO_PHOTOS} влизат във видеото.`);
     const logo = brand.logoDataUrl ? dataUrlToBlob(brand.logoDataUrl) : null;
+    askToNotify();
     setJob({ id: "", status: "uploading", warnings: [], videoUrl: null });
     setCaption("");
     try {
@@ -302,6 +304,7 @@ export function PropertyPage(props: {
       const started = await api(`/api/jobs/${created.id}/start`, { method: "POST" });
       const st = await started.json();
       if (!started.ok) throw new Error(st.error || "Грешка");
+      watchJob({ id: created.id, propertyId: id, label: propertyLabel(form) });
       poll(created.id);
     } catch (e) {
       setJob(null);
@@ -678,6 +681,7 @@ export function PropertyPage(props: {
                 <>
                   <div className="progress"><div /></div>
                   <p className="muted">{statusText[job!.status]}</p>
+                  <p className="field-hint">Можете да продължите с друг имот: ще Ви кажем, когато видеото е готово.</p>
                 </>
               )}
               {job?.status === "error" && <div className="banner crit">Видеото не беше създадено: {job.error}</div>}
