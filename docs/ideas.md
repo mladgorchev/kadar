@@ -3,6 +3,28 @@
 Features for later, newest first. Each has what it is, why, and the rules it must keep.
 Not built until the owner says so.
 
+## Blog: next articles
+
+Every article leads to a tool that helps with what it's about; give each post its own closing box
+(e.g. a „Продаден“ banner after a sold-property article) instead of always the video one. Spread the
+dates a few days apart. No forecasts of our own and no legal topics (documents, taxes, notaries):
+market figures only as context, cited and linked (НСИ, Капитал, БНР).
+alo.bg and imot.bg publish listings but no advice articles, so practical „как да…“ topics are open;
+market news belongs to the news sites, so take it from the agent's side.
+
+In order:
+1. **Продаден имот: как да го обявите във Facebook и Instagram** → „Продаден“ banner.
+2. **Намалена цена на имот: кога и как да я обявите** → „Намалена цена“ banner.
+3. **Пазарът се охлажда: как да продавате, когато обявите са повече** (2026: fewer sales, more
+   listings; cite the figures) → video, so the listing stands out.
+4. **Как да станете брокер на недвижими имоти** (requirements only from official sources) → brand, video.
+5. **Как да продадете апартамент по-бързо** (for owners; they pick an agent) → video.
+6. **Как да качите видео в обява в imot.bg и alo.bg** (check each site's current steps) → video.
+
+Later: „Имотът не се продава: 7 причини и какво да промените“, „Евро и имоти: как да пишете цената
+в обявата“, „Как брокерът да намери първите си клиенти“, „Личен бранд за брокер“, „Как да отдадете
+апартамент под наем“, „Reels и TikTok за имоти: 10 идеи“.
+
 ## Agent pages
 
 ### Public page for each agent (strongest of these)
