@@ -35,6 +35,19 @@ Later: „Имотът не се продава: 7 причини и какво 
 - **Rules:** the agent chooses which properties show and can turn the page off; no owner names or exact
   addresses; it is a portfolio, not a search portal: don't compete with imot.bg and alo.bg.
 
+### Agency websites (paid service, the step after agent pages)
+- **What:** a proper website for an agency or independent agent on their own domain: their listings,
+  videos, banners and brand, built from the pieces Огледом already has.
+- **Why:** agents already pay for websites, often slow and hard to change. They'd buy from the person
+  who already makes their videos, not from a stranger. One site is worth months of €19 plans, so it
+  brings money sooner, and building them shows what agencies struggle with.
+- **Steps:** free agent page on ogledom.bg → paid site on their domain.
+- **Rules:** a fixed package (what's included, price, delivery time) with a setup fee plus a monthly
+  fee for hosting and updates; anything beyond the package is extra. Sell the result (clients, a
+  professional look), not the speed.
+- **Test first:** one line in the outreach emails, e.g. „Правим и сайтове за агенции, свързани с
+  видеата и обявите Ви“. Build only if two or three agencies ask about it.
+
 ## Who to reach
 
 ### New and independent agents
