@@ -3,6 +3,28 @@
 Features for later, newest first. Each has what it is, why, and the rules it must keep.
 Not built until the owner says so.
 
+## Agent pages
+
+### Public page for each agent (strongest of these)
+- **What:** `ogledom.bg/a/<name>`: the agent's photo, phone, brand colours and their current
+  properties with videos. A link for the Instagram bio, Viber status, email signature and business card.
+- **Why:** agents, new and independent ones most of all, have no page of their own; it makes them look
+  established. Every page a client opens shows Огледом, so it also brings new agents.
+- **Rules:** the agent chooses which properties show and can turn the page off; no owner names or exact
+  addresses; it is a portfolio, not a search portal: don't compete with imot.bg and alo.bg.
+
+## Who to reach
+
+### New and independent agents
+Not a separate product: a marketing angle. Someone starting out needs to look professional on a small
+budget (videos, banners, their own page). Blog posts and outreach aimed at them, e.g. „Как да започнете
+като независим брокер“.
+
+### Private sellers and landlords
+Blog posts only, no product changes: they list once, so the free videos cover them. Exception worth
+watching: landlords with a few flats re-let every year; if they show up in sign-ups, a small plan for
+them may make sense.
+
 ## Ready, waiting for review
 
 ### Banners for Продаден / Отдаден / Намалена цена
