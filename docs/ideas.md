@@ -3,6 +3,28 @@
 Features for later, newest first. Each has what it is, why, and the rules it must keep.
 Not built until the owner says so.
 
+## Video layout, next pass
+
+Measured from a stock "real estate reels" template preview (frames at 0.1 s). Take the timing and
+the principles, never its look: Огледом keeps its own design. Waits until agents use the product.
+The square / 4:5 frame with a gentle pan and sliding bands is already on the `video-layout` branch.
+
+- **Transitions 0.5–0.6 s with motion,** not hard cuts: the next photo slides or wipes in from the
+  top in about 0.6 s, the old text block slides out in about 0.4 s, the new text follows.
+- **Text staggered:** first line, second line about 0.15 s later, each short line of detail another
+  0.1–0.15 s; each part fades and rises in about 0.3–0.4 s with an ease-out. A thin accent line under
+  the title grows slowly (about 1.5 s).
+- **The first 1.5 s:** photo alone for 0.2 s, then the headline panel wipes in (0.4 s) and the price
+  is on screen by about 1.4 s. Ours shows the price at once; animate it in, but stay that fast.
+- **Layout:** photo on the top two-thirds, a solid brand-colour block below with the title and one or
+  two short lines; or the photo full-bleed with text on a semi-transparent panel. Two brand colours
+  plus white. Photos zoom slowly the whole time.
+- **Pace:** that template holds each room 5–8 s because it has no voice. Ours is led by the voice,
+  so 2.5–4 s per photo stays right; don't copy their slowness.
+- **Room labels** („Хол“, „Кухня“, „Спалня“) on each photo make a video easy to follow without sound.
+  We don't know the room of each photo: either the agent picks it, or an image model suggests it.
+- **End card** held about 5 s: logo, name, phone, website.
+
 ## Blog: next articles
 
 Every article leads to a tool that helps with what it's about; give each post its own closing box
