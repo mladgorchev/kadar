@@ -33,10 +33,10 @@ export function CookieNotice() {
   return (
     <div className="cookie-note" role="region" aria-label="Бисквитки">
       <span>
-        Използваме бисквитки на Microsoft Clarity, за да виждаме как се ползва сайтът и да го подобряваме. <a href="/poveritelnost#7-бисквитки-и-данни-в-браузъра">Повече</a>
+        Използваме бисквитки, за да виждаме как се ползва сайтът и да го подобряваме. <a href="/poveritelnost#7-бисквитки-и-данни-в-браузъра">Повече</a>
       </span>
       <span className="cookie-btns">
-        <button type="button" className="ghost" onClick={() => choose(false)}>Отказвам</button>
+        <button type="button" className="no" onClick={() => choose(false)}>Отказвам</button>
         <button type="button" onClick={() => choose(true)}>Приемам</button>
       </span>
     </div>
