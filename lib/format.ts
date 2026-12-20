@@ -9,6 +9,34 @@ export function formatPrice(eur: number | null): string {
   return `${s} €`;
 }
 
+/**
+ * A price as a Bulgarian voice should say it: "168 хиляди евро", "1 милион и 200 хиляди евро".
+ * Bare digits like "168 000 евро" give the voice no language clue and it can read them in Russian.
+ */
+export function spokenPriceBg(eur: number | null, unit = "евро"): string {
+  if (!eur || eur <= 0) return "";
+  const n = Math.round(eur);
+  const m = Math.floor(n / 1_000_000);
+  const k = Math.floor((n % 1_000_000) / 1000);
+  const r = n % 1000;
+  const parts: string[] = [];
+  if (m) parts.push(m === 1 ? "1 милион" : `${m} милиона`);
+  if (k) parts.push(k === 1 ? "1 хиляда" : `${k} хиляди`);
+  if (r || !parts.length) parts.push(String(r));
+  const said = parts.length > 1 ? `${parts.slice(0, -1).join(" ")} и ${parts[parts.length - 1]}` : parts[0];
+  return `${said} ${unit}`;
+}
+
+/** Rewrite amounts of 1000 or more ("168 000 евро", "168000 €") the way spokenPriceBg says them. */
+export function speakableBg(text: string): string {
+  return text.replace(/(\d{1,3}(?:[ \u00a0.]\d{3})+|\d{4,})\s*(евро|€|EUR|лева|лв\.?)(?![\p{L}])/giu, (whole, num: string, unit: string) => {
+    const n = Number(num.replace(/[ \u00a0.]/g, ""));
+    if (!Number.isFinite(n) || n < 1000) return whole;
+    const u = /^(лева|лв)/i.test(unit) ? "лева" : "евро";
+    return spokenPriceBg(n, u) + (unit.endsWith(".") ? "." : "");
+  });
+}
+
 export function formatSize(m2: number | null): string {
   if (!m2 || m2 <= 0) return "";
   return `${Math.round(m2 * 10) / 10} м²`;

@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { formatPrice, placeLine, vuv } from "./format";
+import { formatPrice, placeLine, spokenPriceBg, vuv } from "./format";
 import type { Agency, Lang, Property } from "./types";
 
 /** Longest script that still fits a 30-second video at a calm pace (about 2.1 words a second). */
@@ -11,8 +11,8 @@ The video is a slideshow of the real photos of one property, 20-30 seconds long,
 Rules:
 - Write 40-52 words, never more than 52: about 19-25 seconds when read aloud at a calm pace. The finished video must stay under 30 seconds.
 - Use only facts given in the property details. Never invent features, views, distances, renovations or condition. If a detail is missing, leave it out.
-- Write every number as digits, never in words: area, rooms, floor, distances, years and the price (e.g. "92 квадратни метра", "етаж 4 от 8", "168 000 евро"). The voice reads digits the way people say them; numbers spelled out in words sound stilted.
-- Say the price once.
+- Write every number as digits, never in words: area, rooms, floor, distances and years (e.g. "92 квадратни метра", "етаж 4 от 8"). The voice reads digits the way people say them; numbers spelled out in words sound stilted.
+- Say the price once. In Bulgarian write it with the word for thousands or millions, e.g. "168 хиляди евро", "1 милион и 200 хиляди евро" (bare "168 000 евро" can be read in Russian). In English, "168,000 euros".
 - Start with a hook that names the property type and place. End with a short call to action naming the agency and saying to call (do not read the phone number digit by digit; say "обадете се" / "call us").
 - Plain spoken language, short sentences, no emojis, no hashtags, no headings, no quotation marks, no stage directions.
 - Output only the script text.`;
@@ -101,7 +101,7 @@ export function templateScript(p: Property, agency: Agency, lang: Lang): string 
     if (p.floor) s.push(`Етаж ${p.floor}.`);
     if (p.construction) s.push(`Строителство: ${p.construction}.`);
     if (p.description) s.push(firstSentences(p.description, 2));
-    if (price) s.push(`Цена: ${price.replace("€", "евро")}.`);
+    if (price) s.push(`Цена: ${spokenPriceBg(p.priceEur)}.`);
     s.push(`За оглед се обадете на ${agency.name || "нас"}.`);
   } else {
     const type = (p.type || "property").trim();

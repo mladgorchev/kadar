@@ -1,6 +1,7 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { probeDuration, run, which } from "./proc";
+import { speakableBg } from "./format";
 import type { Lang, VoiceGender, VoiceResult, WordTiming } from "./types";
 
 /**
@@ -18,6 +19,7 @@ import type { Lang, VoiceGender, VoiceResult, WordTiming } from "./types";
  */
 export async function synthesize(text: string, lang: Lang, outDir: string, gender: VoiceGender = "female"): Promise<VoiceResult> {
   const provider = pickProvider();
+  if (lang === "bg") text = speakableBg(text);
   const words = tokenize(text);
   switch (provider) {
     case "google":
