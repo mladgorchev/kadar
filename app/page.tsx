@@ -5,6 +5,7 @@ import { PLAN_CARDS } from "@/lib/plan-cards";
 import { FREE_START, PROPERTY_VIDEOS_CAP, PROPERTY_VIDEOS_DAYS } from "@/lib/plans";
 import { faqPage, JsonLd, organization, pageMeta, SITE, SITE_DESCRIPTION, software, webPage, website } from "@/lib/seo";
 import { Arrow, CONTACT_EMAIL, SIGNUP_URL, SiteFooter, SiteHeader } from "@/components/Site";
+import { DemoVideo } from "./DemoVideo";
 
 const APP = APP_NAME;
 // The phone and the sample video come from env vars, so they can change without code.
@@ -243,30 +244,11 @@ export default function Landing() {
   );
 }
 
-/** Phone frame with the sample video, or an illustration of a video frame until one is set. */
+/** Phone frame with the example video (DEMO_VIDEO_URL overrides it). */
 function Phone() {
   return (
     <div className="sx-phone">
-      {DEMO ? (
-        <video src={DEMO} autoPlay muted loop playsInline controls />
-      ) : (
-        <div className="sx-mock" role="img" aria-label="Илюстрация на кадър от видео">
-          <img className="sx-mock-photo" src="/demo/hero-room.webp" alt="" width={640} height={960} fetchPriority="high" />
-          <div className="sx-mock-price">168 000 €</div>
-          <div className="sx-mock-facts">
-            92 м²  /  3-стаен  /  ет. 4
-            <br />
-            Лазур, Бургас
-          </div>
-          <div className="sx-mock-sub">
-            светъл <b>апартамент</b>
-          </div>
-          <span className="sx-mock-tag">Пример</span>
-          <a className="sx-mock-play" href={SIGNUP_URL} aria-label="Създайте първото видео">
-            <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" /></svg>
-          </a>
-        </div>
-      )}
+      <DemoVideo src={DEMO || "/demo/lazur.mp4"} poster={DEMO ? "" : "/demo/lazur-poster.webp"} />
     </div>
   );
 }

@@ -67,9 +67,9 @@
 .sx-hero-media { position: relative; display: flex; justify-content: center; padding: 10px 0; }
 .sx-hero-media::before { content: ""; position: absolute; inset: 6% 4%; border-radius: 40px; background: linear-gradient(160deg, var(--sx-green-card), #f6e5d3); z-index: 0; }
 .sx-float { position: absolute; z-index: 2; background: #fff; border-radius: 12px; padding: 8px 12px; font-size: 0.85rem; font-weight: 650; box-shadow: var(--sx-shadow); white-space: nowrap; }
-.sx-float.f1 { left: 0; top: 36%; }
-.sx-float.f2 { right: 0; top: 58%; }
-.sx-float.f3 { left: 6%; bottom: 12%; }
+.sx-float.f1 { left: 0; top: 44%; }
+.sx-float.f2 { right: 0; top: 29%; }
+.sx-float.f3 { left: 6%; bottom: 3%; }
 @media (max-width: 900px) {
   .sx-hero-grid { grid-template-columns: 1fr; gap: 28px; }
   .sx-hero { padding-top: 32px; }
@@ -77,19 +77,18 @@
 }
 
 /* Phone */
-.sx-phone { position: relative; z-index: 1; width: 280px; aspect-ratio: 9 / 18.5; border-radius: 40px; padding: 10px; background: #0d1a14; box-shadow: 0 40px 70px -20px rgba(14, 59, 44, 0.5), inset 0 0 0 2px rgba(255, 255, 255, 0.08); }
-.sx-phone video, .sx-mock { width: 100%; height: 100%; border-radius: 31px; object-fit: cover; display: block; background: #000; }
-.sx-mock { position: relative; overflow: hidden; }
-.sx-mock-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 38% 50%; animation: sx-mock-pan 14s ease-in-out infinite alternate; }
-@keyframes sx-mock-pan { from { transform: scale(1.04); } to { transform: scale(1.14) translateX(2%); } }
-@media (prefers-reduced-motion: reduce) { .sx-mock-photo { animation: none; } }
-.sx .sx-mock-play { position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%); width: 68px; height: 68px; border-radius: 50%; display: grid; place-items: center; padding-left: 4px; background: rgba(255, 255, 255, 0.92); color: var(--orange); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); transition: transform 0.15s ease; }
-.sx .sx-mock-play:hover { transform: translate(-50%, -50%) scale(1.08); }
-.sx-mock-play:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-.sx-mock-price { position: absolute; left: 0; right: 0; top: 12%; background: #1e5aa8; color: #fff; font-weight: 800; font-size: 1.55rem; text-align: center; padding: 10px 0; }
-.sx-mock-facts { position: absolute; left: 0; right: 0; top: calc(12% + 52px); background: #f07a32; color: #fff; text-align: center; font-size: 0.78rem; line-height: 1.5; padding: 7px 0; white-space: pre; }
-.sx-mock-sub { position: absolute; left: 0; right: 0; bottom: 24%; text-align: center; color: #fff; font-weight: 800; font-size: 1.15rem; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
-.sx-mock-sub b { color: #ffd84a; }
+.sx-phone { position: relative; z-index: 1; width: 280px; aspect-ratio: 9 / 15.5; border-radius: 40px; padding: 10px; background: #0d1a14; box-shadow: 0 40px 70px -20px rgba(14, 59, 44, 0.5), inset 0 0 0 2px rgba(255, 255, 255, 0.08); }
+.sx-phone video { width: 100%; height: 100%; border-radius: 31px; object-fit: cover; display: block; background: #000; }
+.sx-demo { position: relative; overflow: hidden; }
+.sx-demo { width: 100%; height: 100%; border-radius: 31px; background: #000; }
+.sx-demo video { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 31px; }
+.sx-demo-sound { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 7px; padding: 10px 16px 10px 13px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.94); color: #0e3b2c; font: inherit; font-weight: 700; font-size: 0.9rem; cursor: pointer; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); white-space: nowrap; transition: transform 0.15s; }
+.sx-demo-sound svg { color: #f08a24; }
+.sx-demo-sound:hover { transform: translateX(-50%) scale(1.05); }
+.sx-demo-sound.small { left: auto; right: 12px; bottom: 12px; transform: none; font-size: 0.8rem; padding: 7px 13px 7px 10px; }
+.sx-demo-sound.small:hover { transform: scale(1.05); }
+.sx-demo-mute { position: absolute; right: 12px; bottom: 12px; width: 38px; height: 38px; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.9); color: #0e3b2c; cursor: pointer; }
+.sx-demo-sound:focus-visible, .sx-demo-mute:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .sx-mock-tag { position: absolute; top: 10px; right: 14px; font-size: 0.65rem; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
 
 /* ---------- Where it goes ---------- */
