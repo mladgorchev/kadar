@@ -11,7 +11,8 @@ The video is a slideshow of the real photos of one property, 20-30 seconds long,
 Rules:
 - Write 40-52 words, never more than 52: about 19-25 seconds when read aloud at a calm pace. The finished video must stay under 30 seconds.
 - Use only facts given in the property details. Never invent features, views, distances, renovations or condition. If a detail is missing, leave it out.
-- Say the price once, read naturally (e.g. "сто двайсет и пет хиляди евро" is fine, or digits).
+- Write every number as digits, never in words: area, rooms, floor, distances, years and the price (e.g. "92 квадратни метра", "етаж 4 от 8", "168 000 евро"). The voice reads digits the way people say them; numbers spelled out in words sound stilted.
+- Say the price once.
 - Start with a hook that names the property type and place. End with a short call to action naming the agency and saying to call (do not read the phone number digit by digit; say "обадете се" / "call us").
 - Plain spoken language, short sentences, no emojis, no hashtags, no headings, no quotation marks, no stage directions.
 - Output only the script text.`;
