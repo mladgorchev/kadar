@@ -6,7 +6,8 @@ import { pageMeta } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const d = await getLegal("poveritelnost");
-  return pageMeta({ title: `${d.title} – ${APP_NAME}`, description: d.description, path: "/poveritelnost" });
+  // Not for search results: kept off the index and the sitemap.
+  return { ...pageMeta({ title: `${d.title} – ${APP_NAME}`, description: d.description, path: "/poveritelnost" }), robots: { index: false, follow: true } };
 }
 
 export default function Page() {
