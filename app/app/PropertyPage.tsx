@@ -97,8 +97,8 @@ export function PropertyPage(props: {
   /** The branding a video of this property uses: its client's, or the current one. */
   brandFor: (agencyId: string | null) => AgencyState;
   usage: PlanUsage | null;
-  /** Owners and admins connect the agency's Facebook, Instagram and TikTok. */
-  canConnect?: boolean;
+  /** Opens „Социални мрежи“, where the agency's accounts are connected. */
+  onSocial?: () => void;
   notes: string[];
   onPlan: () => void;
   onBack: () => void;
@@ -1015,7 +1015,7 @@ export function PropertyPage(props: {
                   posts={posts}
                   text={texts.facebook ?? ""}
                   hasVideo={!!latest}
-                  canConnect={props.canConnect !== false}
+                  onSocial={() => props.onSocial?.()}
                   onPublished={() => {
                     loadPosts();
                     load(true);
@@ -1048,7 +1048,7 @@ export function PropertyPage(props: {
                   posts={posts}
                   text={texts.instagram ?? ""}
                   hasVideo={!!latest}
-                  canConnect={props.canConnect !== false}
+                  onSocial={() => props.onSocial?.()}
                   onPublished={() => {
                     loadPosts();
                     load(true);
@@ -1081,7 +1081,7 @@ export function PropertyPage(props: {
                   posts={posts}
                   text={texts.tiktok ?? ""}
                   hasVideo={!!latest}
-                  canConnect={props.canConnect !== false}
+                  onSocial={() => props.onSocial?.()}
                   onPublished={() => {
                     loadPosts();
                     load(true);

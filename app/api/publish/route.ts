@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireCtx } from "@/lib/auth";
 import { accountsOf, allowed, connect, disconnect, PLATFORMS, publishOn, type Platform } from "@/lib/publish";
-import { isId } from "@/lib/agencies";
 
 export const runtime = "nodejs";
 
@@ -18,7 +17,7 @@ export async function GET(req: Request) {
   }
 }
 
-/** POST {platform, propertyId?}: the address to connect an account; the agent comes back to the property. */
+/** POST {platform}: the address to connect an account; the agent comes back to „Социални мрежи“. */
 export async function POST(req: Request) {
   const ctx = await requireCtx(req);
   if (ctx instanceof Response) return ctx;
@@ -28,14 +27,9 @@ export async function POST(req: Request) {
   const platform = body?.platform as Platform;
   if (!PLATFORMS.includes(platform)) return NextResponse.json({ error: "Invalid platform" }, { status: 400 });
   const origin = process.env.SITE_URL || new URL(req.url).origin;
-  const back = new URL("/app", origin);
-  if (typeof body.propertyId === "string" && isId(body.propertyId)) {
-    back.searchParams.set("p", body.propertyId);
-    back.searchParams.set("t", "promo");
-    back.searchParams.set("c", platform);
-  }
+  const back = new URL("/app?view=social", origin);
   try {
-    return NextResponse.json({ url: await connect(ctx, platform, back.toString()) });
+    return NextResponse.json({ url: await connect(ctx, platform, back.toString(), { name: "Огледом", logo: "https://ogledom.bg/icon-512.png", color: "#0e3b2c" }) });
   } catch (e) {
     return NextResponse.json({ error: `Свързването не започна: ${(e as Error).message}` }, { status: 502 });
   }

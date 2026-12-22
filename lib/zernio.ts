@@ -60,16 +60,30 @@ async function call<T>(path: string, init: RequestInit & { body?: string } = {})
   return data as T;
 }
 
-/** The workspace's profile id, created the first time. */
+/**
+ * The workspace's profile id, created the first time. Zernio wants profile names unique, and many workspaces share a
+ * name (the default one), so the name carries the workspace id. A profile is only ever taken if its externalId is
+ * this workspace: never another agency's.
+ */
 export async function profileFor(workspaceId: string, name: string): Promise<string> {
-  const found = await call<{ profiles: { _id: string }[] }>(`/profiles?externalId=${encodeURIComponent(workspaceId)}`);
-  if (found.profiles?.[0]?._id) return found.profiles[0]._id;
+  const own = async () => {
+    const found = await call<{ profiles: { _id: string; externalId?: string }[] }>(`/profiles?externalId=${encodeURIComponent(workspaceId)}`);
+    return found.profiles?.find((p) => p.externalId === workspaceId)?._id ?? null;
+  };
+  const hit = await own();
+  if (hit) return hit;
   try {
-    const made = await call<{ profile: { _id: string } }>("/profiles", { method: "POST", body: JSON.stringify({ name: (name || "Огледом").slice(0, 80), externalId: workspaceId }) });
+    const made = await call<{ profile: { _id: string } }>("/profiles", {
+      method: "POST",
+      body: JSON.stringify({ name: `${(name || "Огледом").slice(0, 60)} · ${workspaceId.slice(0, 8)}`, externalId: workspaceId }),
+    });
     return made.profile._id;
   } catch (e) {
-    const id = ((e as { data?: { details?: { existingProfileId?: string } } }).data?.details?.existingProfileId) ?? null;
-    if (id) return id;
+    // Made by a request running at the same time: look it up again, by workspace only.
+    if ((e as { code?: string }).code === "profile_external_id_conflict") {
+      const again = await own();
+      if (again) return again;
+    }
     throw e;
   }
 }
@@ -83,9 +97,23 @@ export async function accounts(profileId: string): Promise<Account[]> {
     .map((a) => ({ id: a._id, platform: a.platform as Platform, username: a.displayName || a.username || a.name || "" }));
 }
 
+/** Our name on the short screen Zernio shows before the network's own login. */
+export interface Brand {
+  name: string;
+  logo: string;
+  color: string;
+}
+
 /** Where to send the agent to connect an account; Zernio brings them back to `returnTo`. */
-export async function connectUrl(profileId: string, platform: Platform, returnTo: string): Promise<string> {
-  const r = await call<{ authUrl: string }>(`/connect/${platform}?profileId=${encodeURIComponent(profileId)}&redirect_url=${encodeURIComponent(returnTo)}`);
+export async function connectUrl(profileId: string, platform: Platform, returnTo: string, brand?: Brand): Promise<string> {
+  const q = new URLSearchParams({ profileId, redirect_url: returnTo });
+  if (brand) {
+    q.set("welcome", "true");
+    q.set("brandName", brand.name);
+    q.set("logoUrl", brand.logo);
+    q.set("primaryColor", brand.color);
+  }
+  const r = await call<{ authUrl: string }>(`/connect/${platform}?${q}`);
   return r.authUrl;
 }
 

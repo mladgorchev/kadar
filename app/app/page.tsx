@@ -1,5 +1,6 @@
 "use client";
 
+import { Social } from "./Social";
 import { isBrandFont, BRAND_FONTS, type BrandFont } from "@/lib/fonts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminShell, PageHeader, type NavKey } from "@/components/AdminShell";
@@ -27,7 +28,7 @@ interface WorkspaceView {
   billing?: BillingView;
 }
 
-type View = "properties" | "new" | "property" | "videos" | "leads" | "brand" | "team" | "plan" | "profile";
+type View = "properties" | "new" | "property" | "videos" | "leads" | "brand" | "social" | "team" | "plan" | "profile";
 
 /** Logos are kept small (max 800 px wide, PNG keeps transparency) so they save quickly with the agency. */
 async function shrinkLogo(file: Blob): Promise<string> {
@@ -47,7 +48,7 @@ function fromUrl(): { view: View; propId: string | null } {
   const p = q.get("p");
   if (p) return { view: "property", propId: p };
   const v = q.get("view");
-  if (v === "new" || v === "videos" || v === "leads" || v === "brand" || v === "team" || v === "plan" || v === "profile") return { view: v, propId: null };
+  if (v === "new" || v === "videos" || v === "leads" || v === "brand" || v === "social" || v === "team" || v === "plan" || v === "profile") return { view: v, propId: null };
   return { view: "properties", propId: null };
 }
 
@@ -680,6 +681,7 @@ export default function Home() {
         onLeft={() => switchWorkspace("")}
       />
     );
+  else if (view === "social") body = <Social api={api} canConnect={ws?.role !== "member"} onPlan={() => go("plan")} />;
   else if (view === "profile") body = <Profile info={ws} onSaved={loadWorkspace} />;
   else if (view === "plan") body = <Plan info={ws} onRefresh={loadWorkspace} />;
   else if (view === "brand") body = brandView;
@@ -740,7 +742,7 @@ export default function Home() {
         multi={multi}
         brandFor={brandFor}
         usage={ws?.usage ?? null}
-        canConnect={ws?.role !== "member"}
+        onSocial={() => go("social")}
         notes={propNotes}
         onPlan={() => go("plan")}
         onBack={() => go("properties")}
@@ -760,7 +762,7 @@ export default function Home() {
       </>
     );
 
-  const active: NavKey = view === "brand" || view === "videos" || view === "leads" || view === "team" || view === "plan" || view === "profile" ? view : "properties";
+  const active: NavKey = view === "brand" || view === "videos" || view === "leads" || view === "social" || view === "team" || view === "plan" || view === "profile" ? view : "properties";
 
   return (
     <AdminShell

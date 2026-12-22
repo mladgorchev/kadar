@@ -790,3 +790,8 @@ details.howto[open] summary { margin-bottom: 4px; }
 .adm .post-top .link-btn { margin-left: auto; }
 .adm .post-stats { display: flex; gap: 6px 16px; flex-wrap: wrap; font-size: 13.5px; color: var(--ink-2); }
 .adm .post-stats strong { color: var(--ink); font-size: 15px; }
+
+/* „Социални мрежи“ */
+.adm .social-row { display: flex; flex-direction: column; gap: 10px; }
+.adm .social-acc { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; background: var(--hover); border-radius: 10px; }
+.adm .social-how { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--ink-2); font-size: 14px; }

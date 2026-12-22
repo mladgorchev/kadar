@@ -31,8 +31,8 @@ export async function accountsOf(ctx: Ctx) {
   return service.accounts(await profileOf(ctx));
 }
 
-export async function connect(ctx: Ctx, platform: Platform, returnTo: string) {
-  return service.connectUrl(await profileOf(ctx), platform, returnTo);
+export async function connect(ctx: Ctx, platform: Platform, returnTo: string, brand?: service.Brand) {
+  return service.connectUrl(await profileOf(ctx), platform, returnTo, brand);
 }
 
 export async function disconnect(ctx: Ctx, accountId: string) {

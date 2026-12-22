@@ -58,7 +58,7 @@ export function PublishCard(props: {
   posts: PostView[];
   text: string;
   hasVideo: boolean;
-  canConnect: boolean;
+  onSocial: () => void;
   onPublished: () => void;
   onPlan: () => void;
 }) {
@@ -73,20 +73,6 @@ export function PublishCard(props: {
   const [when, setWhen] = useState(() => localIn(60 * 3));
 
   if (!state || !state.on) return null;
-
-  const connect = async () => {
-    setBusy(true);
-    setError("");
-    try {
-      const res = await props.api("/api/publish", json({ platform, propertyId: props.propertyId }));
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error || "Грешка");
-      window.location.href = j.url;
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
-    }
-  };
 
   const publish = async () => {
     setBusy(true);
@@ -121,20 +107,10 @@ export function PublishCard(props: {
         </div>
       ) : !account ? (
         <div className="stack">
-          <p className="muted">
-            {platform === "facebook"
-              ? "Свържете Facebook страницата на агенцията веднъж. После публикувате с един бутон."
-              : platform === "instagram"
-                ? "Свържете Instagram профила на агенцията веднъж (бизнес или авторски профил). После публикувате с един бутон."
-                : "Свържете TikTok профила на агенцията веднъж. После публикувате с един бутон."}
-          </p>
-          {props.canConnect ? (
-            <button type="button" className="primary" onClick={connect} disabled={busy}>
-              {busy ? "Отваряме…" : `Свържи ${name}`}
-            </button>
-          ) : (
-            <p className="field-hint">Профилите се свързват от собственика или администратор на екипа.</p>
-          )}
+          <p className="muted">Свържете {name} на агенцията веднъж, в „Социални мрежи“. После публикувате всеки имот с един бутон.</p>
+          <button type="button" onClick={props.onSocial} style={{ alignSelf: "start" }}>
+            Към „Социални мрежи“
+          </button>
           {state.error && <p className="err">{state.error}</p>}
         </div>
       ) : !props.hasVideo ? (
