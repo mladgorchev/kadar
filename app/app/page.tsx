@@ -3,6 +3,7 @@
 import { isBrandFont, BRAND_FONTS, type BrandFont } from "@/lib/fonts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminShell, PageHeader, type NavKey } from "@/components/AdminShell";
+import { LeadItem, type LeadView } from "./PageCard";
 import { formatPrice } from "@/lib/format";
 import { accountsOn, apiFetch, browserSupabase, loginUrl, WS_KEY } from "@/lib/client-auth";
 import { NewProperty, PropertiesList } from "./Properties";
@@ -13,7 +14,7 @@ import { Team } from "./Team";
 import { Profile } from "./Profile";
 import { JobWatcher, revealVideos } from "./JobWatcher";
 import { Plan, type BillingView } from "./Plan";
-import { agencyPayload, APP, BLANK_AGENCY, fmtDate, NeedsCode, toAgencyState, type AgencyState, type PropertySummary, type SavedAgency, type VideoItem, type PlanUsage } from "./shared";
+import { agencyPayload, APP, BLANK_AGENCY, fmtDate, json, NeedsCode, toAgencyState, type AgencyState, type PropertySummary, type SavedAgency, type VideoItem, type PlanUsage } from "./shared";
 
 /** The signed-in person's workspace, from /api/workspace. */
 interface WorkspaceView {
@@ -26,7 +27,7 @@ interface WorkspaceView {
   billing?: BillingView;
 }
 
-type View = "properties" | "new" | "property" | "videos" | "brand" | "team" | "plan" | "profile";
+type View = "properties" | "new" | "property" | "videos" | "leads" | "brand" | "team" | "plan" | "profile";
 
 /** Logos are kept small (max 800 px wide, PNG keeps transparency) so they save quickly with the agency. */
 async function shrinkLogo(file: Blob): Promise<string> {
@@ -46,7 +47,7 @@ function fromUrl(): { view: View; propId: string | null } {
   const p = q.get("p");
   if (p) return { view: "property", propId: p };
   const v = q.get("view");
-  if (v === "new" || v === "videos" || v === "brand" || v === "team" || v === "plan" || v === "profile") return { view: v, propId: null };
+  if (v === "new" || v === "videos" || v === "leads" || v === "brand" || v === "team" || v === "plan" || v === "profile") return { view: v, propId: null };
   return { view: "properties", propId: null };
 }
 
@@ -143,7 +144,55 @@ export default function Home() {
       localStorage.setItem("agency", JSON.stringify(agency));
     } catch {}
   }, [agency]);
+  // Viewing requests: the count of new ones on „Заявки“, checked every minute and when the tab comes back;
+  // a browser notification when one arrives (if the agent allowed notifications for the videos).
+  const [leadCount, setLeadCount] = useState(0);
+  const [leads, setLeads] = useState<LeadView[] | null>(null);
+  const lastLeadCount = useRef<number | null>(null);
+  const loadLeadCount = useCallback(async () => {
+    if (!accountsOn) return;
+    try {
+      const res = await api("/api/leads?count=1");
+      if (!res.ok) return;
+      const { unseen } = (await res.json()) as { unseen: number };
+      const before = lastLeadCount.current;
+      lastLeadCount.current = unseen;
+      setLeadCount(unseen);
+      if (before !== null && unseen > before && typeof Notification !== "undefined" && Notification.permission === "granted") {
+        new Notification("Нова заявка за оглед", { body: "Купувач остави телефон на страницата на имот.", icon: "/icon.svg", tag: "lead" });
+      }
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
+    if (!ready) return;
+    loadLeadCount();
+    const t = setInterval(loadLeadCount, 60_000);
+    const onFocus = () => document.visibilityState === "visible" && loadLeadCount();
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, [ready, loadLeadCount]);
+  const loadLeads = async () => {
+    try {
+      const res = await api("/api/leads");
+      const data = (await res.json()) as { leads: LeadView[]; error?: string };
+      setLeads(data.leads ?? []);
+      const fresh = (data.leads ?? []).filter((l) => !l.seen).map((l) => l.id);
+      if (fresh.length) {
+        await api("/api/leads", json({ ids: fresh }));
+        lastLeadCount.current = 0;
+        setLeadCount(0);
+      }
+    } catch {
+      setLeads([]);
+    }
+  };
+
+  useEffect(() => {
+    if (view === "leads") loadLeads();
     if (view === "videos") loadVideos();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
@@ -635,6 +684,35 @@ export default function Home() {
   else if (view === "plan") body = <Plan info={ws} onRefresh={loadWorkspace} />;
   else if (view === "brand") body = brandView;
   else if (view === "videos") body = videosView;
+  else if (view === "leads")
+    body = (
+      <>
+        <PageHeader title="Заявки за оглед" sub="От страниците на имотите. Обадете се на купувача: телефонът е линк.">
+          <button type="button" onClick={loadLeads}>Обнови</button>
+        </PageHeader>
+        <div className="layout single" style={{ maxWidth: 820 }}>
+          <div>
+            {leads === null && <p className="muted">Зареждаме…</p>}
+            {leads && leads.length === 0 && (
+              <section className="card">
+                <div className="empty">
+                  <strong>Още няма заявки</strong>
+                  <span>Публикувайте страницата на имот (в имота, „Страница на имота“) и пратете линка или QR кода. Купувачите оставят телефон тук.</span>
+                  <button type="button" className="primary" onClick={() => go("properties")}>Към имотите</button>
+                </div>
+              </section>
+            )}
+            {leads && leads.length > 0 && (
+              <ul className="leads">
+                {leads.map((l) => (
+                  <LeadItem key={l.id} l={l} showProperty onOpen={(pid) => go("property", pid)} />
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </>
+    );
   else if (view === "new")
     body = (
       <>
@@ -681,7 +759,7 @@ export default function Home() {
       </>
     );
 
-  const active: NavKey = view === "brand" || view === "videos" || view === "team" || view === "plan" || view === "profile" ? view : "properties";
+  const active: NavKey = view === "brand" || view === "videos" || view === "leads" || view === "team" || view === "plan" || view === "profile" ? view : "properties";
 
   return (
     <AdminShell
@@ -703,6 +781,7 @@ export default function Home() {
         go("brand");
       }}
       propertyCount={properties?.length}
+      leadCount={leadCount}
     >
       {body}
       <JobWatcher currentPropertyId={view === "property" ? propId : null} onOpen={(pid) => { go("property", pid); revealVideos(); }} onFinished={refresh} />

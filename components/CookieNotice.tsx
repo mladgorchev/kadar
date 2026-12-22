@@ -19,7 +19,8 @@ export function CookieNotice() {
   const [show, setShow] = useState(false);
   useEffect(() => {
     try {
-      if (!localStorage.getItem(COOKIE_CHOICE)) setShow(true);
+      // Property pages (/i/…) set no cookies (Clarity is off there), so they need no notice.
+      if (!localStorage.getItem(COOKIE_CHOICE) && !location.pathname.startsWith("/i/")) setShow(true);
     } catch {}
   }, []);
   if (!show) return null;

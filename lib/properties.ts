@@ -227,13 +227,14 @@ class SupabaseProperties implements PropertyStore {
   }
 
   async idle(before: Date, limit: number) {
-    const { data, error } = await this.db
-      .from("properties")
-      .select("id, photos")
-      .lt("active_at", before.toISOString())
-      .neq("photos", "[]")
-      .limit(limit);
-    if (error) throw dbError(error.message);
+    // Photos of a published page stay while it's published (migration 0007; before it, every property counts).
+    const query = (published: boolean) => {
+      const q = this.db.from("properties").select("id, photos").lt("active_at", before.toISOString()).neq("photos", "[]");
+      return (published ? q.eq("page_on", false) : q).limit(limit);
+    };
+    let { data, error } = await query(true);
+    if (error && /page_on/.test(error.message)) ({ data, error } = await query(false));
+    if (error || !data) throw dbError(error?.message ?? "no data");
     return (data as { id: string; photos: unknown }[]).map((r) => ({ id: r.id, photos: Array.isArray(r.photos) ? (r.photos as string[]) : [] }));
   }
 

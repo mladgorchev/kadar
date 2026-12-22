@@ -1,6 +1,6 @@
 import { promises as fs } from "fs";
 import path from "path";
-import { FEED_FILE, getStore, localJobDir } from "@/lib/store";
+import { getStore, localJobDir } from "@/lib/store";
 
 export const runtime = "nodejs";
 
@@ -11,7 +11,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const feed = new URL(req.url).searchParams.get("format") === "feed";
   let buf: Buffer;
   try {
-    buf = await fs.readFile(path.join(localJobDir(id), feed ? FEED_FILE : "video.mp4"));
+    buf = await fs.readFile(feed ? path.join(localJobDir(id), "video-4x5.mp4") : path.join(localJobDir(id), "video.mp4"));
   } catch {
     return new Response("Not found", { status: 404 });
   }

@@ -39,7 +39,8 @@ function beforeSend(event: BeforeSendEvent): BeforeSendEvent | null {
  * as the statistics above (?notrack=1, previews, bots).
  */
 const CLARITY_ID = "zw1e9ufq0s";
-const PRIVATE = /^\/(app|login|invite|api)(\/|$)/;
+// Also the agencies' property pages (/i/…): their buyers are not recorded.
+const PRIVATE = /^\/(app|login|invite|api|i)(\/|$)/;
 
 type ClarityFn = ((...args: unknown[]) => void) & { q?: unknown[][] };
 

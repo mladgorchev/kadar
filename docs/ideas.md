@@ -16,7 +16,7 @@ place", not "a video maker". Build in this order:
 - ~~**Every format:** the video in 4:5, a Story image (the banners' Story size) and a carousel.~~ Built.
 - **Translations:** text and video in English, maybe Russian and German, for foreign buyers (the coast).
 
-### 2. Public page for each property
+### 2. Public page for each property (built: link, QR code, „Заявете оглед“, 3D tour)
 - **One link per property:** photos, video, details and the agent's contact, to send by Viber or put in a post.
 - **QR code** for the window sign and printed leaflets.
 - **„Заявете оглед“:** a buyer leaves a phone number and the agent is notified. Brings agents clients, the

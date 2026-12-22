@@ -286,11 +286,13 @@ class LocalStore implements Store {
   }
 
   async uploadVideo(id: string, file: string, name = "video.mp4") {
-    await fs.copyFile(file, path.join(localJobDir(id), name));
+    // Literal names only: a variable in the path makes the build trace the whole project into the server bundle.
+    const dest = name === FEED_FILE ? path.join(localJobDir(id), "video-4x5.mp4") : path.join(localJobDir(id), "video.mp4");
+    await fs.copyFile(file, dest);
   }
 
   async videoUrls(id: string) {
-    const feed = existsSync(path.join(localJobDir(id), FEED_FILE)) ? `/api/jobs/${id}/video?download=1&format=feed` : null;
+    const feed = existsSync(path.join(localJobDir(id), "video-4x5.mp4")) ? `/api/jobs/${id}/video?download=1&format=feed` : null;
     return { play: `/api/jobs/${id}/video`, download: `/api/jobs/${id}/video?download=1`, feed };
   }
 

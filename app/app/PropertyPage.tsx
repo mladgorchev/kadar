@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/AdminShell";
 import { BannerCard } from "./BannerCard";
 import { CarouselCard } from "./CarouselCard";
+import { PageCard } from "./PageCard";
 import { VideoPreview } from "./controls";
 import { BRAND_FONTS } from "@/lib/fonts";
 import { formatPrice } from "@/lib/format";
@@ -622,6 +623,7 @@ export function PropertyPage(props: {
             )}
           </section>
 
+          <PageCard id={id} api={api} hasPhotos={photos.length > 0} hasVideo={doneVideos.length > 0} />
           <BannerCard form={form} photos={photos} brand={brand} counted={counted} tag={props.usage?.free === true} />
           <CarouselCard form={form} photos={photos} brand={brand} counted={counted} tag={props.usage?.free === true} />
 
