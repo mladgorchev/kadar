@@ -80,10 +80,10 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
         )}
         <section className="sx-cta">
           <div className="sx-wrap narrow center">
-            <h2>Видео за обявата Ви за минута</h2>
+            <h2>Видео, банери и текстове за обявата, с AI асистент</h2>
             <p>Първите {FREE_START} имота са безплатни. Без карта.</p>
             <div className="sx-actions center">
-              <a className="btn cta sx-big" href={SIGNUP_URL}>Създайте първото видео</a>
+              <a className="btn cta sx-big" href={SIGNUP_URL}>Започнете безплатно</a>
             </div>
           </div>
         </section>

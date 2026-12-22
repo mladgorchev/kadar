@@ -5,7 +5,7 @@ import { FREE_START, PAID_PLANS } from "./plans";
 export const SITE = (process.env.SITE_URL || "https://ogledom.bg").replace(/\/$/, "");
 
 export const SITE_DESCRIPTION =
-  "Кратко вертикално видео за обявата: истинските снимки, глас на български, субтитри, цена и Вашето лого. За alo.bg, imot.bg, Facebook, Instagram и TikTok.";
+  "AI асистент за брокери и агенции: видео с глас, банери, текстове и публикуване във Facebook, Instagram и TikTok за всяка обява, от истинските снимки и с Вашето лого.";
 
 const CONTACT = process.env.CONTACT_EMAIL?.trim() || process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || "";
 

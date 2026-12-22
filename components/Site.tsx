@@ -30,7 +30,7 @@ export function SiteFooter() {
       <div className="sx-footer-inner">
         <div className="sx-footer-brand">
           <Logo name={APP_NAME} />
-          <p>Видео за всяка обява: истинските снимки, глас, субтитри, цена и Вашето лого.</p>
+          <p>AI асистент за обявите: видео, банери, текстове и публикуване, от истинските снимки и с Вашето лого.</p>
         </div>
         <nav className="sx-footer-links" aria-label="Връзки">
           <a href="/#how">Как работи</a>

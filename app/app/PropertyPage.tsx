@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/AdminShell";
-import { enhancePhoto } from "@/lib/enhance";
 import { BannerCard, renderBanner } from "./BannerCard";
 import type { PlannedStep } from "@/lib/assistant";
 import { CarouselCard } from "./CarouselCard";
 import { Lightbox } from "@/components/Lightbox";
+import { PhotoCompare } from "./PhotoCompare";
 import { PageCard } from "./PageCard";
 import { PLATFORM_NAME, PublishCard, type Media, type PostView, type Product, type PublishState } from "./PublishCard";
 import { BANNER_TABS, CHANNEL_TABS, ChannelText, isChannel, History, NEXT, StatusMenu, TABS, VideoGet, type Channel, type Network, type Tab } from "./PropertyLife";
@@ -77,6 +77,8 @@ import { askToNotify, propertyLabel, watchJob } from "./JobWatcher";
 interface Photo {
   name: string;
   url: string | null;
+  /** The original, when this photo was improved. */
+  original?: string | null;
 }
 
 /** Properties opened in this visit, so going back to one shows it at once (then it refreshes). */
@@ -151,7 +153,11 @@ export function PropertyPage(props: {
   const [viewing, setViewing] = useState<number | null>(null);
   // Improved photos → their originals (server-kept), and the progress of „Подобри снимките“.
   const [originals, setOriginals] = useState<Record<string, string>>({});
-  const [enhancing, setEnhancing] = useState("");
+  // The before/after view (index of the photo) and how many photos were improved while it was open.
+  const [comparing, setComparing] = useState<number | null>(null);
+  const savedInCompare = useRef(0);
+  // „Помощник“ waits here until the agent closes the view, so the next steps use the photos they kept.
+  const compareClosed = useRef<((saved: number) => void) | null>(null);
   // „Публикуване“: the network picked under each product, and what the banner and carousel cards can post.
   const [network, setNetwork] = useState<Network>("facebook");
   const [bannerMedia, setBannerMedia] = useState<Media>({ ready: false });
@@ -400,9 +406,9 @@ export function PropertyPage(props: {
     }
   };
 
-  // ---- „Подобри снимките“: light, colour and sharpness (lib/enhance.ts); the originals are kept ----
-  const enhanceOne = async (name: string, url: string) => {
-    const blob = await enhancePhoto(url);
+  // ---- „Подобри“, one photo at a time with before and after (PhotoCompare.tsx, lib/enhance.ts); originals are kept ----
+  /** Save an improved version (made in the browser) in place of the photo. */
+  const saveImproved = async (name: string, blob: Blob) => {
     const res = await api(`/api/properties/${id}/photos`, json({ files: [{ type: "image/jpeg", size: blob.size }], replace: true }));
     const j = await res.json();
     if (!res.ok) throw new Error(j.error || "Снимката не беше качена.");
@@ -411,38 +417,27 @@ export function PropertyPage(props: {
     if (!up.ok) throw new Error("Снимката не беше качена. Опитайте отново.");
     const saved = await api(`/api/properties/${id}`, putJson({ replacePhoto: { from: name, to: u.name } }));
     if (!saved.ok) throw new Error((await saved.json().catch(() => ({}))).error || "Снимката не беше запазена.");
-  };
-  /** Improve the given photos (all not yet improved when none are given); returns how many were done. */
-  const enhance = async (names?: string[]): Promise<number> => {
-    const list = photos.filter((p) => p.url && (names ? names.includes(p.name) : !originals[p.name]));
-    if (!list.length) return 0;
-    setPhotoError("");
-    let done = 0;
-    try {
-      for (const p of list) {
-        setEnhancing(`Подобряваме ${done + 1} от ${list.length}…`);
-        await enhanceOne(p.name, p.url!);
-        done++;
-      }
-      logEvent("photos", done === 1 ? "Подобрена 1 снимка" : `Подобрени ${done} снимки`);
-    } catch (e) {
-      setPhotoError(e instanceof Error ? e.message : String(e));
-      if (!done) throw e;
-    } finally {
-      setEnhancing("");
-      await load(true);
-    }
-    return done;
-  };
-  const restore = async (name: string) => {
-    setPhotoError("");
-    const res = await api(`/api/properties/${id}`, putJson({ restorePhoto: name }));
-    if (!res.ok) setPhotoError((await res.json().catch(() => ({}))).error || "Оригиналът не беше върнат.");
+    savedInCompare.current++;
     await load(true);
   };
-  const restoreAll = async () => {
-    for (const name of photos.map((p) => p.name).filter((n) => originals[n])) await restore(name);
+  const restore = async (name: string) => {
+    const res = await api(`/api/properties/${id}`, putJson({ restorePhoto: name }));
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Оригиналът не беше върнат.");
+    await load(true);
   };
+  const openCompare = (i: number) => {
+    savedInCompare.current = 0;
+    setComparing(i);
+  };
+  const closeCompare = useCallback(() => {
+    const n = savedInCompare.current;
+    savedInCompare.current = 0;
+    setComparing(null);
+    if (n) logEvent("photos", n === 1 ? "Подобрена 1 снимка" : `Подобрени ${n} снимки`);
+    compareClosed.current?.(n);
+    compareClosed.current = null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const improved = photos.filter((p) => originals[p.name]).length;
 
   // ---- Client ----
@@ -617,9 +612,15 @@ export function PropertyPage(props: {
         return "";
       }
       case "photos": {
-        const n = await enhance();
+        // Each photo is improved by hand, seeing it before and after: open the view at the first one not yet improved.
+        const first = photos.findIndex((p) => p.url && !originals[p.name]);
+        if (first < 0) return "Снимките вече са подобрени.";
+        go("photos");
+        const closed = new Promise<number>((ok) => (compareClosed.current = ok));
+        openCompare(first);
+        const n = await closed;
         await new Promise((ok) => setTimeout(ok, 50)); // let the page take the new photos before the next step
-        return n ? (n === 1 ? "Подобрена 1 снимка." : `Подобрени ${n} снимки.`) : "Снимките вече са подобрени.";
+        return n ? (n === 1 ? "Подобрена 1 снимка." : `Подобрени ${n} снимки.`) : "Снимките останаха както са.";
       }
       case "video": {
         if (!photos.length) throw new Error("Добавете поне една снимка.");
@@ -897,20 +898,16 @@ export function PropertyPage(props: {
                   ги отново за ново видео.
                 </div>
               )}
-              {photos.length > 0 && (
+              {photos.some((p) => p.url) && (
                 <div className="enhance-bar">
-                  <button type="button" onClick={() => enhance().catch(() => {})} disabled={!!enhancing || !!photoBusy || improved === photos.length}>
-                    ✦ {improved === photos.length ? "Снимките са подобрени" : improved ? "Подобри останалите снимки" : "Подобри снимките"}
+                  <button type="button" onClick={() => openCompare(Math.max(0, photos.findIndex((p) => p.url && !originals[p.name])))} disabled={!!photoBusy}>
+                    ✦ {improved === photos.length ? "Преди и след" : "Подобри снимките"}
                   </button>
-                  {enhancing ? (
-                    <span className="muted">{enhancing}</span>
-                  ) : improved > 0 ? (
-                    <button type="button" className="link-btn" onClick={restoreAll}>
-                      Върни всички оригинали
-                    </button>
-                  ) : (
-                    <span className="field-hint">Светлина, цветове и острота. Нищо не се добавя и не се маха; оригиналите се пазят.</span>
-                  )}
+                  <span className="field-hint">
+                    {improved
+                      ? `Подобрени ${improved} от ${photos.length}. Всяка снимка поотделно: вижте я преди и след и решете дали да я запазите.`
+                      : "Всяка снимка поотделно: светлина, цветове и острота, преди и след. Нищо не се добавя и не се маха; оригиналите се пазят."}
+                  </span>
                 </div>
               )}
               <div className="thumbs">
@@ -950,12 +947,13 @@ export function PropertyPage(props: {
                       <button type="button" onClick={() => move(i, 1)} disabled={i === photos.length - 1} aria-label="Надясно">
                         →
                       </button>
-                      {originals[p.name] ? (
-                        <button type="button" onClick={() => restore(p.name)} title="Върни оригинала" aria-label="Върни оригинала">
-                          ↺
-                        </button>
-                      ) : (
-                        <button type="button" onClick={() => enhance([p.name]).catch(() => {})} disabled={!!enhancing} title="Подобри снимката" aria-label="Подобри снимката">
+                      {p.url && (
+                        <button
+                          type="button"
+                          onClick={() => openCompare(i)}
+                          title={originals[p.name] ? "Преди и след" : "Подобри снимката"}
+                          aria-label={originals[p.name] ? "Преди и след" : "Подобри снимката"}
+                        >
                           ✦
                         </button>
                       )}
@@ -1450,6 +1448,9 @@ export function PropertyPage(props: {
         </div>
       )}
 
+      {comparing !== null && photos.length > 0 && (
+        <PhotoCompare photos={photos} start={comparing} onSave={saveImproved} onRestore={restore} onClose={closeCompare} />
+      )}
       {viewing !== null && (
         <Lightbox
           images={photos.filter((p) => p.url).map((p) => ({ src: p.url!, alt: `Снимка ${photos.indexOf(p) + 1}` }))}

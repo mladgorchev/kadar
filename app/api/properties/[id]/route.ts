@@ -24,9 +24,13 @@ export async function GET(req: Request, { params }: Params) {
     const p = await props.get(ctx.workspaceId, id);
     if (!p) return NextResponse.json({ error: "Имотът не е намерен." }, { status: 404 });
     const store = getStore();
-    const [urls, rows] = await Promise.all([props.photoUrls(id, p.photos), store.listByProperty(id, 50).catch(() => [])]);
+    // Improved photos also bring their original, for the before/after view.
+    const originals = (p.data.originals ?? {}) as Record<string, string>;
+    const kept = p.photos.map((n) => originals[n]).filter(Boolean);
+    const [urls, rows] = await Promise.all([props.photoUrls(id, [...p.photos, ...kept]), store.listByProperty(id, 50).catch(() => [])]);
     const videos = await Promise.all(rows.map((r) => videoView(store, r)));
-    return NextResponse.json({ property: p, photos: p.photos.map((name) => ({ name, url: urls[name] ?? null })), videos });
+    const photos = p.photos.map((name) => ({ name, url: urls[name] ?? null, original: originals[name] ? (urls[originals[name]] ?? null) : null }));
+    return NextResponse.json({ property: p, photos, videos });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });
   }

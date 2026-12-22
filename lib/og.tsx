@@ -5,7 +5,7 @@ import { APP_NAME } from "./brand";
 
 /** Share images (Facebook, Viber, LinkedIn, X): 1200×630, the site's dark green with the mark and a title. */
 export const OG_SIZE = { width: 1200, height: 630 };
-export const OG_ALT = `${APP_NAME}: видео за обявата за имот`;
+export const OG_ALT = `${APP_NAME}: AI асистент за обявите на имоти`;
 
 const font = () => fs.readFile(path.join(/*turbopackIgnore: true*/ process.cwd(), "fonts", "Montserrat-Bold.ttf"));
 

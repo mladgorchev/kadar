@@ -971,3 +971,33 @@ details.howto[open] summary { margin-bottom: 4px; }
 .adm .s-grid.n5 .s-card:nth-child(n + 4) { grid-column: span 3; }
 @media (max-width: 1180px) { .adm .s-grid.n3, .adm .s-grid.n5, .adm .s-grid.n6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .adm .s-grid.n5 .s-card { grid-column: auto !important; } }
 @media (max-width: 760px) { .adm .s-grid[class*="n"] { grid-template-columns: 1fr; } }
+
+/* ---------- Before and after, one photo at a time (PhotoCompare.tsx) ---------- */
+.lb.pc { grid-template-rows: auto minmax(0, 1fr) auto; place-items: stretch; background: rgb(12, 16, 14); z-index: 2000; }
+.lb.pc .lb-top { position: static; }
+/* The app's button style must not reach the viewers' round buttons. */
+.adm .lb .lb-btn { all: unset; box-sizing: border-box; width: 46px; height: 46px; min-height: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #fff; background: rgba(255, 255, 255, 0.12); border: 0; box-shadow: none; font: 400 26px/1 system-ui, sans-serif; }
+.adm .lb .lb-btn:hover { background: rgba(255, 255, 255, 0.22); }
+.adm .lb .lb-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.adm .lb .pc-nav { font-size: 34px; flex: none; }
+.pc-done { opacity: 0.7; font-weight: 400; }
+.pc-stage { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 0; padding: 0 14px; }
+.pc-box { position: relative; display: grid; max-width: min(100%, 1400px); max-height: 100%; min-height: 200px; min-width: 240px; touch-action: none; cursor: ew-resize; user-select: none; }
+.pc-img { grid-area: 1 / 1; display: block; max-width: 100%; max-height: calc(100vh - 170px); max-height: calc(100dvh - 170px); object-fit: contain; border-radius: 6px; -webkit-user-drag: none; }
+.pc-tag { position: absolute; top: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.55); color: #fff; font: 600 12px/1.2 system-ui, sans-serif; pointer-events: none; }
+.pc-tag.left { left: 12px; }
+.pc-tag.right { right: 12px; }
+.pc-line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 6px rgba(0, 0, 0, 0.4); pointer-events: none; }
+.pc-handle { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 44px; height: 44px; border-radius: 50%; background: #fff; color: #1d2a24; display: grid; place-items: center; font: 700 14px/1 system-ui, sans-serif; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); pointer-events: auto; cursor: ew-resize; }
+.pc-handle:focus-visible { outline: 3px solid var(--accent, #e8743b); }
+.pc-wait { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font: 600 15px/1 system-ui, sans-serif; background: rgba(0, 0, 0, 0.35); border-radius: 6px; }
+.pc-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 14px 20px 18px; color: #fff; }
+.pc-note { font-size: 14px; opacity: 0.85; max-width: 560px; }
+.pc-note.err { color: #ffb4a8; opacity: 1; }
+.pc-actions { display: flex; gap: 8px; margin-left: auto; }
+.adm .pc .pc-actions button:not(.primary) { background: rgba(255, 255, 255, 0.12); color: #fff; border-color: rgba(255, 255, 255, 0.25); }
+@media (max-width: 640px) { .pc-nav { display: none; } .pc-stage { padding: 0; } .pc-img { border-radius: 0; } .pc-bar { padding: 12px; } .pc-actions { width: 100%; } .pc-actions button { flex: 1; } }
+.adm .lb .lb-prev, .adm .lb .lb-next { position: absolute; top: 50%; transform: translateY(-50%); font-size: 34px; }
+.adm .lb .lb-prev { left: 14px; }
+.adm .lb .lb-next { right: 14px; }
+@media (max-width: 640px) { .adm .lb .lb-prev, .adm .lb .lb-next, .adm .lb .pc-nav { display: none; } }

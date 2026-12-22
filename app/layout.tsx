@@ -12,7 +12,7 @@ const APP = APP_NAME;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  title: `${APP} – видео за обявата за минута`,
+  title: `${APP} – AI асистент за обявите на имоти`,
   description: SITE_DESCRIPTION,
   applicationName: APP,
   openGraph: { siteName: APP, locale: "bg_BG", type: "website" },

@@ -3,9 +3,31 @@
 Features for later, newest first. Each has what it is, why, and the rules it must keep.
 Not built until the owner says so.
 
-## Photo enhancement (asked 2026-12-22, not decided)
+## AI agent for real estate (discussed 2026-12-22; the site copy now leads with the assistant)
 
-- Cheap and safe, could be built in-house: one-tap auto light, brightness, straighten verticals. Fine for any listing.
+Position Огледом as an AI assistant for listings, with video as one of its skills. Not a general "do anything" AI:
+an agent that finishes the jobs agents already do, with the agent's approval. In this order:
+
+1. **Instant replies to buyers.** A request from a property page (or later Facebook/Instagram messages) gets an
+   answer at once, any hour: the property's facts, two or three questions (budget, cash or loan, when) and viewing
+   times to choose from. The agent sees the conversation and takes over. Facts only from the property's own data.
+2. **The agent starts things by itself.** New property: photos to review, video, banner „Нова оферта“ and texts,
+   waiting for approval. Status or price change: the matching banner and post. „Продаден“: the post. Later a
+   per-job "do it without asking" switch.
+3. **Weekly report for the owner** (views, requests, what was done): helps agents keep their sellers.
+4. **Price guidance** from comparable listings, only with reliable data; never guessed.
+
+Rules: nothing published without approval at the start; never the address in AI calls, videos or file names;
+no posting to imot.bg or alo.bg by getting around their bot checks (a "copy everything for the portal" button
+instead); no avatars of real agents (consent, fake-video risk, weak Bulgarian lip sync). AI costs must be covered
+by the prices (the price decision is still open).
+
+## Photo enhancement (asked 2026-12-22; light/colour built, the rest not decided)
+
+- Built: light, colour and sharpness in the browser, one photo at a time with a before/after slider; the agent
+  keeps each improved photo or not, and the original can always come back (no bulk improve).
+
+- Still open, in-house: straightening verticals.
 - With an outside AI image service (about €0.02–0.10 a photo): blue sky, declutter or remove an object, virtual staging.
 - Rules if built: the original is always kept; edited photos are marked as edited, since showing a different sky or
   removed defects can mislead buyers (agencies label "виртуално обзавеждане" etc.); never remove fixed defects

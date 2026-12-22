@@ -6,5 +6,5 @@ export const size = OG_SIZE;
 export const contentType = "image/png";
 
 export default function Image() {
-  return ogImage({ kicker: "За брокери на имоти", title: "Видео за всяка обява за минута", note: `Първите ${FREE_START} имота са безплатни` });
+  return ogImage({ kicker: "За брокери на имоти", title: "AI асистент за обявите на имоти", note: `Първите ${FREE_START} имота са безплатни` });
 }

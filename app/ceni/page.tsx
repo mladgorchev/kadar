@@ -6,7 +6,7 @@ import { FREE_START, PAID_PLANS, PROPERTY_VIDEOS_CAP, PROPERTY_VIDEOS_DAYS } fro
 import { CONTACT_EMAIL, SIGNUP_URL, SiteFooter, SiteHeader } from "@/components/Site";
 import { breadcrumbs, faqPage, JsonLd, organization, pageMeta, SITE, software, webPage, website } from "@/lib/seo";
 
-const DESCRIPTION = `Видео за обявите Ви: ${FREE_START} имота безплатно, после от €${PAID_PLANS.agent.priceEur} на месец. Плащате за имотите, не за всяко видео или банер.`;
+const DESCRIPTION = `Видео, банери и текстове за обявите Ви, с AI асистент: ${FREE_START} имота безплатно, после от €${PAID_PLANS.agent.priceEur} на месец. Плащате за имотите, не за всяко видео или банер.`;
 export const metadata: Metadata = pageMeta({ title: `Цени – ${APP_NAME}`, description: DESCRIPTION, path: "/ceni", shareTitle: `Цени на ${APP_NAME}` });
 
 // After signing up, paid plans open the plan page in the app.
@@ -127,7 +127,7 @@ export default function Prices() {
             <h2>Опитайте с {FREE_START} имота</h2>
             <p>Без карта. Ако Ви харесва, изберете план по-късно.</p>
             <div className="sx-actions center">
-              <a className="btn cta sx-big" href={SIGNUP_URL}>Създайте първото видео</a>
+              <a className="btn cta sx-big" href={SIGNUP_URL}>Започнете безплатно</a>
             </div>
           </div>
         </section>
