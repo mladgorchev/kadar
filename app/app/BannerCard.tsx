@@ -8,6 +8,7 @@ import {
   BANNER_LAYOUTS,
   bannerCaption,
   bannerFileName,
+  bannerPill,
   type BannerFormat,
   type BannerKind,
   type BannerLayout,
@@ -36,13 +37,29 @@ function brandFontFamily(key: keyof typeof BRAND_FONTS): Promise<string> {
   return p;
 }
 
+/** "Събота, 10 януари, 11:00–14:00" from the date and time fields. */
+function whenText(date: string, from: string, to: string): string {
+  if (!date) return "";
+  const d = new Date(`${date}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return "";
+  let day = new Intl.DateTimeFormat("bg-BG", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(d);
+  day = day[0].toUpperCase() + day.slice(1);
+  const hours = from && to ? `${from}–${to}` : from ? `от ${from}` : "";
+  return hours ? `${day}, ${hours}` : day;
+}
+
 const num = (s: string) => {
   const n = Number(s.replace(/\s/g, "").replace(",", "."));
   return Number.isFinite(n) && n > 0 ? n : null;
 };
 
 /**
- * Banners for a property that has a video: Продаден, Отдаден, Намалена цена. Drawn in the browser
+ * Banners for a property that has a video, through its life: Нова оферта, Ексклузивно, Намалена цена, Ден на
+ * отворените врати, Резервиран, Продаден, Отдаден. Drawn in the browser
  * (lib/banner.ts) from the property's photos and the brand; the preview is the downloaded file.
  */
 export function BannerCard(props: {
@@ -55,18 +72,27 @@ export function BannerCard(props: {
   tag: boolean;
 }) {
   const { form, brand } = props;
-  const [kind, setKind] = useState<BannerKind>("sold");
+  const [kind, setKind] = useState<BannerKind>("new");
+  const [day, setDay] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [layout, setLayout] = useState<BannerLayout>("photo");
   const [format, setFormat] = useState<BannerFormat>("post");
   const [oldPrice, setOldPrice] = useState("");
   const [newPrice, setNewPrice] = useState(form.priceEur);
-  const [images, setImages] = useState<{ photos: HTMLImageElement[]; logo: HTMLImageElement | null } | null>(null);
+  const [images, setImages] = useState<{
+    photos: HTMLImageElement[];
+    logo: HTMLImageElement | null;
+  } | null>(null);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
 
   // The first four photos and the logo, loaded once per change.
-  const urls = props.photos.slice(0, 4).map((p) => p.url).filter((u): u is string => !!u);
+  const urls = props.photos
+    .slice(0, 4)
+    .map((p) => p.url)
+    .filter((u): u is string => !!u);
   const urlKey = JSON.stringify([urls.map((u) => u.split("?")[0]), brand.logoDataUrl?.length]);
   useEffect(() => {
     if (!props.counted) return;
@@ -88,7 +114,19 @@ export function BannerCard(props: {
   const facts = [size ? `${Math.round(size * 10) / 10} м²` : "", form.rooms.trim(), form.floor.trim() ? `ет. ${form.floor.trim()}` : ""].filter(Boolean);
   const oldP = num(oldPrice);
   const newP = num(newPrice);
-  const priceProblem = kind === "reduced" && (!newP ? "Въведете новата цена." : oldP && oldP <= newP ? "Старата цена трябва да е по-висока от новата." : "");
+  const when = whenText(day, from, to);
+  const priceProblem =
+    kind === "reduced"
+      ? !newP
+        ? "Въведете новата цена."
+        : oldP && oldP <= newP
+          ? "Старата цена трябва да е по-висока от новата."
+          : ""
+      : kind === "openhouse" && !when
+        ? "Изберете датата на деня на отворените врати."
+        : kind === "openhouse" && from && to && to <= from
+          ? "Краят трябва да е след началото."
+          : "";
 
   // Draw whenever anything changes.
   useEffect(() => {
@@ -110,8 +148,9 @@ export function BannerCard(props: {
           type: form.type,
           place,
           facts,
-          oldPrice: oldP,
-          newPrice: newP,
+          oldPrice: kind === "reduced" ? oldP : null,
+          newPrice: bannerPill(kind) === "price" ? newP : null,
+          when: kind === "openhouse" ? when : "",
           photos: images.photos,
           logo: images.logo,
           agencyName: brand.name,
@@ -131,7 +170,25 @@ export function BannerCard(props: {
     return () => {
       live = false;
     };
-  }, [images, kind, layout, format, title, form.type, place, facts.join("|"), oldP, newP, brand.name, brand.phone, brand.brandColor, brand.accentColor, brand.font, props.tag]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [
+    images,
+    kind,
+    layout,
+    format,
+    title,
+    form.type,
+    place,
+    facts.join("|"),
+    oldP,
+    newP,
+    when,
+    brand.name,
+    brand.phone,
+    brand.brandColor,
+    brand.accentColor,
+    brand.font,
+    props.tag,
+  ]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const download = () => {
     if (!canvas.current || priceProblem) return;
@@ -148,7 +205,16 @@ export function BannerCard(props: {
       0.92,
     );
   };
-  const caption = bannerCaption(kind, { title, place, facts, oldPrice: oldP, newPrice: newP, phone: brand.phone, agencyName: brand.name });
+  const caption = bannerCaption(kind, {
+    title,
+    place,
+    facts,
+    oldPrice: oldP,
+    newPrice: newP,
+    when,
+    phone: brand.phone,
+    agencyName: brand.name,
+  });
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(caption);
@@ -163,18 +229,47 @@ export function BannerCard(props: {
     <section className="card" id="banner">
       <div className="card-head">
         <h2>Банер</h2>
-        <span className="muted">Продаден, отдаден, нова цена</span>
+        <span className="muted">Нова оферта, нова цена, продаден и още</span>
       </div>
       {!props.counted ? (
-        <p className="field-hint">Банерите са за имоти с видео: направете първо видео, после покажете, когато имотът е продаден, отдаден или с нова цена.</p>
+        <p className="field-hint">
+          Банерите са за имоти с видео: направете първо видео, после обявете новата оферта, новата цена, деня на отворените врати или продажбата.
+        </p>
       ) : (
         <div className="banner-grid">
           <div className="stack">
-            <div className="seg" role="group" aria-label="Вид">
+            <div className="seg wrap" role="group" aria-label="Вид">
               {BANNER_KINDS.map((k) => (
-                <button key={k.key} type="button" className={kind === k.key ? "on" : ""} aria-pressed={kind === k.key} onClick={() => setKind(k.key)}>{k.label}</button>
+                <button key={k.key} type="button" className={kind === k.key ? "on" : ""} aria-pressed={kind === k.key} onClick={() => setKind(k.key)}>
+                  {k.label}
+                </button>
               ))}
             </div>
+            {(kind === "new" || kind === "exclusive") && (
+              <label>
+                <span>Цена (EUR)</span>
+                <input value={newPrice} onChange={(e) => setNewPrice(e.target.value)} inputMode="decimal" placeholder="168000" />
+                <span className="field-hint">Оставете празно, ако не искате цена на банера.</span>
+              </label>
+            )}
+            {kind === "openhouse" && (
+              <div className="stack">
+                <label>
+                  <span>Дата</span>
+                  <input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+                </label>
+                <div className="grid">
+                  <label>
+                    <span>От</span>
+                    <input type="time" value={from} onChange={(e) => setFrom(e.target.value)} />
+                  </label>
+                  <label>
+                    <span>До</span>
+                    <input type="time" value={to} onChange={(e) => setTo(e.target.value)} />
+                  </label>
+                </div>
+              </div>
+            )}
             {kind === "reduced" && (
               <div className="grid">
                 <label>
@@ -191,7 +286,9 @@ export function BannerCard(props: {
               <span>Изглед</span>
               <div className="seg" role="group" aria-label="Изглед">
                 {BANNER_LAYOUTS.map((l) => (
-                  <button key={l.key} type="button" className={layout === l.key ? "on" : ""} aria-pressed={layout === l.key} onClick={() => setLayout(l.key)}>{l.label}</button>
+                  <button key={l.key} type="button" className={layout === l.key ? "on" : ""} aria-pressed={layout === l.key} onClick={() => setLayout(l.key)}>
+                    {l.label}
+                  </button>
                 ))}
               </div>
             </div>
@@ -199,20 +296,28 @@ export function BannerCard(props: {
               <span>Размер</span>
               <div className="seg" role="group" aria-label="Размер">
                 {BANNER_FORMATS.map((f) => (
-                  <button key={f.key} type="button" className={format === f.key ? "on" : ""} aria-pressed={format === f.key} onClick={() => setFormat(f.key)}>{f.label}</button>
+                  <button key={f.key} type="button" className={format === f.key ? "on" : ""} aria-pressed={format === f.key} onClick={() => setFormat(f.key)}>
+                    {f.label}
+                  </button>
                 ))}
               </div>
             </div>
             {priceProblem && <p className="field-hint warn-text">{priceProblem}</p>}
             {error && <p className="field-hint warn-text">{error}</p>}
-            <button type="button" className="primary" onClick={download} disabled={!images || !!priceProblem}>Изтегли банера</button>
+            <button type="button" className="primary" onClick={download} disabled={!images || !!priceProblem}>
+              Изтегли банера
+            </button>
             <label>
               <span>Текст за публикацията</span>
               <textarea value={caption} readOnly rows={5} />
             </label>
-            <button type="button" onClick={copy}>{copied ? "Копирано" : "Копирай текста"}</button>
+            <button type="button" onClick={copy}>
+              {copied ? "Копирано" : "Копирай текста"}
+            </button>
             {!brand.phone.trim() && <p className="field-hint">Добавете телефон в марката, за да се вижда на банера.</p>}
-            <p className="field-hint">Цветовете, шрифтът, логото и телефонът са от {brand.name.trim() ? `марката „${brand.name.trim()}“` : "марката"}. Снимките са първите от имота.</p>
+            <p className="field-hint">
+              Цветовете, шрифтът, логото и телефонът са от {brand.name.trim() ? `марката „${brand.name.trim()}“` : "марката"}. Снимките са първите от имота.
+            </p>
           </div>
           <div className={`banner-preview ${format}`}>
             {images ? <canvas ref={canvas} aria-label="Преглед на банера" /> : <p className="muted">Зареждаме снимките…</p>}

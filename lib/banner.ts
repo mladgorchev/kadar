@@ -1,5 +1,6 @@
 /**
- * Status banners for a property: Продаден, Отдаден, Намалена цена. One still image in the agency's colours, font
+ * Banners for a property's life: Нова оферта, Ексклузивно, Намалена цена, Ден на отворените врати, Резервиран,
+ * Продаден, Отдаден. One still image in the agency's colours, font
  * and logo, drawn in the browser on a canvas (the preview is the file that is downloaded).
  *
  * Two layouts: "photo" (one photo over the whole image, a round badge, text at the bottom) and "collage" (a large
@@ -8,15 +9,27 @@
  */
 import { formatPrice } from "./format";
 
-export type BannerKind = "sold" | "rented" | "reduced";
+export type BannerKind = "new" | "exclusive" | "reduced" | "openhouse" | "reserved" | "sold" | "rented";
 export type BannerLayout = "photo" | "collage";
 export type BannerFormat = "post" | "story";
 
+/** In the order of a property's life. */
 export const BANNER_KINDS: { key: BannerKind; label: string }[] = [
+  { key: "new", label: "Нова оферта" },
+  { key: "exclusive", label: "Ексклузивно" },
+  { key: "reduced", label: "Намалена цена" },
+  { key: "openhouse", label: "Ден на отворените врати" },
+  { key: "reserved", label: "Резервиран" },
   { key: "sold", label: "Продаден" },
   { key: "rented", label: "Отдаден" },
-  { key: "reduced", label: "Намалена цена" },
 ];
+
+/** What the banner shows on its pill: the price (with the old one crossed out for "reduced"), the date, or nothing (a tick). */
+export function bannerPill(kind: BannerKind): "price" | "date" | null {
+  if (kind === "new" || kind === "exclusive" || kind === "reduced") return "price";
+  if (kind === "openhouse") return "date";
+  return null;
+}
 export const BANNER_LAYOUTS: { key: BannerLayout; label: string }[] = [
   { key: "photo", label: "Голяма снимка" },
   { key: "collage", label: "Колаж" },
@@ -35,7 +48,8 @@ export interface BannerInput {
   place: string; // "Лазур, Бургас"
   facts: string[]; // "92 м²", "3-стаен", "ет. 4"…
   oldPrice: number | null; // for "reduced"
-  newPrice: number | null;
+  newPrice: number | null; // the price for "new", "exclusive" and "reduced"
+  when: string; // for "openhouse": "Събота, 10 януари, 11:00–14:00"
   photos: HTMLImageElement[]; // cover first; up to 3 are used
   logo: HTMLImageElement | null;
   agencyName: string;
@@ -50,10 +64,13 @@ export interface BannerInput {
 
 // ---------- words ----------
 
-/** Продаден / продадена / продадено, by the property type's last word (имот, апартамент: masculine). */
+/** Продаден / продадена / продадено (and резервиран…), by the property type's last word (имот, апартамент: masculine). */
 export function statusWord(kind: BannerKind, type: string): string {
   if (kind === "reduced") return "НАМАЛЕНА ЦЕНА";
-  const base = kind === "sold" ? "ПРОДАДЕН" : "ОТДАДЕН";
+  if (kind === "new") return "НОВА ОФЕРТА";
+  if (kind === "exclusive") return "ЕКСКЛУЗИВНО";
+  if (kind === "openhouse") return "ОТВОРЕНИ ВРАТИ";
+  const base = kind === "sold" ? "ПРОДАДЕН" : kind === "rented" ? "ОТДАДЕН" : "РЕЗЕРВИРАН";
   const last = type.trim().toLowerCase().split(/\s+/).pop() ?? "";
   if (/[ая]$/.test(last)) return `${base}А`;
   if (/[ое]$/.test(last)) return `${base}О`;
@@ -61,13 +78,42 @@ export function statusWord(kind: BannerKind, type: string): string {
 }
 
 /** The small line above the title and the contact call at the bottom. */
-export function bannerLines(kind: BannerKind): { kicker: string; call: string } {
-  if (kind === "sold") return { kicker: "Благодарим за доверието!", call: "Продавате имот? Обадете се" };
-  if (kind === "rented") return { kicker: "Благодарим за доверието!", call: "Отдавате имот? Обадете се" };
-  return { kicker: "Нова цена", call: "За оглед" };
+export function bannerLines(kind: BannerKind): { kicker: string; call: string; pillLabel: string } {
+  switch (kind) {
+    case "sold":
+      return { kicker: "Благодарим за доверието!", call: "Продавате имот? Обадете се", pillLabel: "" };
+    case "rented":
+      return { kicker: "Благодарим за доверието!", call: "Отдавате имот? Обадете се", pillLabel: "" };
+    case "reserved":
+      return { kicker: "Имотът е резервиран", call: "Търсите подобен имот? Обадете се", pillLabel: "" };
+    case "new":
+      return { kicker: "Нова оферта", call: "За оглед", pillLabel: "Цена" };
+    case "exclusive":
+      return { kicker: "Само при нас", call: "За оглед", pillLabel: "Цена" };
+    case "openhouse":
+      return { kicker: "Ден на отворените врати", call: "Запишете се за оглед", pillLabel: "Кога" };
+    default:
+      return { kicker: "Нова цена", call: "За оглед", pillLabel: "Нова цена" };
+  }
 }
 
-const DEFAULT_STATUS: Record<BannerKind, string> = { sold: "#d4372c", rented: "#2563c9", reduced: "#f07a32" };
+const DEFAULT_STATUS: Record<BannerKind, string> = {
+  new: "#1f9d63",
+  exclusive: "#7b3fc4",
+  reduced: "#f07a32",
+  openhouse: "#0f8b8d",
+  reserved: "#c98a12",
+  sold: "#d4372c",
+  rented: "#2563c9",
+};
+
+/** The pill's text, or "" when there's nothing to show (then the kicker line is drawn instead). */
+function pillText(b: BannerInput): string {
+  const p = bannerPill(b.kind);
+  if (p === "price") return b.newPrice ? formatPrice(b.newPrice) : "";
+  if (p === "date") return b.when.trim();
+  return "";
+}
 
 // ---------- colour ----------
 
@@ -345,17 +391,18 @@ function drawPhoto(ctx: Ctx, b: BannerInput, W: number, H: number) {
     y -= t.size * 1.14;
   }
   y -= 14;
-  if (b.kind === "reduced" && b.newPrice) {
-    // New price on a pill in the status colour, the old one crossed out beside it.
-    const np = formatPrice(b.newPrice);
-    const ps = fit(ctx, np, b.headWeight, b.headFont, width * 0.6, 76, 44);
-    const pw = ctx.measureText(np).width + 56;
+  const pill = pillText(b);
+  if (pill) {
+    // The price (or the date) on a pill in the status colour; a lower price has the old one crossed out beside it.
+    const isDate = bannerPill(b.kind) === "date";
+    const ps = fit(ctx, pill, b.headWeight, b.headFont, isDate ? width - 56 : width * 0.6, isDate ? 56 : 76, isDate ? 30 : 44);
+    const pw = ctx.measureText(pill).width + 56;
     const ph = ps * 1.45;
     ctx.fillStyle = status;
     rr(ctx, m, y - ph, pw, ph, ph / 2);
     ctx.fill();
-    text(ctx, np, m + 28, y - ph / 2 + 2, inkOn(status), "left", "middle");
-    if (b.oldPrice) {
+    text(ctx, pill, m + 28, y - ph / 2 + 2, inkOn(status), "left", "middle");
+    if (b.kind === "reduced" && b.oldPrice) {
       ctx.font = font(600, 44, b.bodyFont);
       struck(ctx, formatPrice(b.oldPrice), m + pw + 28, y - ph / 2 + 16, 44, "rgba(255,255,255,0.8)");
     }
@@ -424,26 +471,48 @@ function drawCollage(ctx: Ctx, b: BannerInput, W: number, H: number) {
   const ink = inkOn(b.brandColor);
   const soft = ink === "#ffffff" ? "rgba(255,255,255,0.78)" : "rgba(21,32,27,0.68)";
   const pad = 48;
-  const reduced = b.kind === "reduced" && !!b.newPrice;
-  // For a lower price, measure the price pill first: the title gets the rest of the width.
+  const pill = pillText(b);
+  const isDate = bannerPill(b.kind) === "date";
+  const reduced = !!pill && !isDate; // the price on the right instead of the tick
+  const datePill = !!pill && isDate; // the date on a pill at the top of the card, no tick
+  // With a price, measure it first: the title gets the rest of the width.
+  const pillMax = innerW * 0.34;
   let priceW = 0;
   if (reduced) {
-    fit(ctx, formatPrice(b.newPrice), b.headWeight, b.headFont, innerW * 0.34, 74, 40);
-    priceW = ctx.measureText(formatPrice(b.newPrice)).width + 48;
+    fit(ctx, pill, b.headWeight, b.headFont, pillMax, 74, 40);
+    priceW = ctx.measureText(pill).width + 48;
   }
-  const textW = reduced ? innerW - pad * 2 - priceW - 36 : innerW - pad * 2 - 170;
-  const { kicker, call } = bannerLines(b.kind);
-  ctx.font = font(600, 30, b.bodyFont);
-  text(ctx, reduced ? "" : kicker, m + pad, y + 70, soft);
-  const t = fitBlock(ctx, b.title, b.headWeight, b.headFont, textW, 2, story ? 76 : 66, 40);
-  const titleTop = reduced ? y + 60 : y + 100;
+  const textW = reduced ? innerW - pad * 2 - priceW - 36 : datePill ? innerW - pad * 2 : innerW - pad * 2 - 170;
+  const { kicker, call, pillLabel } = bannerLines(b.kind);
+  let titleTop = y + 100;
+  if (datePill) {
+    const ds = fit(ctx, pill, b.headWeight, b.headFont, textW - 48, 46, 28);
+    const dw = ctx.measureText(pill).width + 48;
+    const dh = ds * 1.45;
+    ctx.fillStyle = status;
+    rr(ctx, m + pad, y + 36, dw, dh, dh / 2);
+    ctx.fill();
+    text(ctx, pill, m + pad + 24, y + 36 + dh / 2 + 2, inkOn(status), "left", "middle");
+    titleTop = y + 36 + dh + 4;
+  } else if (reduced) titleTop = y + 60;
+  else {
+    ctx.font = font(600, 30, b.bodyFont);
+    text(ctx, kicker, m + pad, y + 70, soft);
+  }
+  // The title as large as fits above the place line, inside the card.
+  const placeRoom = b.place ? 54 : 0;
+  let t = fitBlock(ctx, b.title, b.headWeight, b.headFont, textW, 2, story ? 76 : 66, 36);
+  for (let max = t.size; max > 36; max -= 2) {
+    t = fitBlock(ctx, b.title, b.headWeight, b.headFont, textW, 2, max, 36);
+    if (titleTop + t.size * 0.95 + (t.lines.length - 1) * t.size * 1.08 + placeRoom <= y + cardH - 36) break;
+  }
   ctx.font = font(b.headWeight, t.size, b.headFont);
   t.lines.forEach((l, i) => text(ctx, l, m + pad, titleTop + t.size * 0.95 + i * t.size * 1.08, ink));
   if (b.place) {
     fit(ctx, b.place, 500, b.bodyFont, textW, 34, 24);
-    text(ctx, b.place, m + pad, Math.min(y + cardH - 44, titleTop + t.size * 0.95 + t.lines.length * t.size * 1.08 + 20), soft);
+    text(ctx, b.place, m + pad, Math.min(y + cardH - 36, titleTop + t.size * 0.95 + (t.lines.length - 1) * t.size * 1.08 + placeRoom), soft);
   }
-  if (!reduced) {
+  if (!pill) {
     const R = 62;
     const cx = m + innerW - pad - R;
     const cy = y + cardH / 2;
@@ -463,17 +532,16 @@ function drawCollage(ctx: Ctx, b: BannerInput, W: number, H: number) {
   }
   if (reduced) {
     const rx = m + innerW - pad;
-    const np = formatPrice(b.newPrice);
     ctx.font = font(600, 28, b.bodyFont);
-    text(ctx, "Нова цена", rx, y + cardH / 2 - 62, soft, "right");
-    const ps = fit(ctx, np, b.headWeight, b.headFont, innerW * 0.34, 74, 40);
-    const pw = ctx.measureText(np).width + 48;
+    text(ctx, pillLabel, rx, y + cardH / 2 - 62, soft, "right");
+    const ps = fit(ctx, pill, b.headWeight, b.headFont, pillMax, 74, 40);
+    const pw = ctx.measureText(pill).width + 48;
     const ph = ps * 1.4;
     ctx.fillStyle = status;
     rr(ctx, rx - pw, y + cardH / 2 - 40, pw, ph, ph / 2);
     ctx.fill();
-    text(ctx, np, rx - pw / 2, y + cardH / 2 - 40 + ph / 2 + 2, inkOn(status), "center", "middle");
-    if (b.oldPrice) {
+    text(ctx, pill, rx - pw / 2, y + cardH / 2 - 40 + ph / 2 + 2, inkOn(status), "center", "middle");
+    if (b.kind === "reduced" && b.oldPrice) {
       ctx.font = font(600, 36, b.bodyFont);
       struck(ctx, formatPrice(b.oldPrice), rx - 8, y + cardH / 2 - 40 + ph + 52, 36, soft, "right");
     }
@@ -559,16 +627,22 @@ export function bannerFileName(kind: BannerKind, title: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 40);
-  const k = { sold: "prodaden", rented: "otdaden", reduced: "namalena-cena" }[kind];
+  const k = { new: "nova-oferta", exclusive: "ekskluzivno", reduced: "namalena-cena", openhouse: "otvoreni-vrati", reserved: "rezerviran", sold: "prodaden", rented: "otdaden" }[kind];
   return `${k}${slug ? `-${slug}` : ""}.jpg`;
 }
 
 /** A ready text for the post. */
-export function bannerCaption(kind: BannerKind, b: { title: string; place: string; facts: string[]; oldPrice: number | null; newPrice: number | null; phone: string; agencyName: string }): string {
+export function bannerCaption(kind: BannerKind, b: { title: string; place: string; facts: string[]; oldPrice: number | null; newPrice: number | null; when?: string; phone: string; agencyName: string }): string {
   const what = [b.title, b.place].filter(Boolean).join(", ");
   const facts = b.facts.join(" · ");
   const phone = b.phone.trim();
   const tags = ["#имоти", b.place.split(",").pop()?.trim() ? `#имоти${b.place.split(",").pop()!.trim().replace(/\s+/g, "")}` : ""].filter(Boolean).join(" ");
+  const price = b.newPrice ? `Цена: ${formatPrice(b.newPrice)}.` : "";
+  if (kind === "new") return [`Нова оферта! ${what}.`, facts, price, phone ? `За оглед: ${phone}` : "", tags].filter(Boolean).join("\n");
+  if (kind === "exclusive") return [`Ексклузивно при нас! ${what}.`, facts, price, phone ? `За оглед: ${phone}` : "", tags].filter(Boolean).join("\n");
+  if (kind === "openhouse")
+    return [`Ден на отворените врати! ${what}.`, b.when?.trim() ? `Кога: ${b.when.trim()}.` : "", "Заповядайте да разгледате имота.", phone ? `Запишете се за оглед: ${phone}` : "", tags].filter(Boolean).join("\n");
+  if (kind === "reserved") return [`Резервиран! ${what}.`, phone ? `Търсите подобен имот? Обадете ни се: ${phone}` : "", tags].filter(Boolean).join("\n");
   if (kind === "reduced") {
     const prices = b.oldPrice && b.newPrice ? `Нова цена: ${formatPrice(b.newPrice)} (беше ${formatPrice(b.oldPrice)}).` : b.newPrice ? `Нова цена: ${formatPrice(b.newPrice)}.` : "Нова, по-ниска цена.";
     return [`Намалена цена! ${what}.`, prices, facts, phone ? `За оглед: ${phone}` : "", tags].filter(Boolean).join("\n");
