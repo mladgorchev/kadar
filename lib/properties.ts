@@ -20,7 +20,7 @@ export const STATUSES: PropertyStatus[] = ["active", "reduced", "reserved", "sol
 /** One line of a property's history, kept on the server (status changes, banners and other things made). */
 export interface LogEntry {
   at: string;
-  kind: "status" | "banner" | "carousel" | "text" | "page" | "share";
+  kind: "status" | "banner" | "carousel" | "text" | "page" | "share" | "publish";
   text: string;
 }
 export const MAX_LOG = 100;
@@ -38,7 +38,21 @@ export interface PropertyData extends Property {
   log: LogEntry[];
   /** The texts written for each channel, kept so they aren't written again on every visit. */
   texts: Partial<Record<"facebook" | "instagram" | "tiktok" | "portal", string>>;
+  /** Posts published through „Публикувай“ (newest last), kept by the server. */
+  posts: PublishedPost[];
 }
+
+export interface PublishedPost {
+  id: string;
+  platform: "facebook" | "instagram" | "tiktok";
+  account: string;
+  at: string;
+  scheduledFor: string | null;
+  status: string;
+  url: string | null;
+  error: string | null;
+}
+export const MAX_POSTS = 60;
 
 export interface PropertyRecord {
   id: string;
@@ -83,7 +97,24 @@ export function parsePropertyData(v: unknown): PropertyData {
     status: STATUSES.includes(o.status as PropertyStatus) ? (o.status as PropertyStatus) : "active",
     oldPrice: typeof o.oldPrice === "number" && Number.isFinite(o.oldPrice) && o.oldPrice > 0 ? o.oldPrice : null,
     texts: parseTexts(o.texts),
+    posts: Array.isArray(o.posts) ? (o.posts as unknown[]).map(parsePost).filter((p): p is PublishedPost => !!p).slice(-MAX_POSTS) : [],
     log: Array.isArray(o.log) ? (o.log as unknown[]).map(parseLog).filter((e): e is LogEntry => !!e).slice(-MAX_LOG) : [],
+  };
+}
+
+function parsePost(v: unknown): PublishedPost | null {
+  const o = (v ?? {}) as Record<string, unknown>;
+  const s = (k: string) => (typeof o[k] === "string" ? (o[k] as string) : null);
+  if (!s("id") || !["facebook", "instagram", "tiktok"].includes(s("platform") ?? "") || !s("at")) return null;
+  return {
+    id: s("id")!,
+    platform: s("platform") as PublishedPost["platform"],
+    account: (s("account") ?? "").slice(0, 120),
+    at: s("at")!,
+    scheduledFor: s("scheduledFor"),
+    status: (s("status") ?? "publishing").slice(0, 30),
+    url: s("url"),
+    error: s("error")?.slice(0, 300) ?? null,
   };
 }
 
@@ -94,7 +125,7 @@ function parseTexts(v: unknown): PropertyData["texts"] {
   return out;
 }
 
-const LOG_KINDS: LogEntry["kind"][] = ["status", "banner", "carousel", "text", "page", "share"];
+const LOG_KINDS: LogEntry["kind"][] = ["status", "banner", "carousel", "text", "page", "share", "publish"];
 function parseLog(v: unknown): LogEntry | null {
   const o = (v ?? {}) as Record<string, unknown>;
   if (typeof o.at !== "string" || !LOG_KINDS.includes(o.kind as LogEntry["kind"]) || typeof o.text !== "string") return null;

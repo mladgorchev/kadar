@@ -53,6 +53,7 @@ place", not "a video maker". Build in this order:
 - **Analytics:** for posts published through Огледом, likes, comments, views and shares per post, shown under
   each channel and in История; they feed the owner's report (step 4). Posts shared by hand can't be counted.
 - **Cost:** a paid-plan feature, since each connected account costs us money.
+- **Built:** connect, publish the video now or later, posts with views, likes, comments and shares. Next: carousels and banners, and a link from Zernio's webhooks instead of checking.
 - **Setup:** the owner creates the Zernio account and adds its API key; we test on Огледом's own pages first.
 - **Rules:** we post only what the agent chose, to accounts they connected; access removable any time; the
   privacy policy names the posting service before it goes live.

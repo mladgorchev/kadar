@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/AdminShell";
 import { BannerCard } from "./BannerCard";
 import { CarouselCard } from "./CarouselCard";
 import { PageCard } from "./PageCard";
+import { PublishCard, type PostView, type PublishState } from "./PublishCard";
 import { CHANNEL_TABS, ChannelText, History, NEXT, StatusMenu, TABS, VideoGet, type Channel, type Tab } from "./PropertyLife";
 import { bannerFileName, type BannerKind } from "@/lib/banner";
 import { VideoPreview } from "./controls";
@@ -96,6 +97,8 @@ export function PropertyPage(props: {
   /** The branding a video of this property uses: its client's, or the current one. */
   brandFor: (agencyId: string | null) => AgencyState;
   usage: PlanUsage | null;
+  /** Owners and admins connect the agency's Facebook, Instagram and TikTok. */
+  canConnect?: boolean;
   notes: string[];
   onPlan: () => void;
   onBack: () => void;
@@ -135,6 +138,31 @@ export function PropertyPage(props: {
   const [channelPick, setChannel] = useState<Channel | null>(channelFromUrl);
   // The status just chosen, so the header can offer what to make for it.
   const [next, setNext] = useState<PropertyStatus | null>(null);
+  // Publishing: the workspace's connected accounts and this property's posts with their numbers.
+  const [pub, setPub] = useState<PublishState | null>(null);
+  const [posts, setPosts] = useState<PostView[]>([]);
+  const loadPosts = useCallback(() => {
+    api(`/api/properties/${id}/publish`)
+      .then((r) => r.json())
+      .then((j) => setPosts(j.posts ?? []))
+      .catch(() => {});
+  }, [api, id]);
+  useEffect(() => {
+    if (tab !== "promo" || pub) return;
+    api("/api/publish")
+      .then((r) => r.json())
+      .then((j: PublishState) => {
+        setPub(j);
+        if (j.on && j.allowed) loadPosts();
+      })
+      .catch(() => setPub({ on: false, allowed: false, accounts: [] }));
+  }, [tab, pub, api, loadPosts]);
+  // Posts still going out: check again shortly.
+  useEffect(() => {
+    if (!posts.some((x) => ["publishing", "pending"].includes(x.status) || (x.status === "published" && !x.url))) return;
+    const t = setTimeout(loadPosts, 20000);
+    return () => clearTimeout(t);
+  }, [posts, loadPosts]);
   const go = (t: Tab, c?: Channel) => {
     setTab(t);
     if (c) setChannel(c);
@@ -979,6 +1007,21 @@ export function PropertyPage(props: {
             {channel === "facebook" && (
               <div className="stack-l">
                 <ChannelText key="facebook" kind="facebook" value={texts.facebook ?? ""} priceEur={form.priceEur} canWrite={canWrite} onChange={(v) => setText("facebook", v)} write={() => writeText("facebook")} onCopied={() => logEvent("text", "пост за Facebook, копиран")} />
+                <PublishCard
+                  platform="facebook"
+                  api={api}
+                  propertyId={id}
+                  state={pub}
+                  posts={posts}
+                  text={texts.facebook ?? ""}
+                  hasVideo={!!latest}
+                  canConnect={props.canConnect !== false}
+                  onPublished={() => {
+                    loadPosts();
+                    load(true);
+                  }}
+                  onPlan={props.onPlan}
+                />
                 <VideoGet channel="facebook" text={texts.facebook ?? ""} fileName={`${fileBase}-4x5.mp4`} onShared={() => logEvent("share", "видео в Facebook")} video={latest} format="feed" label="Видео за публикация" onMake={() => go("promo", "video")} />
                 <BannerCard
                 form={form}
@@ -997,6 +1040,21 @@ export function PropertyPage(props: {
             {channel === "instagram" && (
               <div className="stack-l">
                 <ChannelText key="instagram" kind="instagram" value={texts.instagram ?? ""} priceEur={form.priceEur} canWrite={canWrite} onChange={(v) => setText("instagram", v)} write={() => writeText("instagram")} onCopied={() => logEvent("text", "пост за Instagram, копиран")} />
+                <PublishCard
+                  platform="instagram"
+                  api={api}
+                  propertyId={id}
+                  state={pub}
+                  posts={posts}
+                  text={texts.instagram ?? ""}
+                  hasVideo={!!latest}
+                  canConnect={props.canConnect !== false}
+                  onPublished={() => {
+                    loadPosts();
+                    load(true);
+                  }}
+                  onPlan={props.onPlan}
+                />
                 <VideoGet channel="instagram" text={texts.instagram ?? ""} fileName={`${fileBase}-reel.mp4`} onShared={() => logEvent("share", "видео в Instagram")} video={latest} format="story" label="Reel" onMake={() => go("promo", "video")} />
                 <CarouselCard shareText={texts.instagram ?? ""} form={form} photos={photos} brand={brand} counted={counted} tag={props.usage?.free === true} onMade={(t) => logEvent("carousel", t)} />
                 <BannerCard
@@ -1015,6 +1073,21 @@ export function PropertyPage(props: {
             {channel === "tiktok" && (
               <div className="stack-l">
                 <ChannelText key="tiktok" kind="tiktok" value={texts.tiktok ?? ""} priceEur={form.priceEur} canWrite={canWrite} onChange={(v) => setText("tiktok", v)} write={() => writeText("tiktok")} onCopied={() => logEvent("text", "текст за TikTok, копиран")} />
+                <PublishCard
+                  platform="tiktok"
+                  api={api}
+                  propertyId={id}
+                  state={pub}
+                  posts={posts}
+                  text={texts.tiktok ?? ""}
+                  hasVideo={!!latest}
+                  canConnect={props.canConnect !== false}
+                  onPublished={() => {
+                    loadPosts();
+                    load(true);
+                  }}
+                  onPlan={props.onPlan}
+                />
                 <VideoGet channel="tiktok" text={texts.tiktok ?? ""} fileName={`${fileBase}-tiktok.mp4`} onShared={() => logEvent("share", "видео в TikTok")} video={latest} format="story" label="Видео за TikTok" onMake={() => go("promo", "video")} />
               </div>
             )}

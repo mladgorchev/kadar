@@ -740,6 +740,7 @@ export default function Home() {
         multi={multi}
         brandFor={brandFor}
         usage={ws?.usage ?? null}
+        canConnect={ws?.role !== "member"}
         notes={propNotes}
         onPlan={() => go("plan")}
         onBack={() => go("properties")}

@@ -59,7 +59,7 @@ export async function PUT(req: Request, { params }: Params) {
     const cur = await props.get(ctx.workspaceId, id);
     if (!cur) return NextResponse.json({ error: "Имотът не е намерен." }, { status: 404 });
     const patch: PropertyPatch = {};
-    const own = { status: cur.data.status, oldPrice: cur.data.oldPrice, log: cur.data.log };
+    const own = { status: cur.data.status, oldPrice: cur.data.oldPrice, log: cur.data.log, posts: cur.data.posts };
     if (body.data) {
       patch.data = { ...parsePropertyData(body.data), ...own };
       // Saves that don't send the channel texts (older pages, other screens) keep them.
