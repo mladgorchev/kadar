@@ -45,7 +45,7 @@ export function PropertiesList(props: {
     if (multi && client !== "all" && (p.agencyId ?? "none") !== client) return false;
     if (!q.trim()) return true;
     const d = p.data as Record<string, string>;
-    return [d.address, d.title, d.type, d.city, d.neighbourhood, d.rooms].join(" ").toLowerCase().includes(q.trim().toLowerCase());
+    return [p.ref, d.address, d.title, d.type, d.city, d.neighbourhood, d.rooms].join(" ").toLowerCase().includes(q.trim().toLowerCase());
   });
 
   return (
@@ -90,7 +90,7 @@ export function PropertiesList(props: {
                   <circle cx="9" cy="9" r="5.5" />
                   <path d="m13.5 13.5 3 3" />
                 </svg>
-                <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Търсене по заглавие, квартал, град" aria-label="Търсене" />
+                <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Търсене по номер, адрес, квартал, град" aria-label="Търсене" />
               </label>
               {multi && agencies && agencies.length > 0 && (
                 <select value={client} onChange={(e) => setClient(e.target.value)} aria-label="Клиент" className="pill-select">
@@ -151,7 +151,11 @@ export function PropertiesList(props: {
                               >
                                 {nameOf(d as Record<string, string>)}
                               </a>
-                              {typeof d.address === "string" && d.address.trim() && <span className="prop-sub">{titleOf(d as Record<string, string>)}</span>}
+                              {(p.ref || (typeof d.address === "string" && d.address.trim())) && (
+                                <span className="prop-sub">
+                                  {[p.ref ? `№ ${p.ref}` : "", typeof d.address === "string" && d.address.trim() ? titleOf(d as Record<string, string>) : ""].filter(Boolean).join(" · ")}
+                                </span>
+                              )}
                             </span>
                             {typeof d.status === "string" && d.status !== "active" && d.status in STATUS_LABEL && (
                               <span className={`status-chip st-${d.status}`}>{STATUS_LABEL[d.status as PropertyStatus]}</span>

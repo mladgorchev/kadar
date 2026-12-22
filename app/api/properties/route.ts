@@ -23,6 +23,7 @@ export async function GET(req: Request) {
     return NextResponse.json({
       properties: list.map((p, i) => ({
         id: p.id,
+        ref: p.ref,
         agencyId: p.agencyId,
         data: p.data,
         photoCount: p.photos.length,

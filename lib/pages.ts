@@ -47,6 +47,8 @@ export interface PublicPage {
   agency: Pick<AgencyRecord, "name" | "phone" | "brandColor" | "accentColor" | "font" | "logo"> | null;
   videoJobId: string | null;
   free: boolean;
+  /** Номер на имота, shown on the page so a buyer can quote it. */
+  ref: string | null;
 }
 
 export const CODE = /^[a-z0-9]{8}$/;
@@ -166,13 +168,13 @@ export async function getPublicPage(code: string): Promise<PublicPage | null> {
   const a = db();
   const { data, error } = await a
     .from("properties")
-    .select("id, workspace_id, agency_id, data, photos, page, page_code")
+    .select("*")
     .eq("page_code", code)
     .eq("page_on", true)
     .maybeSingle();
   if (error) throw dbError(error.message);
   if (!data) return null;
-  const r = data as { id: string; workspace_id: string | null; agency_id: string | null; data: unknown; photos: unknown; page: unknown; page_code: string };
+  const r = data as { id: string; workspace_id: string | null; agency_id: string | null; data: unknown; photos: unknown; page: unknown; page_code: string; ref?: string | null };
   const [agency, job, ws] = await Promise.all([
     r.agency_id
       ? a.from("agencies").select("name, phone, brand_color, accent_color, font, logo").eq("id", r.agency_id).maybeSingle()
@@ -184,6 +186,7 @@ export async function getPublicPage(code: string): Promise<PublicPage | null> {
   return {
     code: r.page_code,
     propertyId: r.id,
+    ref: r.ref ?? null,
     workspaceId: r.workspace_id,
     data: parsePropertyData(r.data),
     photos: Array.isArray(r.photos) ? (r.photos as unknown[]).filter((n): n is string => typeof n === "string") : [],
@@ -231,7 +234,7 @@ export async function addLead(page: PublicPage, f: { name: string; phone: string
     .select("*")
     .single();
   if (error) throw dbError(error.message);
-  return fromLeadRow(data as LeadRow, page.data.title);
+  return fromLeadRow(data as LeadRow, refTitle(page.ref, page.data.title));
 }
 
 interface LeadRow {
@@ -242,15 +245,18 @@ interface LeadRow {
   message: string;
   created_at: string;
   seen_at: string | null;
-  properties?: { data: unknown } | null;
+  properties?: { data: unknown; ref?: string | null } | null;
 }
+
+/** "№ МИ-1001 · Тристаен апартамент", or just the title. */
+export const refTitle = (ref: string | null | undefined, title: string) => (ref ? `№ ${ref} · ${title}` : title);
 
 function fromLeadRow(r: LeadRow, title?: string): Lead {
   const d = r.properties ? parsePropertyData(r.properties.data) : null;
   return {
     id: r.id,
     propertyId: r.property_id,
-    propertyTitle: title ?? (d ? d.title || [d.rooms, d.type, d.neighbourhood || d.city].filter(Boolean).join(", ") : ""),
+    propertyTitle: title ?? (d ? refTitle(r.properties?.ref, d.title || [d.rooms, d.type, d.neighbourhood || d.city].filter(Boolean).join(", ")) : ""),
     name: r.name,
     phone: r.phone,
     message: r.message,
@@ -262,7 +268,7 @@ function fromLeadRow(r: LeadRow, title?: string): Lead {
 /** The workspace's newest requests (or one property's), and how many are new. */
 export async function listLeads(ws: string, propertyId?: string): Promise<{ leads: Lead[]; unseen: number }> {
   const a = db();
-  let q = a.from("leads").select("*, properties(data)").eq("workspace_id", ws).order("created_at", { ascending: false }).limit(200);
+  let q = a.from("leads").select("*, properties(*)").eq("workspace_id", ws).order("created_at", { ascending: false }).limit(200);
   if (propertyId) q = q.eq("property_id", propertyId);
   const [{ data, error }, unseen] = await Promise.all([q, a.from("leads").select("id", { count: "exact", head: true }).eq("workspace_id", ws).is("seen_at", null)]);
   if (error) throw dbError(error.message);

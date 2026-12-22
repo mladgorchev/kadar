@@ -64,9 +64,12 @@ export interface PropertyRecord {
   updatedAt: string;
   activeAt: string;
   photosRemovedAt: string | null;
+  /** The property's number (номер на имота), e.g. "МИ-1001": given when it is made, or typed by the agent. */
+  ref: string | null;
 }
 
 export interface PropertyPatch {
+  ref?: string;
   agencyId?: string | null;
   data?: PropertyData;
   photos?: string[];
@@ -164,6 +167,7 @@ export interface PropertyStore {
 }
 
 function dbError(message: string): Error {
+  if (/properties_ws_ref_idx|duplicate key/.test(message)) return new Error("Този номер вече е на друг имот.");
   if (/properties|property_id/.test(message) && /does not exist|schema cache|Could not find/i.test(message)) {
     return new Error("Таблицата за имоти липсва: пуснете supabase/migrations/0004_properties.sql в Supabase (SQL Editor).");
   }
@@ -180,6 +184,7 @@ interface Row {
   updated_at: string;
   active_at: string;
   photos_removed_at: string | null;
+  ref?: string | null;
 }
 
 const fromRow = (r: Row): PropertyRecord => ({
@@ -192,7 +197,11 @@ const fromRow = (r: Row): PropertyRecord => ({
   updatedAt: r.updated_at,
   activeAt: r.active_at,
   photosRemovedAt: r.photos_removed_at,
+  ref: r.ref ?? null,
 });
+
+/** What a typed-in property number may contain. */
+export const REF_RE = /^[\p{L}\p{N}][\p{L}\p{N} ._\/#-]{0,29}$/u;
 
 const folder = (id: string) => `properties/${id}`;
 const ext = (name: string) => name.split(".").pop() || "jpg";
@@ -231,6 +240,7 @@ class SupabaseProperties implements PropertyStore {
     const row: Record<string, unknown> = { updated_at: now, active_at: now };
     if (p.agencyId !== undefined) row.agency_id = p.agencyId;
     if (p.data) row.data = p.data;
+    if (p.ref !== undefined) row.ref = p.ref;
     if (p.photos) {
       row.photos = p.photos;
       if (p.photos.length) row.photos_removed_at = null;
@@ -349,8 +359,20 @@ class LocalProperties implements PropertyStore {
   }
   async create(_ws: string, f: { agencyId: string | null; data: PropertyData; sourceUrl: string | null }) {
     const now = new Date().toISOString();
-    const rec: PropertyRecord = { id: randomUUID(), agencyId: f.agencyId, data: f.data, photos: [], sourceUrl: f.sourceUrl, createdAt: now, updatedAt: now, activeAt: now, photosRemovedAt: null };
-    await this.write([...(await this.read()), rec]);
+    const all = await this.read();
+    const rec: PropertyRecord = {
+      id: randomUUID(),
+      agencyId: f.agencyId,
+      data: f.data,
+      photos: [],
+      sourceUrl: f.sourceUrl,
+      createdAt: now,
+      updatedAt: now,
+      activeAt: now,
+      photosRemovedAt: null,
+      ref: String(1001 + all.length),
+    };
+    await this.write([...all, rec]);
     return rec;
   }
   async update(_ws: string, id: string, p: PropertyPatch) {
@@ -362,6 +384,7 @@ class LocalProperties implements PropertyStore {
       ...all[i],
       ...(p.agencyId !== undefined ? { agencyId: p.agencyId } : {}),
       ...(p.data ? { data: p.data } : {}),
+      ...(p.ref !== undefined ? { ref: p.ref } : {}),
       ...(p.photos ? { photos: p.photos, photosRemovedAt: p.photos.length ? null : all[i].photosRemovedAt } : {}),
       updatedAt: now,
       activeAt: now,

@@ -87,6 +87,8 @@ interface Loaded {
   sourceUrl: string | null;
   photosRemovedAt: string | null;
   createdAt: string;
+  /** Номер на имота, e.g. "МИ-1001"; null until migration 0008. */
+  ref: string | null;
 }
 
 export function PropertyPage(props: {
@@ -183,6 +185,29 @@ export function PropertyPage(props: {
     if (c) c.property.data = { ...c.property.data, status: p.data.status, oldPrice: p.data.oldPrice, log: p.data.log, priceEur: p.data.priceEur };
   };
 
+  // The property's number: given automatically, changed here if the agency has its own.
+  const [refInput, setRefInput] = useState("");
+  const [refNote, setRefNote] = useState("");
+  const saveRef = async () => {
+    const ref = refInput.replace(/\s+/g, " ").trim();
+    if (!loaded || ref === (loaded.ref ?? "")) return;
+    if (!ref) {
+      setRefInput(loaded.ref ?? "");
+      return;
+    }
+    setRefNote("Запазваме…");
+    try {
+      const res = await api(`/api/properties/${id}`, putJson({ ref }));
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error || "Не беше запазено.");
+      setLoaded((l) => (l ? { ...l, ref: j.property.ref ?? ref } : l));
+      setRefNote("Запазено.");
+      props.onChanged();
+    } catch (e) {
+      setRefNote((e as Error).message);
+    }
+  };
+
   const changeStatus = async (status: PropertyStatus, price?: number): Promise<string | null> => {
     try {
       const res = await api(`/api/properties/${id}`, putJson({ status: { status, price } }));
@@ -221,7 +246,8 @@ export function PropertyPage(props: {
     setLang(p.data.lang === "en" ? "en" : "bg");
     setVoice(p.data.voice === "male" ? "male" : "female");
     setTexts(p.data.texts && typeof p.data.texts === "object" ? p.data.texts : {});
-    setLoaded({ agencyId: p.agencyId, place, sourceUrl: p.sourceUrl, photosRemovedAt: p.photosRemovedAt, createdAt: p.createdAt });
+    setLoaded({ agencyId: p.agencyId, place, sourceUrl: p.sourceUrl, photosRemovedAt: p.photosRemovedAt, createdAt: p.createdAt, ref: p.ref ?? null });
+    setRefInput(p.ref ?? "");
   }, []);
 
   const load = useCallback(
@@ -511,7 +537,7 @@ export function PropertyPage(props: {
           </button>
           <div className="ph-title">
             <h1>{nameOf(form)}</h1>
-            <span className="muted">{[form.address.trim() ? titleOf(form) : "", place].filter(Boolean).join(" · ")}</span>
+            <span className="muted">{[loaded.ref ? `№ ${loaded.ref}` : "", form.address.trim() ? titleOf(form) : "", place].filter(Boolean).join(" · ")}</span>
           </div>
           <StatusMenu status={life.status} priceEur={form.priceEur} onChange={changeStatus} />
           <div className="ph-actions">
@@ -752,6 +778,28 @@ export function PropertyPage(props: {
                     ))}
                   </datalist>
                 </label>
+                {loaded.ref !== null && (
+                  <label>
+                    <span>Номер на имота</span>
+                    <input
+                      value={refInput}
+                      maxLength={30}
+                      onChange={(e) => {
+                        setRefInput(e.target.value);
+                        setRefNote("");
+                      }}
+                      onBlur={saveRef}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          (e.target as HTMLInputElement).blur();
+                        }
+                      }}
+                      autoComplete="off"
+                    />
+                    <p className={refNote && !/Запаз/.test(refNote) ? "err" : "field-hint"}>{refNote || "Даден автоматично. Сменете го, ако агенцията има свой номер."}</p>
+                  </label>
+                )}
                 <label className="full">
                   <span>Адрес (само за Вас)</span>
                   <input value={form.address} onChange={setF("address")} placeholder="ул. Шипка 12, вх. Б" autoComplete="off" />

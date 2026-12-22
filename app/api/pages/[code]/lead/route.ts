@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { emailOn, sendEmail } from "@/lib/email";
-import { addLead, getPublicPage, LEAD_LIMITS, memberEmails, pagePath, validPhone } from "@/lib/pages";
+import { addLead, getPublicPage, LEAD_LIMITS, memberEmails, pagePath, refTitle, validPhone } from "@/lib/pages";
 import { propertyTitle } from "@/lib/properties";
 
 export const runtime = "nodejs";
@@ -38,7 +38,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ code: s
     await addLead(page, { name, phone, message });
     if (emailOn() && page.workspaceId) {
       const site = process.env.SITE_URL?.replace(/\/$/, "") || new URL(req.url).origin;
-      const title = propertyTitle(page.data);
+      const title = refTitle(page.ref, propertyTitle(page.data));
       const to = await memberEmails(page.workspaceId).catch(() => []);
       await sendEmail({
         to,

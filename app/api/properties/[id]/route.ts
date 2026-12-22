@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAgencies, isId } from "@/lib/agencies";
 import { requireCtx } from "@/lib/auth";
-import { getProperties, MAX_PROPERTY_PHOTOS, parsePropertyData, PHOTO_NAME, type PropertyData, type PropertyPatch, type PropertyStatus, STATUSES, withLog } from "@/lib/properties";
+import { getProperties, MAX_PROPERTY_PHOTOS, parsePropertyData, PHOTO_NAME, REF_RE, type PropertyData, type PropertyPatch, type PropertyStatus, STATUSES, withLog } from "@/lib/properties";
 import { formatPrice } from "@/lib/format";
 import { getStore } from "@/lib/store";
 import { videoView } from "@/lib/videos";
@@ -94,6 +94,15 @@ export async function PUT(req: Request, { params }: Params) {
     if (body.event && body.event.kind in LOG_TEXT && typeof body.event.text === "string") {
       const kind = body.event.kind as keyof typeof LOG_TEXT;
       patch.data = withLog(patch.data ?? cur.data, kind, `${LOG_TEXT[kind]}: ${body.event.text.replace(/\s+/g, " ").trim().slice(0, 120)}`);
+    }
+    if (typeof body.ref === "string") {
+      const ref = body.ref.replace(/\s+/g, " ").trim();
+      if (!REF_RE.test(ref)) return NextResponse.json({ error: "Номерът може да има до 30 букви, цифри и знаците - / . # _" }, { status: 400 });
+      if (ref !== cur.ref) {
+        const taken = (await props.list(ctx.workspaceId)).some((x) => x.id !== id && x.ref === ref);
+        if (taken) return NextResponse.json({ error: "Този номер вече е на друг имот." }, { status: 400 });
+        patch.ref = ref;
+      }
     }
     let gone: string[] = [];
     if (Array.isArray(body.photos)) {

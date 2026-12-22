@@ -125,6 +125,8 @@ export interface VideoItem {
 /** A property in the list. */
 export interface PropertySummary {
   id: string;
+  /** Номер на имота, e.g. "МИ-1001" (null until migration 0008). */
+  ref?: string | null;
   agencyId: string | null;
   data: Record<string, unknown>;
   photoCount: number;

@@ -24,6 +24,8 @@ export interface WorkspaceInfo {
   workspaces: { id: string; name: string }[];
   role: "owner" | "admin" | "member";
   usage: { kind: "start" | "month"; used: number; limit: number; resetsAt: string | null } | null;
+  /** How new properties are numbered; null until migration 0008. */
+  refs?: { prefix: string; suffix: string; next: number } | null;
 }
 
 const ROLE: Record<string, string> = { owner: "Собственик", admin: "Администратор", member: "Член" };
@@ -62,6 +64,26 @@ export function Team(props: { info: WorkspaceInfo | null; onWorkspaceChanged: ()
   }, [info]);
 
   const manage = info?.role === "owner" || info?.role === "admin";
+
+  // Property numbers, like Shopify's order numbers: prefix, running number, suffix.
+  const [refs, setRefs] = useState({ prefix: "", suffix: "", next: "1001" });
+  const [refNote, setRefNote] = useState("");
+  useEffect(() => {
+    if (info?.refs) setRefs({ prefix: info.refs.prefix, suffix: info.refs.suffix, next: String(info.refs.next) });
+  }, [info?.refs]);
+  const saveRefs = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRefNote("");
+    const res = await apiFetch("/api/workspace", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refs: { prefix: refs.prefix, suffix: refs.suffix, next: Number(refs.next) } }),
+    });
+    const j = await res.json();
+    if (!res.ok) return setRefNote(j.error || "Грешка");
+    setRefNote("Запазено");
+    props.onWorkspaceChanged();
+  };
 
   const rename = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -204,6 +226,41 @@ export function Team(props: { info: WorkspaceInfo | null; onWorkspaceChanged: ()
                 </p>
               </div>
             </section>
+            {info.refs && (
+              <section className="card">
+                <div className="card-head"><h2>Номера на имотите</h2></div>
+                <p className="muted" style={{ marginTop: 0 }}>Всеки нов имот получава следващия номер. Вече дадените номера не се променят.</p>
+                {manage ? (
+                  <form className="stack" onSubmit={saveRefs}>
+                    <div className="ref-fields">
+                      <label>
+                        <span>Представка</span>
+                        <input value={refs.prefix} maxLength={10} placeholder="МИ-" onChange={(e) => setRefs({ ...refs, prefix: e.target.value })} />
+                      </label>
+                      <label>
+                        <span>Следващ номер</span>
+                        <input value={refs.next} inputMode="numeric" onChange={(e) => setRefs({ ...refs, next: e.target.value.replace(/\D/g, "").slice(0, 8) })} />
+                      </label>
+                      <label>
+                        <span>Наставка</span>
+                        <input value={refs.suffix} maxLength={10} placeholder="-Б" onChange={(e) => setRefs({ ...refs, suffix: e.target.value })} />
+                      </label>
+                    </div>
+                    <p className="field-hint" style={{ margin: 0 }}>
+                      Следващият имот: <strong>{`${refs.prefix}${refs.next || "1001"}${refs.suffix}`}</strong>
+                    </p>
+                    <div className="row">
+                      <button type="submit">Запази</button>
+                      {refNote && <span className={refNote === "Запазено" ? "muted" : "err"}>{refNote}</span>}
+                    </div>
+                  </form>
+                ) : (
+                  <p>
+                    Следващият имот: <strong>{`${info.refs.prefix}${info.refs.next}${info.refs.suffix}`}</strong>
+                  </p>
+                )}
+              </section>
+            )}
             <section className="card">
               <div className="card-head"><h2>Роли</h2></div>
               <p className="muted">Администраторите канят и премахват членове и менят агенциите. Членовете правят видеа и виждат всичко в пространството.</p>

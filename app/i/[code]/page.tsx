@@ -121,6 +121,7 @@ export default async function PropertyPublicPage({ params }: Props) {
               ))}
             </ul>
           )}
+          {page.ref && <p className="pp-ref">Реф. № {page.ref}</p>}
         </section>
 
         <div className="pp-cols">
