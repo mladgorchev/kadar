@@ -371,3 +371,70 @@ export function BannerCard(props: {
     </section>
   );
 }
+
+/**
+ * A banner drawn off screen, as BannerCard draws it, for „Кажете какво да направя“: the 4:5 post format, the big
+ * photo layout. Returns the JPEG and its post text; throws when something it needs is missing.
+ */
+export async function renderBanner(o: {
+  form: PropertyForm;
+  photos: { name: string; url: string | null }[];
+  brand: AgencyState;
+  tag: boolean;
+  kind: BannerKind;
+  oldPrice?: number | null;
+  newPrice?: number | null;
+  date?: string | null;
+  from?: string | null;
+  to?: string | null;
+}): Promise<{ blob: Blob; caption: string; label: string }> {
+  const { form, brand, kind } = o;
+  const urls = o.photos
+    .slice(0, 4)
+    .map((p) => p.url)
+    .filter((u): u is string => !!u);
+  if (!urls.length) throw new Error("Добавете снимки на имота.");
+  const photos = (await Promise.all(urls.map(loadImage))).filter((i): i is HTMLImageElement => !!i);
+  const logo = brand.logoDataUrl ? await loadImage(brand.logoDataUrl) : null;
+  const title = form.title.trim() || titleOf(form) || "Имот";
+  const place = [form.neighbourhood.trim(), form.city.trim()].filter(Boolean).join(", ");
+  const size = num(form.sizeM2);
+  const facts = [size ? `${Math.round(size * 10) / 10} м²` : "", form.rooms.trim(), form.floor.trim() ? `ет. ${form.floor.trim()}` : ""].filter(Boolean);
+  const newP = o.newPrice ?? num(form.priceEur);
+  const oldP = kind === "reduced" ? (o.oldPrice ?? null) : null;
+  const when = kind === "openhouse" ? whenText(o.date ?? "", o.from ?? "", o.to ?? "") : "";
+  if (kind === "reduced" && !newP) throw new Error("Няма нова цена за банера „Намалена цена“.");
+  if (kind === "reduced" && oldP && oldP <= newP!) throw new Error("Старата цена трябва да е по-висока от новата.");
+  if (kind === "openhouse" && !when) throw new Error("Няма дата за деня на отворените врати.");
+  const key = brand.font in BRAND_FONTS ? brand.font : "default";
+  const head = await brandFontFamily(key);
+  const body = getComputedStyle(document.body).fontFamily;
+  await Promise.all([document.fonts.load(`600 30px ${body}`), document.fonts.load(`500 30px ${body}`)]).catch(() => {});
+  const canvas = document.createElement("canvas");
+  drawBanner(canvas, {
+    kind,
+    layout: "photo",
+    format: "post",
+    title,
+    type: form.type,
+    place,
+    facts,
+    oldPrice: oldP,
+    newPrice: bannerPill(kind) === "price" ? newP : null,
+    when,
+    photos,
+    logo,
+    agencyName: brand.name,
+    phone: brand.phone,
+    brandColor: brand.brandColor,
+    accentColor: brand.accentColor,
+    headFont: head,
+    headWeight: BRAND_FONTS[key].bold ? 700 : 400,
+    bodyFont: body,
+    tag: o.tag ? madeWith("bg") : null,
+  });
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.92));
+  if (!blob) throw new Error("Банерът не можа да се запази. Опитайте отново.");
+  const caption = bannerCaption(kind, { title, place, facts, oldPrice: oldP, newPrice: newP, when, phone: brand.phone, agencyName: brand.name });
+  return { blob, caption, label: BANNER_KINDS.find((k) => k.key === kind)?.label ?? "Банер" };
+}

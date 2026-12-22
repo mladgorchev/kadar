@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/AdminShell";
-import { BannerCard } from "./BannerCard";
+import { Assistant } from "./Assistant";
+import { BannerCard, renderBanner } from "./BannerCard";
+import type { PlannedStep } from "@/lib/assistant";
 import { CarouselCard } from "./CarouselCard";
 import { Lightbox } from "@/components/Lightbox";
 import { PageCard } from "./PageCard";
@@ -451,16 +453,25 @@ export function PropertyPage(props: {
     if (!script.trim()) return setError("Генерирайте или напишете текст за гласа.");
     if (photos.length > MAX_VIDEO_PHOTOS)
       return setError(`Видеото използва до ${MAX_VIDEO_PHOTOS} снимки. Махнете някои или ги подредете: първите ${MAX_VIDEO_PHOTOS} влизат във видеото.`);
+    try {
+      await startVideo(script, form);
+    } catch (e) {
+      setError(e instanceof NeedsCode ? e.message : `Видеото не беше създадено: ${e instanceof Error ? e.message : e}`);
+    }
+  };
+
+  /** Save the details, start the video job and watch it; returns the job's id. Throws on any problem. */
+  const startVideo = async (text: string, f: PropertyForm): Promise<string> => {
     const logo = brand.logoDataUrl ? dataUrlToBlob(brand.logoDataUrl) : null;
     askToNotify();
     setJob({ id: "", status: "uploading", warnings: [], videoUrl: null });
     try {
       // The video is made from the saved details: save the latest edits first.
-      const saved = await api(`/api/properties/${id}`, putJson({ data: { ...fromForm(form), script, lang, voice, texts } }));
+      const saved = await api(`/api/properties/${id}`, putJson({ data: { ...fromForm(f), script: text, lang, voice, texts } }));
       if (!saved.ok) throw new Error((await saved.json()).error || "данните не бяха запазени");
       const res = await api(
         "/api/jobs",
-        json({ propertyId: id, data: { agency: agencyPayload(brand), script, lang, voice }, logo: logo ? { type: logo.type, size: logo.size } : null }),
+        json({ propertyId: id, data: { agency: agencyPayload(brand), script: text, lang, voice }, logo: logo ? { type: logo.type, size: logo.size } : null }),
       );
       const created = await res.json();
       if (!res.ok) {
@@ -474,11 +485,135 @@ export function PropertyPage(props: {
       const started = await api(`/api/jobs/${created.id}/start`, { method: "POST" });
       const st = await started.json();
       if (!started.ok) throw new Error(st.error || "Грешка");
-      watchJob({ id: created.id, propertyId: id, label: propertyLabel(form) });
+      watchJob({ id: created.id, propertyId: id, label: propertyLabel(f) });
       poll(created.id);
+      return created.id as string;
     } catch (e) {
       setJob(null);
-      setError(e instanceof NeedsCode ? e.message : `Видеото не беше създадено: ${e instanceof Error ? e.message : e}`);
+      throw e;
+    }
+  };
+
+  // ---- „Кажете какво да направя“: one step of the assistant's plan, with the same calls the buttons use ----
+  const formRef = useRef(form);
+  formRef.current = form;
+  const scriptRef = useRef(script);
+  scriptRef.current = script;
+  const lifeRef = useRef(life);
+  lifeRef.current = life;
+  // Within one run: the video job it started, and the price before a cut it made.
+  const assist = useRef<{ jobId: string | null; oldPrice: number | null; f: PropertyForm | null }>({ jobId: null, oldPrice: null, f: null });
+  const toNum = (v: string) => {
+    const n = Number(v.replace(/\s/g, "").replace(",", "."));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+  const caption = async (platform: string): Promise<string> => {
+    const f = assist.current.f ?? formRef.current;
+    const res = await api("/api/caption", json({ property: fromForm(f), agency: agencyPayload(brand), lang, kind: platform }));
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Текстът не беше написан.");
+    return data.caption as string;
+  };
+  const uploadImages = async (blobs: Blob[]): Promise<string[]> => {
+    const t = await api(`/api/properties/${id}/media`, json({ count: blobs.length }));
+    const tj = await t.json();
+    if (!t.ok) throw new Error(tj.error || "Изображенията не бяха качени.");
+    const targets: { name: string; url: string; method: string; headers: Record<string, string> }[] = tj.targets;
+    const ok = await Promise.all(targets.map((u, i) => fetch(u.url, { method: u.method, headers: u.headers, body: blobs[i] }).then((r) => r.ok).catch(() => false)));
+    if (ok.includes(false)) throw new Error("Изображенията не бяха качени. Опитайте отново.");
+    return targets.map((u) => u.name);
+  };
+  const waitForVideo = async (jobId: string) => {
+    const until = Date.now() + 20 * 60e3;
+    while (Date.now() < until) {
+      const r = await apiFetch(`/api/jobs/${jobId}`);
+      if (!r.ok) throw new Error("Видеото не е намерено.");
+      const j: JobView = await r.json();
+      if (j.status === "done") return;
+      if (j.status === "error") throw new Error("Видеото не се получи, затова не е публикувано.");
+      await new Promise((ok) => setTimeout(ok, 4000));
+    }
+    throw new Error("Видеото се прави твърде дълго. Публикувайте го от „Видео“, когато е готово.");
+  };
+  const bannerFor = (kind: BannerKind, s: { oldPrice?: number | null; newPrice?: number | null; date?: string | null; from?: string | null; to?: string | null }) => {
+    const f = assist.current.f ?? formRef.current;
+    return renderBanner({
+      form: f,
+      photos,
+      brand,
+      tag: props.usage?.free === true,
+      kind,
+      oldPrice: s.oldPrice ?? (kind === "reduced" ? (assist.current.oldPrice ?? lifeRef.current.oldPrice) : null),
+      newPrice: s.newPrice ?? toNum(f.priceEur),
+      date: s.date,
+      from: s.from,
+      to: s.to,
+    });
+  };
+  const runStep = async (s: PlannedStep, all: PlannedStep[]): Promise<string> => {
+    if (s === all[0]) assist.current = { jobId: null, oldPrice: null, f: null };
+    switch (s.do) {
+      case "status": {
+        const before = toNum((assist.current.f ?? formRef.current).priceEur);
+        const err = await changeStatus(s.status, s.price ?? undefined);
+        if (err) throw new Error(err);
+        if (s.status === "reduced" && s.price) {
+          assist.current.oldPrice = before;
+          assist.current.f = { ...(assist.current.f ?? formRef.current), priceEur: String(s.price) };
+        }
+        return "";
+      }
+      case "video": {
+        if (!photos.length) throw new Error("Добавете поне една снимка.");
+        if (photos.length > MAX_VIDEO_PHOTOS) throw new Error(`Видеото използва до ${MAX_VIDEO_PHOTOS} снимки: махнете някои в „Снимки“.`);
+        const f = assist.current.f ?? formRef.current;
+        let text = scriptRef.current.trim();
+        if (!text) {
+          const res = await api("/api/script", json({ property: fromForm(f), agency: agencyPayload(brand), lang }));
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Текстът за гласа не беше написан.");
+          text = data.script;
+          setScript(text);
+        }
+        assist.current.jobId = await startVideo(text, f);
+        return "Видеото се прави: 2–3 минути. Ще го видите в „Видео“.";
+      }
+      case "banner": {
+        const b = await bannerFor(s.kind, s);
+        await claim();
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(b.blob);
+        a.download = bannerFileName(s.kind, (assist.current.f ?? formRef.current).title.trim() || titleOf(assist.current.f ?? formRef.current));
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        logEvent("banner", `${b.label}, от помощника`);
+        return "Изтеглен.";
+      }
+      case "text": {
+        const note = await writeText(s.channel);
+        if (note.startsWith("Текстът не беше")) throw new Error(note);
+        return note || "Готово: виждате го в „Публикуване“.";
+      }
+      case "publish": {
+        let body: Record<string, unknown>;
+        if (s.what === "video") {
+          if (assist.current.jobId) await waitForVideo(assist.current.jobId);
+          else if (!videos.length) throw new Error("Още няма видео: добавете стъпка „видео“.");
+          body = { platform: s.platform, kind: "video", text: await caption(s.platform), at: s.at ?? null };
+        } else {
+          const b = await bannerFor(s.bannerKind ?? "new", {});
+          await claim();
+          const media = await uploadImages([b.blob]);
+          body = { platform: s.platform, kind: "banner", media, text: b.caption, at: s.at ?? null };
+        }
+        const res = await api(`/api/properties/${id}/publish`, json(body));
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.error || "Не беше публикувано.");
+        loadPosts();
+        return s.at ? "Насрочено." : "Изпратено. След минута-две ще се появи там.";
+      }
+      case "cannot":
+        return "";
     }
   };
 
@@ -650,6 +785,7 @@ export function PropertyPage(props: {
           ))}
         </nav>
       </div>
+      <Assistant api={api} propertyId={id} run={runStep} />
 
       {props.notes.length > 0 && (
         <div className="layout single">

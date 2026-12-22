@@ -813,3 +813,25 @@ details.howto[open] summary { margin-bottom: 4px; }
 .adm .promo-nav button.sub { padding-top: 6px; padding-bottom: 6px; padding-left: 22px; }
 .adm .promo-nav button.sub span { font-weight: 500; font-size: 14px; }
 @media (max-width: 760px) { .adm .promo-nav .promo-nav-head { display: none; } }
+
+/* „Кажете какво да направя“ (app/app/Assistant.tsx) */
+.adm .assist { margin: 0 0 16px; display: grid; gap: 12px; }
+.adm .assist-ask { display: flex; gap: 10px; align-items: center; }
+.adm .assist-ask input { flex: 1; min-width: 0; }
+.adm .assist-spark { color: var(--accent, #e8743b); font-size: 18px; line-height: 1; }
+.adm .assist-reply { margin: 0; }
+.adm .assist-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.adm .assist-step { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 9px 12px; border: 1px solid var(--line, #e4e2dc); border-radius: 10px; }
+.adm .assist-step label { display: flex; gap: 10px; align-items: center; margin: 0; font-weight: 500; }
+.adm .assist-step p { grid-column: 1 / -1; margin: 0 0 0 28px; }
+.adm .assist-step.off label { color: var(--muted, #6b6f6c); }
+.adm .assist-step.done { border-color: #9fd3b8; background: #f1faf5; }
+.adm .assist-step.error { border-color: #f1b3ad; background: #fdf3f2; }
+.adm .assist-step.busy { border-color: var(--brand); }
+.adm .assist-state { font-size: 13px; color: var(--muted, #6b6f6c); }
+.adm .assist-step.done .assist-state { color: #1f7a4d; }
+.adm .assist-step.error .assist-state { color: #b42318; }
+.adm .assist-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 640px) { .adm .assist-ask { flex-wrap: wrap; } .adm .assist-ask button { width: 100%; } }
+.adm .assist-step input[type="checkbox"] { width: 18px; height: 18px; flex: none; margin: 0; padding: 0; box-shadow: none; accent-color: var(--brand); }
+.adm .assist-step label > span { flex: 1; }
