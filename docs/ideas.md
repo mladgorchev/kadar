@@ -3,6 +3,53 @@
 Features for later, newest first. Each has what it is, why, and the rules it must keep.
 Not built until the owner says so.
 
+## Everything for the listing (the direction)
+
+General AI tools will soon make a nice image, and later a video, in a minute. Огледом's lasting value is the
+workflow around a property: the agency's brand saved once, the listing imported, the team in one place, and
+every piece of marketing for the property made and kept together. "Everything for marketing a listing, in one
+place", not "a video maker". Build in this order:
+
+### 1. More from the same property (quick wins)
+- **Text for the portals:** a full description for imot.bg and alo.bg (title and longer text), next to the
+  short social post Огледом already writes. Only facts from the listing, as with the video.
+- **More banners:** „Нова оферта“ first (the one agencies post most), then „Ексклузивно“, „Резервиран“,
+  „Ден на отворените врати“.
+- **Every format in one click:** the video in 9:16 (Reels, Stories) and square or 4:5 (feed), a Story image,
+  and a carousel of the best photos with the price.
+- **Translations:** text and video in English, maybe Russian and German, for foreign buyers (the coast).
+
+### 2. Public page for each property
+- **One link per property:** photos, video, details and the agent's contact, to send by Viber or put in a post.
+- **QR code** for the window sign and printed leaflets.
+- **„Заявете оглед“:** a buyer leaves a phone number and the agent is notified. Brings agents clients, the
+  thing they pay for most willingly.
+- **3D tour:** a field for a Matterport (or Kuula, 360°) link, embedded on the page, with a „3D разходка“ badge
+  and a line in the post text. We don't make tours (that needs a scan on site); deeper Matterport integration
+  only if many agents use it, as its developer access needs an agreement and a paid plan.
+- **Rules:** the agent chooses what shows; no owner names or exact addresses. It's the first step to agent pages.
+
+### 3. The property's life
+- **Statuses:** Нова → Намалена цена → Резервиран → Продаден. Each change makes the matching content: a new
+  price makes a new video and the „Намалена цена“ banner.
+- **History:** everything ever made for the property, in one place. This is what a general AI tool can't copy:
+  Огледом remembers the property and the agency.
+
+### 4. Winning the seller
+- **Report for the owner:** what was done for their property and how many people opened its page, so the agent
+  can show the seller they're working.
+- **Presentation for winning a listing:** „Как ще рекламираме Вашия имот“, with a sample video from the
+  seller's own photos. Helps agents win exclusive contracts.
+
+### 5. Later
+- **Publishing straight to the agency's Facebook and Instagram** (needs Meta's app review).
+- Agent pages and portfolio, photo improvements: see below.
+
+### Not planned: copying listings from the portals
+An aggregator built by scraping imot.bg and alo.bg: database rights, the portals' terms, copyright in photos and
+texts, and personal data make it risky, and it would set the portals and agents against us. A listings search
+can come later from agents' own property pages and agency feeds sent with their permission.
+
 ## Video layout, next pass
 
 Measured from a stock "real estate reels" template preview (frames at 0.1 s). Take the timing and
