@@ -182,13 +182,22 @@ export async function makePlan(ctx: Ctx, prop: PropertyRecord, message: string):
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     system: SYSTEM,
+    // The model can't be forced to use the tool ("tool" choice isn't supported): it's asked to, and a plain answer
+    // without it is shown as a reply with no steps.
     tools: [TOOL],
-    tool_choice: { type: "tool", name: "make_plan" },
-    messages: [{ role: "user", content: `${facts(prop, hasVideo, networks, canPublish)}\n\nThe agent's request:\n${message}` }],
+    tool_choice: { type: "auto" },
+    messages: [{ role: "user", content: `${facts(prop, hasVideo, networks, canPublish)}\n\nThe agent's request:\n${message}\n\nAnswer by calling make_plan.` }],
+  }).catch((e) => {
+    console.error("assistant:", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e);
+    throw new Error("Помощникът не отговори. Опитайте отново след малко.");
   });
   if (response.stop_reason === "refusal") throw new Error("Не можем да помогнем с това.");
   const use = response.content.find((b) => b.type === "tool_use");
-  if (!use || use.type !== "tool_use") throw new Error("AI не върна план. Опитайте отново.");
+  if (!use || use.type !== "tool_use") {
+    const text = response.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
+    if (!text) throw new Error("Помощникът не върна стъпки. Опитайте отново.");
+    return { reply: text.slice(0, 600), steps: [] };
+  }
   const input = use.input as { reply?: unknown; steps?: unknown };
   const raw = Array.isArray(input.steps) ? input.steps : [];
   const steps: PlannedStep[] = [];
