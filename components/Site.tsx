@@ -36,6 +36,7 @@ export function SiteFooter() {
           <a href="/#how">Как работи</a>
           <a href="/ceni">Цени</a>
           <a href="/blog">Блог</a>
+          <a href="/blog/reklama-na-nedvizhimi-imoti">Реклама на имоти</a>
           <a href={LOGIN_URL}>Вход</a>
           {CONTACT_EMAIL && <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>}
         </nav>

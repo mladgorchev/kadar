@@ -154,13 +154,19 @@ market figures only as context, cited and linked (НСИ, Капитал, БНР
 alo.bg and imot.bg publish listings but no advice articles, so practical „как да…“ topics are open;
 market news belongs to the news sites, so take it from the agent's side.
 
+Search phrases (checked with Google's suggestions, Dec 2026): titles follow what people type, e.g.
+„реклама на недвижими имоти“ (the main guide, /blog/reklama-na-nedvizhimi-imoti, linked from the
+footer and the other posts), „обява за продажба на имот“, „как да снимам с телефона“, „как да продам
+апартамента си бързо“, „как да стана брокер на недвижими имоти“. Keep slugs when retitling. Don't aim
+at the bare word „имоти“ (portals own it) or at „продаден имот“ (people mean tax there).
+
 In order:
 1. ~~**Продаден имот: как да го обявите във Facebook и Instagram** → „Продаден“ banner.~~ Written (out 26 Dec).
 2. ~~**Намалена цена на имот: кога и как да я обявите** → „Намалена цена“ banner.~~ Written (out 30 Dec).
 3. **Пазарът се охлажда: как да продавате, когато обявите са повече** (2026: fewer sales, more
    listings; cite the figures) → video, so the listing stands out.
 4. **Как да станете брокер на недвижими имоти** (requirements only from official sources) → brand, video.
-5. **Как да продадете апартамент по-бързо** (for owners; they pick an agent) → video.
+5. ~~**Как да продам апартамента си бързо** (for owners; they pick an agent) → video.~~ Written (out 3 Jan).
 6. **Как да качите видео в обява в imot.bg и alo.bg** (check each site's current steps) → video.
 
 Later: „Имотът не се продава: 7 причини и какво да промените“, „Евро и имоти: как да пишете цената

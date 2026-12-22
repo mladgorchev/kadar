@@ -129,7 +129,12 @@ export async function getPosts(scheduled = false): Promise<Post[]> {
 export async function getPost(slug: string): Promise<Post | null> {
   if (!/^[a-z0-9-]+$/.test(slug)) return null;
   const raw = await fs.readFile(path.join(DIR, `${slug}.md`), "utf8").catch(() => null);
-  return raw ? parse(slug, raw) : null;
+  if (!raw) return null;
+  const post = parse(slug, raw);
+  // A link to a post that isn't out yet shows as plain text until that post's day.
+  const coming = new Set((await getPosts(true)).filter((p) => !isOut(p)).map((p) => p.slug));
+  if (coming.size) post.html = post.html.replace(/<a href="\/blog\/([a-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/g, (all, s: string, text: string) => (coming.has(s) ? text : all));
+  return post;
 }
 
 export const dateBg = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("bg-BG", { day: "numeric", month: "long", year: "numeric" });
