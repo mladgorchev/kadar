@@ -29,5 +29,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     voiceProvider: job.voice_provider,
     videoUrl: urls?.play ?? null,
     downloadUrl: urls?.download ?? null,
+    feedUrl: urls?.feed ?? null,
   });
 }

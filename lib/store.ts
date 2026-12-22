@@ -1,7 +1,10 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { promises as fs } from "fs";
+import { existsSync, promises as fs } from "fs";
 import path from "path";
 import type { Agency, Lang, Property, VoiceGender } from "./types";
+
+/** The 4:5 copy of a finished video, for the Facebook and Instagram feed (cut in lib/render.ts). */
+export const FEED_FILE = "video-4x5.mp4";
 
 /**
  * Where jobs and files live.
@@ -60,8 +63,10 @@ export interface Store {
   uploadTargets(id: string, files: { name: string; contentType: string }[]): Promise<UploadTarget[]>;
   listFiles(id: string): Promise<string[]>;
   download(id: string, name: string, dest: string): Promise<void>;
-  uploadVideo(id: string, file: string): Promise<void>;
-  videoUrls(id: string): Promise<{ play: string; download: string }>;
+  /** Saves the finished video (video.mp4, or another name such as the 4:5 copy). */
+  uploadVideo(id: string, file: string, name?: string): Promise<void>;
+  /** Links to watch and download the video; `feed` downloads the 4:5 copy, null for videos made before it existed. */
+  videoUrls(id: string): Promise<{ play: string; download: string; feed: string | null }>;
   removeInputs(id: string, names: string[]): Promise<void>;
   /** Newest videos made for one saved agency. */
   listJobs(agencyId: string, limit: number): Promise<JobRow[]>;
@@ -161,21 +166,23 @@ class SupabaseStore implements Store {
     await fs.writeFile(dest, Buffer.from(await data.arrayBuffer()));
   }
 
-  async uploadVideo(id: string, file: string) {
+  async uploadVideo(id: string, file: string, name = "video.mp4") {
     const buf = await fs.readFile(file);
-    const { error } = await this.files().upload(objectPath(id, "video.mp4"), buf, { contentType: "video/mp4", upsert: true });
+    const { error } = await this.files().upload(objectPath(id, name), buf, { contentType: "video/mp4", upsert: true });
     if (error) throw new Error(`Storage: could not save the video: ${error.message}`);
   }
 
   async videoUrls(id: string) {
     const p = objectPath(id, "video.mp4");
     const week = 7 * 24 * 3600;
-    const [play, dl] = await Promise.all([
+    const [play, dl, feed] = await Promise.all([
       this.files().createSignedUrl(p, week),
       this.files().createSignedUrl(p, week, { download: `video-${id.slice(0, 8)}.mp4` }),
+      // Older videos have no 4:5 copy: then there's an error here, and no link.
+      this.files().createSignedUrl(objectPath(id, FEED_FILE), week, { download: `video-${id.slice(0, 8)}-4x5.mp4` }),
     ]);
     if (play.error || dl.error) throw new Error(`Storage: ${(play.error ?? dl.error)!.message}`);
-    return { play: play.data.signedUrl, download: dl.data.signedUrl };
+    return { play: play.data.signedUrl, download: dl.data.signedUrl, feed: feed.error ? null : feed.data.signedUrl };
   }
 
   async removeInputs(id: string, names: string[]) {
@@ -278,12 +285,13 @@ class LocalStore implements Store {
     await fs.copyFile(path.join(localJobDir(id), "in", name), dest);
   }
 
-  async uploadVideo(id: string, file: string) {
-    await fs.copyFile(file, path.join(localJobDir(id), "video.mp4"));
+  async uploadVideo(id: string, file: string, name = "video.mp4") {
+    await fs.copyFile(file, path.join(localJobDir(id), name));
   }
 
   async videoUrls(id: string) {
-    return { play: `/api/jobs/${id}/video`, download: `/api/jobs/${id}/video?download=1` };
+    const feed = existsSync(path.join(localJobDir(id), FEED_FILE)) ? `/api/jobs/${id}/video?download=1&format=feed` : null;
+    return { play: `/api/jobs/${id}/video`, download: `/api/jobs/${id}/video?download=1`, feed };
   }
 
   async removeInputs(id: string) {

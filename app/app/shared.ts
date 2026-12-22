@@ -103,6 +103,8 @@ export interface VideoItem {
   error: string | null;
   play: string | null;
   download: string | null;
+  /** The 4:5 copy for the feed; null for videos made before it existed. */
+  feed?: string | null;
 }
 
 /** A property in the list. */
@@ -126,6 +128,7 @@ export interface JobView {
   durationSec?: number;
   videoUrl: string | null;
   downloadUrl?: string | null;
+  feedUrl?: string | null;
 }
 
 /** fetch() to our API with the session; throws NeedsCode when the person must sign in or enter the access code. */

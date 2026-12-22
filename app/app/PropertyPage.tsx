@@ -609,7 +609,8 @@ export function PropertyPage(props: {
                         {v.status === "done" && v.play && (
                           <div className="row">
                             <a className="btn" href={v.play} target="_blank" rel="noopener noreferrer">Гледай</a>
-                            <a className="btn primary" href={v.download ?? v.play}>Изтегли</a>
+                            <a className="btn primary" href={v.download ?? v.play} title="Вертикално 9:16: Reels, Stories, TikTok">Изтегли 9:16</a>
+                            {v.feed && <a className="btn" href={v.feed} title="4:5 за публикация във Facebook и Instagram">Изтегли 4:5</a>}
                           </div>
                         )}
                       </td>
@@ -698,7 +699,8 @@ export function PropertyPage(props: {
                   <video className="result-video" src={job.videoUrl} controls playsInline />
                   <p className="ok">Готово: {job.durationSec?.toFixed(0)} сек.</p>
                   {job.warnings.map((w) => <div key={w} className="banner warn">{w}</div>)}
-                  <a className="btn primary big" href={job.downloadUrl ?? job.videoUrl}>Изтегли MP4</a>
+                  <a className="btn primary big" href={job.downloadUrl ?? job.videoUrl}>Изтегли 9:16 (Reels, Stories, TikTok)</a>
+                  {job.feedUrl && <a className="btn big" href={job.feedUrl}>Изтегли 4:5 (публикация във Facebook, Instagram)</a>}
                 </div>
               )}
             </div>

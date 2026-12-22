@@ -1,8 +1,8 @@
 import { promises as fs } from "fs";
 import os from "os";
 import path from "path";
-import { renderVideo } from "./render";
-import { getStore, type JobRow } from "./store";
+import { cropToFeed, renderVideo } from "./render";
+import { FEED_FILE, getStore, type JobRow } from "./store";
 import { synthesize } from "./tts";
 
 /** A render that hasn't finished after this long was cut off (Vercel stops functions at maxDuration). */
@@ -48,6 +48,14 @@ export async function processJob(id: string): Promise<void> {
     );
     warnings.push(...res.warnings);
     await store.uploadVideo(id, out);
+    // The 4:5 feed copy: a few seconds more. If it fails, the 9:16 video is still done.
+    try {
+      const feed = path.join(work, FEED_FILE);
+      await cropToFeed(out, feed);
+      await store.uploadVideo(id, feed, FEED_FILE);
+    } catch (e) {
+      console.error(`[job ${id}] 4:5 copy`, e);
+    }
     await store.updateJob(id, { status: "done", duration_sec: res.duration, warnings });
     await store.removeInputs(id, [...input.photos, ...(input.logo ? [input.logo] : [])]).catch(() => {});
   } catch (err) {

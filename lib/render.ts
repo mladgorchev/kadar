@@ -15,6 +15,11 @@ const MIN_END_CARD = 2.0; // shortened down to this to keep a slightly long vide
 const VOICE_DELAY = 0.4; // voice starts after the first frame settles
 const MAX_TOTAL = 30; // alo.bg accepts uploaded videos up to 30 s
 const MIN_PER_PHOTO = 2.2;
+/**
+ * The 4:5 feed version (1080×1350) is cut from the 9:16 video: everything that matters sits between these lines
+ * (price band from 200, subtitles end at 1360, end card down to the tag at about 1460), the rest is blurred photo.
+ */
+export const FEED = { w: 1080, h: 1350, y: 160 };
 
 export { APP_NAME } from "./brand";
 import { madeWith } from "./brand";
@@ -215,7 +220,8 @@ function overlays(req: RenderRequest, pl: Plan): Overlay[] {
     { start: endFrom, end: endUntil, text: req.agency.phone, y: hy(nameY + 255, hs(96)), size: hs(96), ...head, color: st.onEnd },
   ];
   if (req.showTag) {
-    o.push({ start: endFrom, end: endUntil, text: madeWith(req.lang), y: H - 260, size: 36, opacity: 0.75, color: st.onEnd });
+    // Inside the 4:5 cut (FEED), and above the apps' buttons at the bottom of Reels and Stories.
+    o.push({ start: endFrom, end: endUntil, text: madeWith(req.lang), y: 1420, size: 36, opacity: 0.75, color: st.onEnd });
   }
   return o;
 }
@@ -417,4 +423,17 @@ export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDi
   );
   await run(FFMPEG, args, { cwd: workDir });
   return { duration: total, warnings: pl.warnings };
+}
+
+/** The 4:5 copy for the Facebook and Instagram feed, cut from the finished 9:16 video; the sound is copied as is. */
+export async function cropToFeed(inFile: string, outFile: string): Promise<void> {
+  await run(FFMPEG, [
+    "-y", "-hide_banner", "-loglevel", "error",
+    "-i", inFile,
+    "-vf", `crop=${FEED.w}:${FEED.h}:0:${FEED.y}`,
+    "-c:v", "libx264", "-preset", process.env.X264_PRESET || "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
+    "-c:a", "copy",
+    "-movflags", "+faststart",
+    outFile,
+  ]);
 }

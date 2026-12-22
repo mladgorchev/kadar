@@ -599,7 +599,8 @@ export default function Home() {
                         {v.status === "done" && v.play && (
                           <div className="row">
                             <a className="btn" href={v.play} target="_blank" rel="noopener noreferrer">Гледай</a>
-                            <a className="btn primary" href={v.download ?? v.play}>Изтегли</a>
+                            <a className="btn primary" href={v.download ?? v.play} title="Вертикално 9:16: Reels, Stories, TikTok">Изтегли 9:16</a>
+                            {v.feed && <a className="btn" href={v.feed} title="4:5 за публикация във Facebook и Instagram">Изтегли 4:5</a>}
                           </div>
                         )}
                       </td>

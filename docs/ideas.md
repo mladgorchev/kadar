@@ -13,8 +13,8 @@ place", not "a video maker". Build in this order:
 ### 1. More from the same property (quick wins)
 - ~~**Text for the portals:** a title and longer description for imot.bg and alo.bg.~~ Built („Обява за сайт“).
 - ~~**More banners:** „Нова оферта“, „Ексклузивно“, „Резервиран“, „Ден на отворените врати“.~~ Built.
-- **Every format in one click:** the video in 9:16 (Reels, Stories) and square or 4:5 (feed), a Story image,
-  and a carousel of the best photos with the price.
+- **Every format in one click:** ~~the video in 4:5 for the feed~~ (built: cut from the 9:16 video). Still to do:
+  a Story image, and a carousel of the best photos with the price.
 - **Translations:** text and video in English, maybe Russian and German, for foreign buyers (the coast).
 
 ### 2. Public page for each property

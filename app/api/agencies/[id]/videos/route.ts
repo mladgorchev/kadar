@@ -30,6 +30,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
           error: r.error,
           play: urls?.play ?? null,
           download: urls?.download ?? null,
+          feed: urls?.feed ?? null,
         };
       }),
     );

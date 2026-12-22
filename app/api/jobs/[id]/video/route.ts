@@ -1,6 +1,6 @@
 import { promises as fs } from "fs";
 import path from "path";
-import { getStore, localJobDir } from "@/lib/store";
+import { FEED_FILE, getStore, localJobDir } from "@/lib/store";
 
 export const runtime = "nodejs";
 
@@ -8,9 +8,10 @@ export const runtime = "nodejs";
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   if (getStore().kind !== "local") return new Response("Not found", { status: 404 });
+  const feed = new URL(req.url).searchParams.get("format") === "feed";
   let buf: Buffer;
   try {
-    buf = await fs.readFile(path.join(localJobDir(id), "video.mp4"));
+    buf = await fs.readFile(path.join(localJobDir(id), feed ? FEED_FILE : "video.mp4"));
   } catch {
     return new Response("Not found", { status: 404 });
   }
@@ -21,7 +22,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     "Accept-Ranges": "bytes",
     "Cache-Control": "private, max-age=3600",
   };
-  if (download) base["Content-Disposition"] = `attachment; filename="video-${id.slice(0, 8)}.mp4"`;
+  if (download) base["Content-Disposition"] = `attachment; filename="video-${id.slice(0, 8)}${feed ? "-4x5" : ""}.mp4"`;
 
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");
   if (m && (m[1] || m[2]) && !download) {
