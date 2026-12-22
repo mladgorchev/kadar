@@ -62,6 +62,8 @@ export async function PUT(req: Request, { params }: Params) {
     const own = { status: cur.data.status, oldPrice: cur.data.oldPrice, log: cur.data.log };
     if (body.data) {
       patch.data = { ...parsePropertyData(body.data), ...own };
+      // Saves that don't send the channel texts (older pages, other screens) keep them.
+      if (body.data.texts === undefined) patch.data.texts = cur.data.texts;
       // After the first video the place is fixed: another city or quarter is another property.
       const moved = (["city", "neighbourhood"] as const).filter((f) => norm(cur.data[f]) && norm(patch.data![f]) !== norm(cur.data[f]));
       if (moved.length) {

@@ -36,6 +36,8 @@ export interface PropertyData extends Property {
   /** The price before the last reduction, for „Намалена цена“; null when there was none. */
   oldPrice: number | null;
   log: LogEntry[];
+  /** The texts written for each channel, kept so they aren't written again on every visit. */
+  texts: Partial<Record<"facebook" | "instagram" | "tiktok" | "portal", string>>;
 }
 
 export interface PropertyRecord {
@@ -80,8 +82,16 @@ export function parsePropertyData(v: unknown): PropertyData {
     address: typeof o.address === "string" ? o.address.replace(/\s+/g, " ").trim().slice(0, 160) : "",
     status: STATUSES.includes(o.status as PropertyStatus) ? (o.status as PropertyStatus) : "active",
     oldPrice: typeof o.oldPrice === "number" && Number.isFinite(o.oldPrice) && o.oldPrice > 0 ? o.oldPrice : null,
+    texts: parseTexts(o.texts),
     log: Array.isArray(o.log) ? (o.log as unknown[]).map(parseLog).filter((e): e is LogEntry => !!e).slice(-MAX_LOG) : [],
   };
+}
+
+function parseTexts(v: unknown): PropertyData["texts"] {
+  const o = (v ?? {}) as Record<string, unknown>;
+  const out: PropertyData["texts"] = {};
+  for (const k of ["facebook", "instagram", "tiktok", "portal"] as const) if (typeof o[k] === "string" && o[k]) out[k] = (o[k] as string).slice(0, 4000);
+  return out;
 }
 
 const LOG_KINDS: LogEntry["kind"][] = ["status", "banner", "carousel", "text", "page"];

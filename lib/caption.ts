@@ -22,14 +22,28 @@ Rules:
 - No hashtags, no quotation marks, no headings, no links.
 - Output only the caption text.`;
 
+/** Where a post goes: each gets its own length, tone and number of hashtags. */
+export type Channel = "facebook" | "instagram" | "tiktok";
+export const CHANNELS: Channel[] = ["facebook", "instagram", "tiktok"];
+
+const CHANNEL_RULES: Record<Channel, string> = {
+  facebook: `This caption is for a Facebook post. Override the length rule: 4 to 6 short lines, 45-80 words. A friendly, informative tone; the reader may share it with family.`,
+  instagram: `This caption is for Instagram (a Reel or a carousel). The first line is a hook of at most 8 words, because only it shows before "more". Then 3 to 5 short lines, 35-60 words in total. Up to 4 emojis.`,
+  tiktok: `This caption is for TikTok. Override the length rule: 1 or 2 short lines, at most 22 words in total, punchy, like a spoken hook. Name the type, the place and the price if given. At most 2 emojis. No invitation line.`,
+};
+/** How many hashtags each channel gets: few on Facebook, many on Instagram. */
+const TAG_COUNT: Record<Channel, number> = { facebook: 4, instagram: 14, tiktok: 5 };
+
 export async function generateCaption(
   p: Property,
   agency: Agency,
   lang: Lang,
+  channel: Channel = "facebook",
 ): Promise<{ caption: string; source: "claude" | "template"; note?: string }> {
-  const tail = contactLine(agency, lang) + "\n\n" + hashtags(p, agency, lang).join(" ");
+  const tail = contactLine(agency, lang) + "\n\n" + hashtags(p, agency, lang, channel).join(" ");
+  const fallback = () => (channel === "tiktok" ? templateCaption(p, lang).split("\n")[0] : templateCaption(p, lang));
   if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
-    return { caption: `${templateCaption(p, lang)}\n\n${tail}`, source: "template", note: "Няма ключ за AI (ANTHROPIC_API_KEY): използван е шаблонен текст." };
+    return { caption: `${fallback()}\n\n${tail}`, source: "template", note: "Няма ключ за AI (ANTHROPIC_API_KEY): използван е шаблонен текст." };
   }
   const client = new Anthropic();
   const language = lang === "bg" ? "Bulgarian" : "English (for foreign buyers)";
@@ -40,11 +54,11 @@ export async function generateCaption(
       output_config: { effort: "low" },
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      system: SYSTEM_PROMPT,
+      system: `${SYSTEM_PROMPT}\n\n${CHANNEL_RULES[channel]}`,
       messages: [{ role: "user", content: `Write the caption in ${language}.\n\nProperty details:\n${describe(p, agency)}` }],
     });
     if (response.stop_reason === "refusal") {
-      return { caption: `${templateCaption(p, lang)}\n\n${tail}`, source: "template", note: "AI не върна текст: използван е шаблонен текст." };
+      return { caption: `${fallback()}\n\n${tail}`, source: "template", note: "AI не върна текст: използван е шаблонен текст." };
     }
     const text = response.content
       .map((b) => (b.type === "text" ? b.text : ""))
@@ -56,7 +70,7 @@ export async function generateCaption(
     return { caption: `${text}\n\n${tail}`, source: "claude" };
   } catch (err) {
     const msg = err instanceof Anthropic.APIError ? `API error ${err.status}` : String(err);
-    return { caption: `${templateCaption(p, lang)}\n\n${tail}`, source: "template", note: `AI не отговори (${msg}): използван е шаблонен текст.` };
+    return { caption: `${fallback()}\n\n${tail}`, source: "template", note: `AI не отговори (${msg}): използван е шаблонен текст.` };
   }
 }
 
@@ -191,16 +205,38 @@ function tag(s: string): string {
   return "#" + words.map((w, i) => (i === 0 ? w : w[0].toUpperCase() + w.slice(1))).join("");
 }
 
-export function hashtags(p: Property, a: Agency, lang: Lang): string[] {
+export function hashtags(p: Property, a: Agency, lang: Lang, channel: Channel = "facebook"): string[] {
   const city = p.city.trim().replace(/^(гр\.|с\.)\s*/, "");
   const hoods = p.neighbourhood.split("/").map((s) => s.trim()).filter(Boolean);
   const type = p.type.trim().toLowerCase();
   const kind = /апартамент|мезонет|студио/.test(type) ? "апартамент" : /къща|вила/.test(type) ? "къща" : "";
   const out =
     lang === "bg"
-      ? ["#имоти", "#недвижимиимоти", city && tag(city), city && tag(`имоти ${city}`), ...hoods.map(tag), type && tag(type.replace(/\s+/g, "")), kind && `#${kind}`, a.name && tag(a.name)]
-      : ["#realestate", "#propertyforsale", "#bulgariarealestate", city && tag(latin(city)), ...hoods.map((h) => tag(latin(h))), kind && (kind === "къща" ? "#house" : "#apartment"), a.name && tag(latin(a.name))];
-  return [...new Set(out.filter((t): t is string => !!t && t.length > 2))].slice(0, 10);
+      ? channel === "tiktok"
+        ? [city && tag(`имоти ${city}`), "#имоти", ...hoods.map(tag), kind && `#${kind}`, "#имотиБългария"]
+        : [
+            "#имоти",
+            "#недвижимиимоти",
+            city && tag(city),
+            city && tag(`имоти ${city}`),
+            ...hoods.map(tag),
+            type && tag(type.replace(/\s+/g, "")),
+            kind && `#${kind}`,
+            a.name && tag(a.name),
+            // Instagram: more general tags, still only true of any listing.
+            ...(channel === "instagram" ? ["#имотиБългария", "#брокер", "#оглед", "#нов дом", "#жилище", city && tag(`${kind || "имот"} ${city}`)] : []),
+          ]
+      : [
+          "#realestate",
+          "#propertyforsale",
+          "#bulgariarealestate",
+          city && tag(latin(city)),
+          ...hoods.map((h) => tag(latin(h))),
+          kind && (kind === "къща" ? "#house" : "#apartment"),
+          a.name && tag(latin(a.name)),
+          ...(channel === "instagram" ? ["#bulgaria", "#realtor", "#househunting", "#newhome", "#property"] : []),
+        ];
+  return [...new Set(out.filter((t): t is string => !!t && t.length > 2).map((t) => t.replace(/\s+/g, "")))].slice(0, TAG_COUNT[channel]);
 }
 
 function cap(s: string): string {

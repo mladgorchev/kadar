@@ -1,112 +1,254 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatPrice } from "@/lib/format";
 import { fmtWhen } from "./PageCard";
 import { STATUS_LABEL, type LogEntry, type PropertyStatus, type VideoItem } from "./shared";
 
-export type Tab = "details" | "video" | "texts" | "banners" | "carousel" | "page" | "history";
+export type Tab = "photos" | "details" | "promo" | "page" | "history";
 export const TABS: { key: Tab; label: string }[] = [
-  { key: "details", label: "Снимки и данни" },
-  { key: "video", label: "Видео" },
-  { key: "texts", label: "Текстове" },
-  { key: "banners", label: "Банери" },
-  { key: "carousel", label: "Карусел" },
+  { key: "photos", label: "Снимки" },
+  { key: "details", label: "Данни" },
+  { key: "promo", label: "Реклама" },
   { key: "page", label: "Страница" },
   { key: "history", label: "История" },
 ];
 
-const ORDER: PropertyStatus[] = ["active", "reduced", "reserved", "sold", "rented"];
+/** Inside „Реклама“: the video, made once, then each place it goes with what fits there. */
+export type Channel = "video" | "facebook" | "instagram" | "tiktok" | "portals";
+export const CHANNEL_TABS: { key: Channel; label: string; hint: string }[] = [
+  { key: "video", label: "Видео", hint: "Правите го веднъж, ползвате го навсякъде" },
+  { key: "facebook", label: "Facebook", hint: "Пост, видео 4:5, банер, карусел" },
+  { key: "instagram", label: "Instagram", hint: "Reel, карусел, Story" },
+  { key: "tiktok", label: "TikTok", hint: "Видео и кратък текст" },
+  { key: "portals", label: "Сайтове за обяви", hint: "imot.bg, alo.bg" },
+];
 
-/** What to make next for each status: the matching banner, and a new video after a price cut. */
-const NEXT: Record<PropertyStatus, { tab: Tab; label: string }[]> = {
-  active: [{ tab: "banners", label: "Банер „Нова оферта“" }, { tab: "carousel", label: "Карусел" }],
-  reduced: [{ tab: "banners", label: "Банер „Намалена цена“" }, { tab: "video", label: "Видео с новата цена" }, { tab: "texts", label: "Текст за обявата" }],
-  reserved: [{ tab: "banners", label: "Банер „Резервиран“" }],
-  sold: [{ tab: "banners", label: "Банер „Продаден“" }],
-  rented: [{ tab: "banners", label: "Банер „Отдаден“" }],
+const ORDER: PropertyStatus[] = ["active", "reduced", "reserved", "sold", "rented"];
+export const STATUS_COLOR: Record<PropertyStatus, string> = { active: "#1f9d63", reduced: "#f07a32", reserved: "#c98a12", sold: "#d4372c", rented: "#2563c9" };
+
+/** What to make after each status change: the matching banner, and after a price cut a new video and texts. */
+export const NEXT: Record<PropertyStatus, { tab: Tab; channel?: Channel; label: string }[]> = {
+  active: [{ tab: "promo", channel: "facebook", label: "Банер „Нова оферта“" }],
+  reduced: [
+    { tab: "promo", channel: "facebook", label: "Банер „Намалена цена“" },
+    { tab: "promo", channel: "video", label: "Видео с новата цена" },
+    { tab: "promo", channel: "portals", label: "Текст за обявата" },
+  ],
+  reserved: [{ tab: "promo", channel: "facebook", label: "Банер „Резервиран“" }],
+  sold: [{ tab: "promo", channel: "facebook", label: "Банер „Продаден“" }],
+  rented: [{ tab: "promo", channel: "facebook", label: "Банер „Отдаден“" }],
 };
 
 /**
- * Where the property is in its life. A price cut asks for the new price (the old one is kept for the banner and the
- * public page); each status offers what to make next.
+ * The status as a small dropdown in the header, like a store's product status. A price cut asks for the new price
+ * (the old one is kept for the banner and the public page).
  */
-export function StatusBar(props: {
-  status: PropertyStatus;
-  priceEur: string;
-  oldPrice: number | null;
-  onChange: (status: PropertyStatus, price?: number) => Promise<string | null>;
-  onGo: (tab: Tab) => void;
-}) {
+export function StatusMenu(props: { status: PropertyStatus; priceEur: string; onChange: (status: PropertyStatus, price?: number) => Promise<string | null> }) {
   const { status } = props;
+  const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(false);
   const [price, setPrice] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
 
   const set = async (s: PropertyStatus, p?: number) => {
     setBusy(true);
     setError("");
     const err = await props.onChange(s, p);
     setBusy(false);
-    if (err) setError(err);
-    else setAsking(false);
-  };
-  const pick = (s: PropertyStatus) => {
-    setError("");
-    if (s === "reduced") {
-      setPrice("");
-      setAsking(true);
-      return;
-    }
+    if (err) return setError(err);
+    setOpen(false);
     setAsking(false);
-    if (s !== status) set(s);
   };
-  const newPrice = Number(price.replace(/\s/g, "").replace(",", "."));
   const current = Number(props.priceEur.replace(/\s/g, "").replace(",", "."));
+  const newPrice = Number(price.replace(/\s/g, "").replace(",", "."));
 
   return (
-    <section className="card status-card" aria-label="Статус на имота">
-      <div className="status-row">
-        <span className="status-title">Статус</span>
-        <div className="seg wrap" role="group" aria-label="Статус">
-          {ORDER.map((s) => (
-            <button key={s} type="button" className={(asking ? s === "reduced" : s === status) ? "on" : ""} aria-pressed={s === status} onClick={() => pick(s)} disabled={busy}>
-              {STATUS_LABEL[s]}
-            </button>
-          ))}
-        </div>
-      </div>
-      {asking ? (
-        <form
-          className="status-ask"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!Number.isFinite(newPrice) || newPrice <= 0) return setError("Въведете новата цена.");
-            set("reduced", newPrice);
-          }}
-        >
-          <label>
-            <span>Нова цена (EUR){current > 0 ? `, сега ${formatPrice(current)}` : ""}</span>
-            <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" placeholder="155000" autoFocus />
-          </label>
-          <button type="submit" className="primary" disabled={busy}>{busy ? "Запазваме…" : "Запази цената"}</button>
-          <button type="button" className="link-btn" onClick={() => { setAsking(false); setError(""); }}>Отказ</button>
-        </form>
-      ) : (
-        <div className="status-next">
-          {status === "reduced" && props.oldPrice && current > 0 && (
-            <span className="muted">
-              <s>{formatPrice(props.oldPrice)}</s> → {formatPrice(current)}
-            </span>
+    <div className="status-menu" ref={box}>
+      <button type="button" className="status-pill" aria-haspopup="menu" aria-expanded={open} onClick={() => { setOpen(!open); setAsking(false); setError(""); }}>
+        <span className="dot" style={{ background: STATUS_COLOR[status] }} />
+        {STATUS_LABEL[status]}
+        <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 8 4 4 4-4" /></svg>
+      </button>
+      {open && (
+        <div className="status-pop" role="menu">
+          {asking ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!Number.isFinite(newPrice) || newPrice <= 0) return setError("Въведете новата цена.");
+                set("reduced", newPrice);
+              }}
+            >
+              <label>
+                <span>Нова цена (EUR)</span>
+                <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" placeholder="155000" autoFocus />
+              </label>
+              {current > 0 && <p className="field-hint">Сега: {formatPrice(current)}. Старата цена остава зачеркната на банера и страницата.</p>}
+              <div className="row" style={{ gap: 8, marginTop: 8 }}>
+                <button type="submit" className="primary" disabled={busy}>{busy ? "Запазваме…" : "Запази"}</button>
+                <button type="button" onClick={() => { setAsking(false); setError(""); }}>Назад</button>
+              </div>
+            </form>
+          ) : (
+            ORDER.map((s) => (
+              <button
+                key={s}
+                type="button"
+                role="menuitemradio"
+                aria-checked={s === status}
+                className={s === status ? "on" : ""}
+                disabled={busy}
+                onClick={() => {
+                  setError("");
+                  if (s === "reduced") {
+                    setPrice("");
+                    setAsking(true);
+                  } else if (s !== status) set(s);
+                  else setOpen(false);
+                }}
+              >
+                <span className="dot" style={{ background: STATUS_COLOR[s] }} />
+                {STATUS_LABEL[s]}
+                {s === "reduced" && <span className="muted"> · нова цена</span>}
+              </button>
+            ))
           )}
-          <span className="muted">Подгответе:</span>
-          {NEXT[status].map((n) => (
-            <button key={n.label} type="button" className="chip-btn" onClick={() => props.onGo(n.tab)}>{n.label}</button>
-          ))}
+          {error && <p className="err" style={{ marginTop: 6 }}>{error}</p>}
         </div>
       )}
-      {error && <p className="err" style={{ marginTop: 8 }}>{error}</p>}
+    </div>
+  );
+}
+
+const TEXT_HINT: Record<"facebook" | "instagram" | "tiktok" | "portal", string> = {
+  facebook: "Пост за Facebook: няколко реда, контакт и 4 хаштага.",
+  instagram: "За Instagram: кратко начало, което се вижда преди „още“, и повече хаштагове.",
+  tiktok: "За TikTok: един-два реда и 5 хаштага.",
+  portal: "За imot.bg, alo.bg и други: заглавие и описание, без хаштагове.",
+};
+
+/**
+ * The text for one channel. Written automatically the first time the channel is opened, then kept with the property;
+ * „Нов вариант“ writes it again. Warns when the price in it is no longer the property's price.
+ */
+export function ChannelText(props: {
+  kind: "facebook" | "instagram" | "tiktok" | "portal";
+  value: string;
+  priceEur: string;
+  canWrite: boolean;
+  onChange: (v: string) => void;
+  write: () => Promise<string>;
+  onCopied: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const [copied, setCopied] = useState(false);
+  const started = useRef(false);
+
+  const run = async () => {
+    setBusy(true);
+    setNote("");
+    setNote(await props.write());
+    setBusy(false);
+  };
+  useEffect(() => {
+    if (!props.value && props.canWrite && !started.current) {
+      started.current = true;
+      run();
+    }
+  }, [props.kind]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(props.value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+      props.onCopied();
+    } catch {
+      setNote("Копирането не успя: маркирайте текста и го копирайте ръчно.");
+    }
+  };
+  const price = Number(props.priceEur.replace(/\s/g, "").replace(",", "."));
+  const flat = props.value.replace(/[\s\u00a0.]/g, "");
+  const stale = price > 0 && /\d{2,3}[\s\u00a0.]?\d{3}\s?(€|евро|EUR)/i.test(props.value) && !flat.includes(String(Math.round(price)));
+
+  return (
+    <section className="card caption">
+      <div className="card-head">
+        <h2>Текст</h2>
+        {props.value && (
+          <button type="button" className="link-btn" onClick={run} disabled={busy}>
+            {busy ? "Пишем…" : "Нов вариант"}
+          </button>
+        )}
+      </div>
+      <p className="muted" style={{ marginBottom: 8 }}>{TEXT_HINT[props.kind]}</p>
+      {stale && (
+        <div className="banner warn" style={{ marginBottom: 8 }}>
+          Цената в текста е различна от цената на имота.{" "}
+          <button type="button" className="link-btn" onClick={run} disabled={busy}>Напиши го с новата цена</button>
+        </div>
+      )}
+      {props.value ? (
+        <>
+          <textarea value={props.value} onChange={(e) => props.onChange(e.target.value)} rows={props.kind === "portal" ? 14 : props.kind === "tiktok" ? 5 : 10} aria-label="Текст" />
+          <button type="button" className="primary" style={{ marginTop: 8, width: "100%" }} onClick={copy}>{copied ? "Копирано" : "Копирай"}</button>
+        </>
+      ) : busy ? (
+        <div className="text-wait"><div className="progress"><div /></div><p className="muted">Пишем текста…</p></div>
+      ) : (
+        <button type="button" onClick={run} disabled={!props.canWrite} style={{ width: "100%" }}>
+          {props.canWrite ? "Напиши текста" : "Попълнете вида имот в „Данни“, за да напишем текста"}
+        </button>
+      )}
+      {note && <p className="muted" style={{ marginTop: 8 }}>{note}</p>}
+    </section>
+  );
+}
+
+/** The property's latest video in the size a channel needs, or a way to make one. */
+export function VideoGet(props: { video: VideoItem | null; format: "story" | "feed"; label: string; onMake: () => void }) {
+  const v = props.video;
+  const url = v ? (props.format === "feed" ? v.feed : v.download) : null;
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>{props.label}</h2>
+        <span className="muted">{props.format === "feed" ? "4:5, 1080×1350" : "9:16, 1080×1920"}</span>
+      </div>
+      {v && url ? (
+        <div className="video-get">
+          {v.play && <video src={v.play} controls playsInline preload="metadata" className={props.format === "feed" ? "feed" : ""} />}
+          <div className="stack">
+            <p className="muted">Последното видео: {fmtWhen(v.createdAt)}{v.priceEur ? `, с цена ${formatPrice(v.priceEur)}` : ""}.</p>
+            <a className="btn primary" href={url}>Изтегли видеото</a>
+            <button type="button" className="link-btn" onClick={props.onMake}>Ново видео</button>
+          </div>
+        </div>
+      ) : v ? (
+        <p className="muted">Това видео е направено преди размера 4:5. <button type="button" className="link-btn" onClick={props.onMake}>Направете ново</button> и ще има и 4:5.</p>
+      ) : (
+        <div className="stack">
+          <p className="muted">Още няма видео за този имот.</p>
+          <button type="button" className="cta" onClick={props.onMake}>Създай видео</button>
+        </div>
+      )}
     </section>
   );
 }

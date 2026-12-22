@@ -725,20 +725,48 @@ details.howto[open] summary { margin-bottom: 4px; }
 .adm button.danger-link { color: #b42318; justify-self: start; }
 .nav-count.new { background: #e8590c; }
 
-/* Property page: status, tabs, history. */
-.adm .prop-top { max-width: 1040px; margin: 0 auto 16px; }
-.adm .status-card { padding: 14px 16px; margin-bottom: 12px; }
-.adm .status-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.adm .status-title { font-weight: 650; }
-.adm .status-next { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-.adm .chip-btn { height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13.5px; }
-.adm .status-ask { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
-.adm .status-ask label { display: grid; gap: 4px; flex: 1 1 220px; max-width: 320px; }
-.adm .ptabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+/* Property page: one header box with the name, the status menu and the tabs; „Реклама“ with its channels. */
+.adm .prop-head { max-width: 1040px; margin: 0 auto 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px 0; }
+.adm .ph-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.adm .ph-title { display: grid; min-width: 0; flex: 0 1 auto; }
+.adm .ph-title h1 { font-size: 20px; line-height: 1.25; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm .ph-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.adm .status-menu { position: relative; }
+.adm .status-pill { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px 0 12px; border-radius: 999px; font-size: 13.5px; font-weight: 650; background: var(--hover); border: 1px solid var(--border); }
+.adm .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
+.adm .status-pop { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: 260px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.12); padding: 6px; }
+.adm .status-pop > button { box-shadow: none; display: flex; align-items: center; gap: 9px; width: 100%; height: 38px; padding: 0 10px; background: none; border: 0; border-radius: 8px; justify-content: flex-start; font-weight: 550; }
+.adm .status-pop > button:hover, .adm .status-pop > button.on { background: var(--hover); }
+.adm .status-pop form { padding: 8px; display: grid; gap: 4px; }
+.adm .status-pop label { display: grid; gap: 4px; }
+.adm .ph-next { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; background: var(--hover); border-radius: 10px; font-size: 14px; }
+.adm .ph-close { margin-left: auto; }
+.adm .chip-btn { height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13.5px; }
+.adm .prop-head .ptabs { margin: 10px -16px 0; padding: 0 8px; border-top: 1px solid var(--border); }
+.adm .ptabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .adm .ptabs::-webkit-scrollbar { display: none; }
-.adm .ptabs button { flex: 0 0 auto; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; height: 42px; padding: 0 12px; color: var(--ink-2); font-weight: 600; }
-.adm .ptabs button.on { color: var(--ink); border-bottom-color: currentColor; }
+.adm .ptabs button { flex: 0 0 auto; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; height: 44px; padding: 0 12px; color: var(--ink-2); font-weight: 600; }
+.adm .ptabs button.on { color: var(--ink); border-bottom-color: var(--ink); }
 .adm .tab-count { margin-left: 6px; font-size: 12px; background: var(--hover); border-radius: 999px; padding: 1px 7px; }
+
+.adm .promo { max-width: 1040px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+@media (min-width: 960px) { .adm .promo { grid-template-columns: 200px minmax(0, 1fr); align-items: start; } .adm .promo-nav { position: sticky; top: 16px; flex-direction: column; } }
+.adm .promo-nav { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.adm .promo-nav button { box-shadow: none; flex: 0 0 auto; display: grid; gap: 1px; text-align: left; justify-items: start; justify-content: start; align-content: center; height: auto; padding: 9px 12px; background: none; border: 0; border-radius: 10px; font-weight: 600; }
+.adm .promo-nav button small { font-size: 12px; font-weight: 450; color: var(--ink-2); }
+.adm .promo-nav button:hover { background: var(--hover); }
+.adm .promo-nav button.on { background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
+@media (max-width: 959px) { .adm .promo-nav button small { display: none; } .adm .promo-nav button.on { background: var(--ink); color: #fff; box-shadow: none; } }
+.adm .promo-body > .layout { max-width: none; margin: 0; }
+.adm .stack-l { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.adm .stack-l > .card { margin: 0; }
+.adm .video-get { display: grid; gap: 16px; align-items: center; }
+@media (min-width: 640px) { .adm .video-get { grid-template-columns: 200px 1fr; } }
+.adm .video-get video { width: 100%; max-width: 200px; aspect-ratio: 9 / 16; background: #000; border-radius: 12px; object-fit: cover; }
+.adm .video-get video.feed { aspect-ratio: 4 / 5; }
+.adm .text-wait { display: grid; gap: 8px; }
+
+/* History and the list. */
 .adm .history { list-style: none; padding: 0; margin: 8px 0 0; display: grid; }
 .adm .history li { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--border); }
 .adm .history li:first-child { border-top: 0; }
@@ -750,3 +778,5 @@ details.howto[open] summary { margin-bottom: 4px; }
 .adm .prop-sub { color: var(--ink-2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .adm .status-chip { flex: 0 0 auto; font-size: 12px; font-weight: 650; color: #fff; border-radius: 999px; padding: 2px 9px; }
 .adm .st-reduced { background: #f07a32; } .adm .st-reserved { background: #c98a12; } .adm .st-sold { background: #d4372c; } .adm .st-rented { background: #2563c9; }
+.adm .prop-head ~ .layout.single { max-width: 1040px; }
+.adm .promo > * { min-width: 0; }

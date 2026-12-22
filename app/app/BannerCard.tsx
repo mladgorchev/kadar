@@ -73,6 +73,8 @@ export function BannerCard(props: {
   /** The banner that goes with the property's status, and the price before its last cut. */
   initialKind?: BannerKind;
   initialOldPrice?: number | null;
+  /** Post (4:5) or Story (9:16) first, by where the banner goes. */
+  initialFormat?: BannerFormat;
   /** A line for the property's history when a banner is downloaded. */
   onMade?: (text: string) => void;
 }) {
@@ -82,7 +84,7 @@ export function BannerCard(props: {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [layout, setLayout] = useState<BannerLayout>("photo");
-  const [format, setFormat] = useState<BannerFormat>("post");
+  const [format, setFormat] = useState<BannerFormat>(props.initialFormat ?? "post");
   const [oldPrice, setOldPrice] = useState(props.initialOldPrice ? String(props.initialOldPrice) : "");
   const [newPrice, setNewPrice] = useState(form.priceEur);
   const [images, setImages] = useState<{
