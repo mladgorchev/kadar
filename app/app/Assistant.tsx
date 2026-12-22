@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PlannedStep } from "@/lib/assistant";
 import { BANNER_KINDS } from "@/lib/banner";
 import { type Api, json, STATUS_LABEL } from "./shared";
@@ -39,8 +39,15 @@ type Run = "wait" | "busy" | "done" | "error" | "skip";
  * (lib/assistant.ts); the agent unticks what they don't want and presses „Направи“. `run` does one step with the
  * page's own functions and returns a short note.
  */
-export function Assistant(props: { api: Api; propertyId: string; run: (s: PlannedStep, all: PlannedStep[]) => Promise<string> }) {
-  const [message, setMessage] = useState("");
+export function Assistant(props: {
+  api: Api;
+  propertyId: string;
+  run: (s: PlannedStep, all: PlannedStep[]) => Promise<string>;
+  /** A request from Начало: shown and planned at once (still run only on „Направи“). */
+  initial?: string;
+  onInitial?: () => void;
+}) {
+  const [message, setMessage] = useState(props.initial ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [reply, setReply] = useState("");
@@ -71,6 +78,15 @@ export function Assistant(props: { api: Api; propertyId: string; run: (s: Planne
       setBusy(false);
     }
   };
+
+  const first = useRef(false);
+  useEffect(() => {
+    if (first.current || !props.initial?.trim()) return;
+    first.current = true;
+    props.onInitial?.();
+    plan();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const go = async () => {
     if (!steps) return;

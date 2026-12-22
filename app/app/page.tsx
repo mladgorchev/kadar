@@ -5,6 +5,7 @@ import { isBrandFont, BRAND_FONTS, type BrandFont } from "@/lib/fonts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminShell, PageHeader, type NavKey } from "@/components/AdminShell";
 import { LeadItem, type LeadView } from "./PageCard";
+import { Dashboard } from "./Dashboard";
 import { formatPrice } from "@/lib/format";
 import { accountsOn, apiFetch, browserSupabase, loginUrl, WS_KEY } from "@/lib/client-auth";
 import { NewProperty, PropertiesList } from "./Properties";
@@ -28,7 +29,7 @@ interface WorkspaceView {
   billing?: BillingView;
 }
 
-type View = "properties" | "new" | "property" | "videos" | "leads" | "brand" | "social" | "team" | "plan" | "profile";
+type View = "home" | "properties" | "new" | "property" | "videos" | "leads" | "brand" | "social" | "team" | "plan" | "profile";
 
 /** Logos are kept small (max 800 px wide, PNG keeps transparency) so they save quickly with the agency. */
 async function shrinkLogo(file: Blob): Promise<string> {
@@ -48,8 +49,8 @@ function fromUrl(): { view: View; propId: string | null } {
   const p = q.get("p");
   if (p) return { view: "property", propId: p };
   const v = q.get("view");
-  if (v === "new" || v === "videos" || v === "leads" || v === "brand" || v === "social" || v === "team" || v === "plan" || v === "profile") return { view: v, propId: null };
-  return { view: "properties", propId: null };
+  if (v === "properties" || v === "new" || v === "videos" || v === "leads" || v === "brand" || v === "social" || v === "team" || v === "plan" || v === "profile") return { view: v, propId: null };
+  return { view: "home", propId: null };
 }
 
 const fontStyle = (k: BrandFont, bold = true): React.CSSProperties => ({
@@ -80,7 +81,10 @@ const COLOR_GROUPS: { title: string; items: [StyleColor, string][] }[] = [
 
 export default function Home() {
   const [agency, setAgency] = useState<AgencyState>(BLANK_AGENCY);
-  const [view, setViewState] = useState<View>("properties");
+  const [view, setViewState] = useState<View>("home");
+  // From Начало: a listing link to import, and the request to hand to the property's box afterwards.
+  const [startUrl, setStartUrl] = useState("");
+  const [ask, setAsk] = useState("");
   const [propId, setPropId] = useState<string | null>(null);
   const [propNotes, setPropNotes] = useState<string[]>([]);
   // With accounts, nothing is shown until we know someone is signed in (no flash of the admin before the login page).
@@ -99,11 +103,11 @@ export default function Home() {
   const [ws, setWs] = useState<WorkspaceView | null>(null);
 
   /** Change page, and keep the address bar in step so Back and reload work. */
-  const go = useCallback((v: View, id: string | null = null, notes: string[] = []) => {
+  const go = useCallback((v: View, id: string | null = null, notes: string[] = [], query = "") => {
     setViewState(v);
     setPropId(id);
     setPropNotes(notes);
-    const url = v === "property" && id ? `/app?p=${id}` : v === "properties" ? "/app" : `/app?view=${v}`;
+    const url = v === "property" && id ? `/app?p=${id}${query ? `&${query}` : ""}` : v === "home" ? "/app" : `/app?view=${v}`;
     if (location.pathname + location.search !== url) history.pushState(null, "", url);
     window.scrollTo(0, 0);
   }, []);
@@ -715,20 +719,49 @@ export default function Home() {
         </div>
       </>
     );
+  else if (view === "home")
+    body = (
+      <>
+        {codeCard && <div className="list-wrap">{codeCard}</div>}
+        <Dashboard
+          api={api}
+          name={(ws?.name ?? "").split(" ")[0] ?? ""}
+          properties={properties}
+          usage={ws?.usage ?? null}
+          unseenLeads={leadCount}
+          onOpen={(o) => {
+            if ("view" in o) return go(o.view);
+            setAsk(o.ask ?? "");
+            if (!o.property) {
+              setStartUrl(o.query ?? "");
+              return go("new");
+            }
+            go("property", o.property, [], o.query);
+          }}
+        />
+      </>
+    );
   else if (view === "new")
     body = (
       <>
         {codeCard}
         <NewProperty
+          key={startUrl}
+          startUrl={startUrl}
           api={api}
           agencies={agencies}
           multi={multi}
           defaultClient={multi ? agencyId : null}
           onCreated={(id, notes) => {
+            setStartUrl("");
             loadProperties();
             go("property", id, notes);
           }}
-          onCancel={() => go("properties")}
+          onCancel={() => {
+            setStartUrl("");
+            setAsk("");
+            go("properties");
+          }}
         />
       </>
     );
@@ -737,6 +770,8 @@ export default function Home() {
       <PropertyPage
         key={propId}
         id={propId}
+        ask={ask}
+        onAsked={() => setAsk("")}
         api={api}
         agencies={agencies}
         multi={multi}
@@ -762,7 +797,7 @@ export default function Home() {
       </>
     );
 
-  const active: NavKey = view === "brand" || view === "videos" || view === "leads" || view === "social" || view === "team" || view === "plan" || view === "profile" ? view : "properties";
+  const active: NavKey = view === "home" || view === "brand" || view === "videos" || view === "leads" || view === "social" || view === "team" || view === "plan" || view === "profile" ? view : "properties";
 
   return (
     <AdminShell

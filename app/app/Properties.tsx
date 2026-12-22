@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/components/AdminShell";
 import { formatPrice } from "@/lib/format";
 import {
@@ -215,9 +215,11 @@ export function NewProperty(props: {
   defaultClient: string | null;
   onCreated: (id: string, notes: string[]) => void;
   onCancel: () => void;
+  /** A listing link from Начало: imported straight away. */
+  startUrl?: string;
 }) {
   const { api } = props;
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(props.startUrl ?? "");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [client, setClient] = useState<string>(props.defaultClient ?? "");
@@ -229,8 +231,8 @@ export function NewProperty(props: {
     return j.property.id as string;
   };
 
-  const fromListing = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const fromListing = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (!url.trim()) return;
     setError("");
     setBusy("Четем обявата…");
@@ -270,6 +272,15 @@ export function NewProperty(props: {
       setBusy("");
     }
   };
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (props.startUrl && !started.current) {
+      started.current = true;
+      fromListing();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const byHand = async () => {
     setError("");

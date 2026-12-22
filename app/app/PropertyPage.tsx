@@ -112,6 +112,9 @@ export function PropertyPage(props: {
   onBack: () => void;
   onChanged: () => void; // list and usage need reloading
   onOpenBrand: (agencyId: string | null) => void;
+  /** A request from Начало for this property: put in the box and planned straight away. */
+  ask?: string;
+  onAsked?: () => void;
 }) {
   const { id, api } = props;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -842,7 +845,7 @@ export function PropertyPage(props: {
           ))}
         </nav>
       </div>
-      <Assistant api={api} propertyId={id} run={runStep} />
+      <Assistant api={api} propertyId={id} run={runStep} initial={props.ask} onInitial={props.onAsked} />
 
       {props.notes.length > 0 && (
         <div className="layout single">

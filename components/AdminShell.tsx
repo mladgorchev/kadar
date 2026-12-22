@@ -19,7 +19,7 @@ export interface ShellWorkspace {
   usage: { kind: "start" | "month"; used: number; limit: number; resetsAt: string | null } | null;
 }
 
-export type NavKey = "properties" | "videos" | "leads" | "brand" | "social" | "team" | "plan" | "profile";
+export type NavKey = "home" | "properties" | "videos" | "leads" | "brand" | "social" | "team" | "plan" | "profile";
 
 interface Props {
   app: string;
@@ -53,6 +53,7 @@ const initials = (s: string) =>
 
 function Icon({ name }: { name: NavKey | "create" | "plus" | "menu" | "out" | "panel" }) {
   const p: Record<string, React.ReactNode> = {
+    home: <path d="M4 4h5v5H4zM11 4h5v3h-5zM11 9h5v7h-5zM4 11h5v5H4z" />,
     properties: <path d="M3.5 9 10 3.5 16.5 9M5 8v8h10V8M8.5 16v-4h3v4" />,
     create: <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 4 14.5zM8.5 7.5v5l4-2.5z" />,
     videos: <path d="M3.5 5h13M3.5 10h13M3.5 15h8" />,
@@ -102,12 +103,12 @@ export function AdminShell(props: Props) {
   const nav = (k: NavKey) => {
     setOpen(false);
     if (props.onNav) props.onNav(k);
-    else location.href = k === "properties" ? "/app" : `/app?view=${k}`;
+    else location.href = k === "home" ? "/app" : `/app?view=${k}`;
   };
   const home = (e: React.MouseEvent) => {
     if (!props.onNav || e.metaKey || e.ctrlKey) return;
     e.preventDefault();
-    nav("properties");
+    nav("home");
   };
   const item = (k: NavKey, label: string, extra?: React.ReactNode) => (
     <button type="button" title={label} className={`nav-item${active === k || (k === "properties" && active === "videos") ? " on" : ""}`} aria-current={active === k ? "page" : undefined} onClick={() => nav(k)}>
@@ -142,6 +143,7 @@ export function AdminShell(props: Props) {
         </div>
 
         <nav className="nav">
+          {item("home", "Начало")}
           {item("properties", "Имоти", props.propertyCount ? <span className="nav-count">{props.propertyCount}</span> : null)}
           {(active === "properties" || active === "videos") && (
             <button type="button" className={`nav-sub${active === "videos" ? " on" : ""}`} aria-current={active === "videos" ? "page" : undefined} onClick={() => nav("videos")}>

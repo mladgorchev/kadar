@@ -840,3 +840,25 @@ details.howto[open] summary { margin-bottom: 4px; }
 .adm .enhance-bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; }
 .adm .enhance-bar .field-hint { margin: 0; }
 .adm .thumb .badge.enh { left: auto; right: 34px; top: 8px; background: #fff; color: var(--brand); }
+
+/* Начало (app/app/Dashboard.tsx) */
+.adm .dash { display: grid; gap: 16px; }
+.adm .dash .dash-ask { margin: 0; }
+.adm .dash-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.adm .tile { all: unset; box-sizing: border-box; display: grid; gap: 4px; align-content: start; padding: 16px; background: var(--card, #fff); border: 1px solid var(--line, #e4e2dc); border-radius: 14px; }
+.adm button.tile { cursor: pointer; }
+.adm button.tile:hover { border-color: var(--brand); }
+.adm button.tile:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.adm .tile-num { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+.adm .tile-label { font-size: 13px; color: var(--muted, #6b6f6c); }
+.adm .dash-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.adm .dash-cols .card { margin: 0; }
+.adm .dash-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; }
+.adm .dash-list li + li { border-top: 1px solid var(--line, #e4e2dc); }
+.adm .dash-row { all: unset; box-sizing: border-box; width: 100%; display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 2px; cursor: pointer; font-size: 14px; }
+.adm .dash-row:hover { color: var(--brand); }
+.adm .dash-row:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
+.adm .dash-icon { width: 22px; flex: none; text-align: center; color: var(--muted, #6b6f6c); }
+.adm .dash-text { flex: 1; display: grid; gap: 2px; }
+.adm .dash-text small { font-size: 12px; }
+@media (max-width: 900px) { .adm .dash-tiles { grid-template-columns: 1fr 1fr; } .adm .dash-cols { grid-template-columns: 1fr; } }

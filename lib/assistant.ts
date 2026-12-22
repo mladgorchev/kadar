@@ -213,3 +213,74 @@ export async function makePlan(ctx: Ctx, prop: PropertyRecord, message: string):
   }
   return { reply: str(input.reply, 600) ?? "", steps };
 }
+
+// ---------- Начало: which property a request is about ----------
+
+export type Route =
+  | { action: "new"; url: string; rest: string }
+  | { action: "open"; propertyId: string; rest: string }
+  | { action: "reply"; reply: string };
+
+const ROUTE_SYSTEM = `You are the assistant on the home page of Ogledom, where a Bulgarian real-estate agency makes videos, banners and posts for its properties. The agent's request is about one of the agency's properties, listed below (id | number | property | place | price | status).
+
+Call pick_property once:
+- propertyId: the property the request is about, when the number, title, type, place or price point to exactly one of them. If several fit, or none, leave it out.
+- rest: the request without the words that only name the property, in the agent's words (for example "направи банер нова оферта и го пусни във Facebook"). Empty if nothing is left to do but open it.
+- reply: when no single property fits, one short sentence in Bulgarian asking which property they mean, or saying that a new one is added by pasting the listing's link here. No markdown.`;
+
+const ROUTE_TOOL: Anthropic.Beta.BetaTool = {
+  name: "pick_property",
+  description: "The property the request is about, what is left of the request, or a question back.",
+  input_schema: {
+    type: "object",
+    properties: { propertyId: { type: "string" }, rest: { type: "string" }, reply: { type: "string" } },
+    required: ["rest"],
+  },
+};
+
+/** A link in the request makes a new property; otherwise Claude picks the property from the workspace's list. */
+export async function routeRequest(ctx: Ctx, list: PropertyRecord[], message: string): Promise<Route> {
+  const url = /https?:\/\/[^\s]+/i.exec(message)?.[0]?.replace(/[),.;!?»“"]+$/, "");
+  if (url) return { action: "new", url, rest: message.replace(url, " ").replace(/\s+/g, " ").trim() };
+  if (!list.length) return { action: "reply", reply: "Още нямате имоти. Поставете тук линк към обява (например от alo.bg) и ще създадем имота." };
+  // The agency's own number („№ МИ-1003“) needs no AI.
+  const byRef = list.filter((p) => p.ref && new RegExp(`(^|[^\\p{L}\\p{N}])${p.ref.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "iu").test(message));
+  if (byRef.length === 1) {
+    const rest = message.replace(new RegExp(`(№\\s*)?${byRef[0].ref!.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}`, "iu"), " ").replace(/(^|\s)(за|на)\s*$/iu, "").replace(/\s+/g, " ").trim();
+    return { action: "open", propertyId: byRef[0].id, rest };
+  }
+  if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) throw new Error("Няма ключ за AI (ANTHROPIC_API_KEY).");
+  const rows = [...list]
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 150)
+    .map((p) => {
+      const d = p.data;
+      return [p.id, p.ref ?? "", [d.type, d.title].filter(Boolean).join(", "), [d.neighbourhood, d.city].filter(Boolean).join(", "), d.priceEur ? `${d.priceEur} EUR` : "", d.status].join(" | ");
+    });
+  const client = new Anthropic();
+  const response = await client.beta.messages
+    .create({
+      model: process.env.SCRIPT_MODEL || "claude-opus-5-5",
+      max_tokens: 2000,
+      output_config: { effort: "low" },
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system: ROUTE_SYSTEM,
+      tools: [ROUTE_TOOL],
+      tool_choice: { type: "auto" },
+      messages: [{ role: "user", content: `Properties:\n${rows.join("\n")}\n\nThe agent's request:\n${message}\n\nAnswer by calling pick_property.` }],
+    })
+    .catch((e) => {
+      console.error("assistant route:", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e);
+      throw new Error("Помощникът не отговори. Опитайте отново след малко.");
+    });
+  const use = response.content.find((b) => b.type === "tool_use");
+  if (!use || use.type !== "tool_use") {
+    const text = response.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
+    return { action: "reply", reply: text.slice(0, 400) || "За кой имот става дума?" };
+  }
+  const o = use.input as { propertyId?: unknown; rest?: unknown; reply?: unknown };
+  const hit = typeof o.propertyId === "string" ? list.find((p) => p.id === o.propertyId) : undefined;
+  if (hit) return { action: "open", propertyId: hit.id, rest: str(o.rest, 600) ?? "" };
+  return { action: "reply", reply: str(o.reply, 400) ?? "За кой имот става дума? Напишете номера или квартала." };
+}

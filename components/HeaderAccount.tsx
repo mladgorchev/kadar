@@ -52,7 +52,7 @@ export function HeaderAccount({ loginUrl, signupUrl }: { loginUrl: string; signu
           <span className="sx-avatar" aria-hidden="true">{who.initials}</span>
           <span className="sx-user-name">{who.name}</span>
         </a>
-        <a className="btn cta sx-btn" href="/app">Моите имоти</a>
+        <a className="btn cta sx-btn" href="/app?view=properties">Моите имоти</a>
       </div>
     );
   }
