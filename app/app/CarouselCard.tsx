@@ -31,6 +31,8 @@ export function CarouselCard(props: {
   onMade?: (text: string) => void;
   /** The channel's text, copied before the slides go to the share menu. */
   shareText?: string;
+  /** Hands the slides to „Публикувай“: whether they can be posted, and their images. */
+  onMedia?: (m: { ready: boolean; why?: string; images?: () => Promise<Blob[]> }) => void;
 }) {
   const { form, brand } = props;
   const urls = props.photos.map((p) => p.url).filter((u): u is string => !!u).slice(0, MAX_SLIDES - 1);
@@ -127,6 +129,14 @@ export function CarouselCard(props: {
     }
     return out;
   };
+  const onMedia = props.onMedia;
+  useEffect(() => {
+    if (!onMedia) return;
+    if (!images) return onMedia({ ready: false, why: props.counted ? "Слайдовете се зареждат…" : "Каруселите са за имоти с направено видео." });
+    if (slides.length < 2) return onMedia({ ready: false, why: "Нужни са поне 2 слайда." });
+    onMedia({ ready: true, images: async () => (await files()).slice(0, 10) });
+  }, [onMedia, images, slides.length, props.counted]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const save = (blob: Blob, name: string) => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);

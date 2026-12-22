@@ -5,8 +5,8 @@ import { PageHeader } from "@/components/AdminShell";
 import { BannerCard } from "./BannerCard";
 import { CarouselCard } from "./CarouselCard";
 import { PageCard } from "./PageCard";
-import { PublishCard, type PostView, type PublishState } from "./PublishCard";
-import { CHANNEL_TABS, ChannelText, History, NEXT, StatusMenu, TABS, VideoGet, type Channel, type Tab } from "./PropertyLife";
+import { PLATFORM_NAME, PublishCard, type Media, type PostView, type Product, type PublishState } from "./PublishCard";
+import { CHANNEL_TABS, ChannelText, History, NEXT, StatusMenu, TABS, VideoGet, type Channel, type Network, type Tab } from "./PropertyLife";
 import { bannerFileName, type BannerKind } from "@/lib/banner";
 import { VideoPreview } from "./controls";
 import { BRAND_FONTS } from "@/lib/fonts";
@@ -140,6 +140,10 @@ export function PropertyPage(props: {
   const [channelPick, setChannel] = useState<Channel | null>(channelFromUrl);
   // The status just chosen, so the header can offer what to make for it.
   const [next, setNext] = useState<PropertyStatus | null>(null);
+  // „Публикуване“: the network picked under each product, and what the banner and carousel cards can post.
+  const [network, setNetwork] = useState<Network>("facebook");
+  const [bannerMedia, setBannerMedia] = useState<Media>({ ready: false });
+  const [carouselMedia, setCarouselMedia] = useState<Media>({ ready: false });
   // Publishing: the workspace's connected accounts and this property's posts with their numbers.
   const [pub, setPub] = useState<PublishState | null>(null);
   const [posts, setPosts] = useState<PostView[]>([]);
@@ -518,7 +522,57 @@ export function PropertyPage(props: {
   const lockNote = "Не се сменя, след като имотът има видео. За друг имот създайте нов имот.";
 
   const latest = doneVideos.length ? [...doneVideos].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] : null;
-  const channel: Channel = channelPick ?? (latest ? "facebook" : "video");
+  const channel: Channel = channelPick ?? "video";
+
+  /** Under each product: the network, its text, „Публикувай“ with that product's posts, and anything extra (share). */
+  const postTo = (product: Product, media: Media, extra?: (n: Network) => React.ReactNode) => {
+    const nets: Network[] = product === "video" ? ["facebook", "instagram", "tiktok"] : ["facebook", "instagram"];
+    const n = nets.includes(network) ? network : "facebook";
+    const textName: Record<Network, string> = { facebook: "пост за Facebook", instagram: "пост за Instagram", tiktok: "текст за TikTok" };
+    return (
+      <section className="post-to stack-l" aria-label="Къде публикувате">
+        <div className="post-to-head">
+          <h2>Къде публикувате</h2>
+          <div className="seg" role="group" aria-label="Мрежа">
+            {nets.map((x) => (
+              <button key={x} type="button" className={n === x ? "on" : ""} aria-pressed={n === x} onClick={() => setNetwork(x)}>
+                {PLATFORM_NAME[x]}
+              </button>
+            ))}
+          </div>
+        </div>
+        {product !== "banner" && (
+        <ChannelText
+          key={n}
+          kind={n}
+          value={texts[n] ?? ""}
+          priceEur={form.priceEur}
+          canWrite={canWrite}
+          onChange={(v) => setText(n, v)}
+          write={() => writeText(n)}
+          onCopied={() => logEvent("text", `${textName[n]}, копиран`)}
+        />
+        )}
+        <PublishCard
+          product={product}
+          platform={n}
+          api={api}
+          propertyId={id}
+          state={pub}
+          posts={posts}
+          text={texts[n] ?? ""}
+          media={media}
+          onSocial={() => props.onSocial?.()}
+          onPublished={() => {
+            loadPosts();
+            load(true);
+          }}
+          onPlan={props.onPlan}
+        />
+        {extra?.(n)}
+      </section>
+    );
+  };
   const canWrite = !!(form.type.trim() || form.title.trim());
   // File names from the title, in Latin letters: never the address.
   const fileBase = bannerFileName("new", form.title.trim() || titleOf(form)).replace(/^nova-oferta-?/, "").replace(/\.jpg$/, "") || "imot";
@@ -837,6 +891,7 @@ export function PropertyPage(props: {
           </nav>
           <div className="promo-body">
             {channel === "video" && (
+              <div className="stack-l">
               <div className="layout">
                 <div>
                   <section className="card">
@@ -1051,92 +1106,50 @@ export function PropertyPage(props: {
 
                 </div>
               </div>
-            )}
-            {channel === "facebook" && (
-              <div className="stack-l">
-                <ChannelText key="facebook" kind="facebook" value={texts.facebook ?? ""} priceEur={form.priceEur} canWrite={canWrite} onChange={(v) => setText("facebook", v)} write={() => writeText("facebook")} onCopied={() => logEvent("text", "пост за Facebook, копиран")} />
-                <PublishCard
-                  platform="facebook"
-                  api={api}
-                  propertyId={id}
-                  state={pub}
-                  posts={posts}
-                  text={texts.facebook ?? ""}
-                  hasVideo={!!latest}
-                  onSocial={() => props.onSocial?.()}
-                  onPublished={() => {
-                    loadPosts();
-                    load(true);
-                  }}
-                  onPlan={props.onPlan}
+              {postTo("video", { ready: !!latest, why: "Направете видео за имота, за да го публикувате." }, (n) => (
+                <VideoGet
+                  channel={n}
+                  text={texts[n] ?? ""}
+                  fileName={`${fileBase}-${n === "facebook" ? "4x5" : n === "instagram" ? "reel" : "tiktok"}.mp4`}
+                  onShared={() => logEvent("share", `видео в ${PLATFORM_NAME[n]}`)}
+                  video={latest}
+                  format={n === "facebook" ? "feed" : "story"}
+                  label={n === "facebook" ? "Видео 4:5 за публикация" : n === "instagram" ? "Reel" : "Видео за TikTok"}
+                  onMake={() => go("promo", "video")}
                 />
-                <VideoGet channel="facebook" text={texts.facebook ?? ""} fileName={`${fileBase}-4x5.mp4`} onShared={() => logEvent("share", "видео в Facebook")} video={latest} format="feed" label="Видео за публикация" onMake={() => go("promo", "video")} />
-                <BannerCard
-                form={form}
-                photos={photos}
-                brand={brand}
-                counted={counted}
-                tag={props.usage?.free === true}
-                initialKind={BANNER_FOR[life.status]}
-                initialOldPrice={life.oldPrice}
-                initialFormat="post"
-                onMade={(t) => logEvent("banner", t)}
-              />
-                <CarouselCard shareText={texts.facebook ?? ""} form={form} photos={photos} brand={brand} counted={counted} tag={props.usage?.free === true} onMade={(t) => logEvent("carousel", t)} />
+              ))}
               </div>
             )}
-            {channel === "instagram" && (
+            {channel === "banner" && (
               <div className="stack-l">
-                <ChannelText key="instagram" kind="instagram" value={texts.instagram ?? ""} priceEur={form.priceEur} canWrite={canWrite} onChange={(v) => setText("instagram", v)} write={() => writeText("instagram")} onCopied={() => logEvent("text", "пост за Instagram, копиран")} />
-                <PublishCard
-                  platform="instagram"
-                  api={api}
-                  propertyId={id}
-                  state={pub}
-                  posts={posts}
-                  text={texts.instagram ?? ""}
-                  hasVideo={!!latest}
-                  onSocial={() => props.onSocial?.()}
-                  onPublished={() => {
-                    loadPosts();
-                    load(true);
-                  }}
-                  onPlan={props.onPlan}
-                />
-                <VideoGet channel="instagram" text={texts.instagram ?? ""} fileName={`${fileBase}-reel.mp4`} onShared={() => logEvent("share", "видео в Instagram")} video={latest} format="story" label="Reel" onMake={() => go("promo", "video")} />
-                <CarouselCard shareText={texts.instagram ?? ""} form={form} photos={photos} brand={brand} counted={counted} tag={props.usage?.free === true} onMade={(t) => logEvent("carousel", t)} />
                 <BannerCard
-                form={form}
-                photos={photos}
-                brand={brand}
-                counted={counted}
-                tag={props.usage?.free === true}
-                initialKind={BANNER_FOR[life.status]}
-                initialOldPrice={life.oldPrice}
-                initialFormat="story"
-                onMade={(t) => logEvent("banner", t)}
-              />
+                  form={form}
+                  photos={photos}
+                  brand={brand}
+                  counted={counted}
+                  tag={props.usage?.free === true}
+                  initialKind={BANNER_FOR[life.status]}
+                  initialOldPrice={life.oldPrice}
+                  initialFormat="post"
+                  onMade={(t) => logEvent("banner", t)}
+                  onMedia={setBannerMedia}
+                />
+                {postTo("banner", bannerMedia)}
               </div>
             )}
-            {channel === "tiktok" && (
+            {channel === "carousel" && (
               <div className="stack-l">
-                <ChannelText key="tiktok" kind="tiktok" value={texts.tiktok ?? ""} priceEur={form.priceEur} canWrite={canWrite} onChange={(v) => setText("tiktok", v)} write={() => writeText("tiktok")} onCopied={() => logEvent("text", "текст за TikTok, копиран")} />
-                <PublishCard
-                  platform="tiktok"
-                  api={api}
-                  propertyId={id}
-                  state={pub}
-                  posts={posts}
-                  text={texts.tiktok ?? ""}
-                  hasVideo={!!latest}
-                  onSocial={() => props.onSocial?.()}
-                  onPublished={() => {
-                    loadPosts();
-                    load(true);
-                  }}
-                  onPlan={props.onPlan}
+                <CarouselCard
+                  shareText={texts[network === "tiktok" ? "facebook" : network] ?? ""}
+                  form={form}
+                  photos={photos}
+                  brand={brand}
+                  counted={counted}
+                  tag={props.usage?.free === true}
+                  onMade={(t) => logEvent("carousel", t)}
+                  onMedia={setCarouselMedia}
                 />
-                <VideoGet channel="tiktok" text={texts.tiktok ?? ""} fileName={`${fileBase}-tiktok.mp4`} onShared={() => logEvent("share", "видео в TikTok")} video={latest} format="story" label="Видео за TikTok" onMake={() => go("promo", "video")} />
+                {postTo("carousel", carouselMedia)}
               </div>
             )}
             {channel === "portals" && (

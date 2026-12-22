@@ -77,6 +77,8 @@ export function BannerCard(props: {
   initialFormat?: BannerFormat;
   /** A line for the property's history when a banner is downloaded. */
   onMade?: (text: string) => void;
+  /** Hands the current banner to „Публикувай“: whether it can be posted, and its image. */
+  onMedia?: (m: { ready: boolean; why?: string; text?: string; images?: () => Promise<Blob[]> }) => void;
 }) {
   const { form, brand } = props;
   const [kind, setKind] = useState<BannerKind>(props.initialKind ?? "new");
@@ -227,6 +229,25 @@ export function BannerCard(props: {
     phone: brand.phone,
     agencyName: brand.name,
   });
+  // What „Публикувай“ below can post: a 4:5 banner; a Story banner is posted by hand from the phone.
+  const onMedia = props.onMedia;
+  useEffect(() => {
+    if (!onMedia) return;
+    if (!images) return onMedia({ ready: false, why: props.counted ? "Банерът се зарежда…" : "Банерите са за имоти с направено видео." });
+    if (priceProblem) return onMedia({ ready: false, why: priceProblem });
+    if (format === "story") return onMedia({ ready: false, why: "Story банерите се публикуват от телефона: изтеглете банера и го качете като Story. Изберете „Публикация 4:5“, за да го публикувате оттук." });
+    onMedia({
+      ready: true,
+      text: caption,
+      images: async () => {
+        const blob = await new Promise<Blob | null>((r) => (canvas.current ? canvas.current.toBlob(r, "image/jpeg", 0.92) : r(null)));
+        if (!blob) throw new Error("Банерът не можа да се запази. Опитайте отново.");
+        props.onMade?.(`${BANNER_KINDS.find((k) => k.key === kind)?.label ?? "банер"}, публикуван`);
+        return [blob];
+      },
+    });
+  }, [onMedia, images, priceProblem, format, kind, caption, props.counted]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(caption);

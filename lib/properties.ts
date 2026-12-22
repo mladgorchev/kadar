@@ -44,6 +44,8 @@ export interface PropertyData extends Property {
 
 export interface PublishedPost {
   id: string;
+  /** What was posted: the video, a banner or a carousel. */
+  kind: "video" | "banner" | "carousel";
   platform: "facebook" | "instagram" | "tiktok";
   account: string;
   at: string;
@@ -84,6 +86,8 @@ export interface UploadTarget {
 
 export const MAX_PROPERTY_PHOTOS = 30;
 export const PHOTO_NAME = /^p_[0-9a-f]{12}\.(jpg|png|webp)$/;
+/** A banner or carousel slide uploaded for publishing, kept under properties/<id>/posts/. */
+export const MEDIA_NAME = /^m_[0-9a-f]{12}\.jpg$/;
 const NO_ACCOUNTS = "local";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const scoped = (q: any, ws: string) => (ws === NO_ACCOUNTS ? q : q.eq("workspace_id", ws));
@@ -111,6 +115,7 @@ function parsePost(v: unknown): PublishedPost | null {
   if (!s("id") || !["facebook", "instagram", "tiktok"].includes(s("platform") ?? "") || !s("at")) return null;
   return {
     id: s("id")!,
+    kind: (["video", "banner", "carousel"].includes(s("kind") ?? "") ? s("kind") : "video") as PublishedPost["kind"],
     platform: s("platform") as PublishedPost["platform"],
     account: (s("account") ?? "").slice(0, 120),
     at: s("at")!,
@@ -157,6 +162,10 @@ export interface PropertyStore {
   listFiles(id: string): Promise<string[]>;
   photoUrls(id: string, names: string[]): Promise<Record<string, string>>;
   removeFiles(id: string, names: string[]): Promise<void>;
+  /** Upload links for banners and carousel slides that are about to be published. */
+  mediaTargets(id: string, names: string[]): Promise<UploadTarget[]>;
+  /** Links the posting service can download them from, valid for `seconds`. */
+  mediaUrls(id: string, names: string[], seconds: number): Promise<string[]>;
   /** One photo's bytes (for its fingerprint). */
   readPhoto(id: string, name: string): Promise<Buffer>;
   /** Copy photos into a video job's folder (inside Storage), named photo_00.jpg, photo_01.jpg, … */
@@ -259,6 +268,9 @@ class SupabaseProperties implements PropertyStore {
     if (!rec) return;
     const names = await this.listFiles(id).catch(() => rec.photos);
     await this.removeFiles(id, names).catch(() => {});
+    const media = await this.files().list(`${folder(id)}/posts`, { limit: 1000 }).catch(() => ({ data: [] }));
+    const posted = (media.data ?? []).map((f) => `${folder(id)}/posts/${f.name}`);
+    if (posted.length) await this.files().remove(posted).catch(() => {});
     const { error } = await scoped(this.db.from("properties").delete(), ws).eq("id", id);
     if (error) throw dbError(error.message);
   }
@@ -271,6 +283,26 @@ class SupabaseProperties implements PropertyStore {
         return { name: f.name, url: data.signedUrl, method: "PUT" as const, headers: { "content-type": f.contentType, "x-upsert": "false", "cache-control": "max-age=3600" } };
       }),
     );
+  }
+
+  async mediaTargets(id: string, names: string[]) {
+    return Promise.all(
+      names.map(async (n) => {
+        const { data, error } = await this.files().createSignedUploadUrl(`${folder(id)}/posts/${n}`);
+        if (error || !data) throw new Error(`Storage: ${error?.message ?? "no upload URL"}`);
+        return { name: n, url: data.signedUrl, method: "PUT" as const, headers: { "content-type": "image/jpeg", "x-upsert": "false" } };
+      }),
+    );
+  }
+
+  async mediaUrls(id: string, names: string[], seconds: number) {
+    const { data, error } = await this.files().createSignedUrls(names.map((n) => `${folder(id)}/posts/${n}`), seconds);
+    if (error) throw new Error(`Storage: ${error.message}`);
+    return names.map((n, i) => {
+      const u = data?.[i]?.signedUrl;
+      if (!u) throw new Error("Изображението за публикуване не беше качено. Опитайте отново.");
+      return u;
+    });
   }
 
   async listFiles(id: string) {
@@ -406,6 +438,12 @@ class LocalProperties implements PropertyStore {
   }
   async uploadTargets(id: string, files: { name: string; contentType: string }[]) {
     return files.map((f) => ({ name: f.name, url: `/api/local-upload/property/${id}/${f.name}`, method: "PUT" as const, headers: { "content-type": f.contentType } }));
+  }
+  async mediaTargets(): Promise<UploadTarget[]> {
+    throw new Error("Публикуването на банери и карусели иска облачното хранилище (Supabase).");
+  }
+  async mediaUrls(): Promise<string[]> {
+    throw new Error("Публикуването на банери и карусели иска облачното хранилище (Supabase).");
   }
   async listFiles(id: string) {
     return (await fs.readdir(localPropertyDir(id)).catch(() => [] as string[])).filter((n) => PHOTO_NAME.test(n));

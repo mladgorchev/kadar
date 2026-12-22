@@ -14,30 +14,34 @@ export const TABS: { key: Tab; label: string }[] = [
   { key: "history", label: "История" },
 ];
 
-/** Inside „Публикуване“: the video, made once, then each place it goes with what fits there. */
-export type Channel = "video" | "facebook" | "instagram" | "tiktok" | "portals";
+/**
+ * Inside „Публикуване“: what the agency posts (the video, banners, a carousel, the portal listing); inside each, the
+ * networks it goes to.
+ */
+export type Channel = "video" | "banner" | "carousel" | "portals";
 export const CHANNEL_TABS: { key: Channel; label: string; hint: string }[] = [
-  { key: "video", label: "Видео", hint: "Правите го веднъж, ползвате го навсякъде" },
-  { key: "facebook", label: "Facebook", hint: "Пост, видео 4:5, банер, карусел" },
-  { key: "instagram", label: "Instagram", hint: "Reel, карусел, Story" },
-  { key: "tiktok", label: "TikTok", hint: "Видео и кратък текст" },
-  { key: "portals", label: "Сайтове за обяви", hint: "imot.bg, alo.bg" },
+  { key: "video", label: "Видео", hint: "Reels, TikTok, Facebook" },
+  { key: "banner", label: "Банер", hint: "Нова оферта, Продаден и др." },
+  { key: "carousel", label: "Карусел", hint: "Няколко снимки наведнъж" },
+  { key: "portals", label: "Сайтове за обяви", hint: "Текст и видео за imot.bg, alo.bg" },
 ];
+/** Where things are posted, and where „Сподели“ opens on a computer. */
+export type Network = "facebook" | "instagram" | "tiktok";
 
 const ORDER: PropertyStatus[] = ["active", "reduced", "reserved", "sold", "rented"];
 export const STATUS_COLOR: Record<PropertyStatus, string> = { active: "#1f9d63", reduced: "#f07a32", reserved: "#c98a12", sold: "#d4372c", rented: "#2563c9" };
 
 /** What to make after each status change: the matching banner, and after a price cut a new video and texts. */
 export const NEXT: Record<PropertyStatus, { tab: Tab; channel?: Channel; label: string }[]> = {
-  active: [{ tab: "promo", channel: "facebook", label: "Банер „Нова оферта“" }],
+  active: [{ tab: "promo", channel: "banner", label: "Банер „Нова оферта“" }],
   reduced: [
-    { tab: "promo", channel: "facebook", label: "Банер „Намалена цена“" },
+    { tab: "promo", channel: "banner", label: "Банер „Намалена цена“" },
     { tab: "promo", channel: "video", label: "Видео с новата цена" },
     { tab: "promo", channel: "portals", label: "Текст за обявата" },
   ],
-  reserved: [{ tab: "promo", channel: "facebook", label: "Банер „Резервиран“" }],
-  sold: [{ tab: "promo", channel: "facebook", label: "Банер „Продаден“" }],
-  rented: [{ tab: "promo", channel: "facebook", label: "Банер „Отдаден“" }],
+  reserved: [{ tab: "promo", channel: "banner", label: "Банер „Резервиран“" }],
+  sold: [{ tab: "promo", channel: "banner", label: "Банер „Продаден“" }],
+  rented: [{ tab: "promo", channel: "banner", label: "Банер „Отдаден“" }],
 };
 
 /**
@@ -223,7 +227,7 @@ export function ChannelText(props: {
 }
 
 /** Where each channel's site opens on a computer, after the video is downloaded and the text copied. */
-const SITE: Partial<Record<Channel, { name: string; url: string }>> = {
+const SITE: Partial<Record<Network | "portals", { name: string; url: string }>> = {
   facebook: { name: "Facebook", url: "https://www.facebook.com/" },
   instagram: { name: "Instagram", url: "https://www.instagram.com/" },
   tiktok: { name: "TikTok", url: "https://www.tiktok.com/upload" },
@@ -234,7 +238,7 @@ const SITE: Partial<Record<Channel, { name: string; url: string }>> = {
  * TikTok and the rest installed there); on a computer, where browsers can't pass files to apps, it downloads the
  * video and opens the site. Returns what happened, for the note under the button.
  */
-async function shareVideo(url: string, fileName: string, text: string, channel: Channel): Promise<{ note: string; shared: boolean }> {
+async function shareVideo(url: string, fileName: string, text: string, channel: Network | "portals"): Promise<{ note: string; shared: boolean }> {
   let copied = false;
   if (text) {
     try {
@@ -275,7 +279,7 @@ export function VideoGet(props: {
   format: "story" | "feed";
   label: string;
   onMake: () => void;
-  channel: Channel;
+  channel: Network | "portals";
   /** The channel's text, copied when sharing. */
   text?: string;
   fileName: string;

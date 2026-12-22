@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { isId } from "@/lib/agencies";
 import { requireCtx } from "@/lib/auth";
-import { allowed, MAX_SCHEDULE_DAYS, PLATFORMS, postsWithStats, publishOn, publishVideo, type Platform } from "@/lib/publish";
+import { MEDIA_NAME } from "@/lib/properties";
+import { allowed, MAX_SCHEDULE_DAYS, PLATFORMS, postsWithStats, publishImages, publishOn, publishVideo, type Platform } from "@/lib/publish";
 
 export const runtime = "nodejs";
 
@@ -21,7 +22,10 @@ export async function GET(req: Request, { params }: Params) {
   }
 }
 
-/** POST {platform, text, at?}: publish the property's newest video, now or at `at` (ISO, up to 6 days ahead). */
+/**
+ * POST {platform, text, at?, kind?, media?}: publish, now or at `at` (ISO, up to 6 days ahead), the property's newest
+ * video, or (kind banner or carousel) images uploaded through /media.
+ */
 export async function POST(req: Request, { params }: Params) {
   const ctx = await requireCtx(req);
   if (ctx instanceof Response) return ctx;
@@ -40,7 +44,15 @@ export async function POST(req: Request, { params }: Params) {
     at = new Date(t).toISOString();
   }
   try {
-    const post = await publishVideo(ctx, id, { platform, text: typeof body.text === "string" ? body.text : "", at });
+    const text = typeof body.text === "string" ? body.text : "";
+    const kind = body.kind === "banner" || body.kind === "carousel" ? body.kind : "video";
+    let post;
+    if (kind === "video") post = await publishVideo(ctx, id, { platform, text, at });
+    else {
+      const names = Array.isArray(body.media) ? (body.media as unknown[]).filter((n): n is string => typeof n === "string" && MEDIA_NAME.test(n)) : [];
+      if (!names.length || names.length > 10 || (kind === "banner" && names.length !== 1)) return NextResponse.json({ error: "Няма изображения за публикуване." }, { status: 400 });
+      post = await publishImages(ctx, id, { platform, kind, names, text, at });
+    }
     return NextResponse.json({ post });
   } catch (e) {
     const status = (e as { status?: number }).status;

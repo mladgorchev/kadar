@@ -801,3 +801,8 @@ details.howto[open] summary { margin-bottom: 4px; }
 .adm .ref-fields label { display: grid; gap: 4px; min-width: 0; }
 .adm .ref-fields span { font-size: 12.5px; color: var(--ink-2); }
 .adm .ref-fields input { min-width: 0; }
+
+/* „Къде публикувате“ under each product in Публикуване */
+.adm .post-to { border-top: 1px solid var(--border); padding-top: 18px; margin-top: 4px; }
+.adm .post-to-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+.adm .post-to-head h2 { margin: 0; font-size: 17px; }

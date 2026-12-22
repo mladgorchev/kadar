@@ -122,14 +122,23 @@ export async function disconnect(accountId: string): Promise<void> {
 }
 
 /**
- * Post a video with its text to one account, now or at `at` (ISO). Instagram: a Reel that also shows in the
- * feed. TikTok: public, comments, duets and stitches on, which TikTok requires us to state.
+ * Post a video, or one or more images, with its text to one account, now or at `at` (ISO). A video on Instagram is a
+ * Reel that also shows in the feed; several images are a carousel (Instagram) or a multi-photo post (Facebook).
+ * TikTok: public, comments, duets and stitches on, which TikTok requires us to state.
  */
-export async function postVideo(o: { accountId: string; platform: Platform; videoUrl: string; text: string; at: string | null; key: string }): Promise<PostResult> {
+export async function postMedia(o: {
+  accountId: string;
+  platform: Platform;
+  media: { type: "video" | "image"; url: string }[];
+  text: string;
+  at: string | null;
+  key: string;
+}): Promise<PostResult> {
+  const video = o.media.some((m) => m.type === "video");
   const body: Record<string, unknown> = {
     content: o.text,
-    mediaItems: [{ type: "video", url: o.videoUrl }],
-    platforms: [{ platform: o.platform, accountId: o.accountId, ...(o.platform === "instagram" ? { platformSpecificData: { shareToFeed: true } } : {}) }],
+    mediaItems: o.media,
+    platforms: [{ platform: o.platform, accountId: o.accountId, ...(o.platform === "instagram" && video ? { platformSpecificData: { shareToFeed: true } } : {}) }],
     timezone: "Europe/Sofia",
   };
   if (o.at) body.scheduledFor = o.at;
