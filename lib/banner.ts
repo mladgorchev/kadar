@@ -130,9 +130,9 @@ const lum = (hex: string) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 /** White or near-black text, whichever reads better on `bg`. */
-const inkOn = (bg: string) => (lum(bg) > 0.42 ? "#15201b" : "#ffffff");
+export const inkOn = (bg: string) => (lum(bg) > 0.42 ? "#15201b" : "#ffffff");
 /** `hex` mixed with white (t>0) or black (t<0). */
-function shade(hex: string, t: number): string {
+export function shade(hex: string, t: number): string {
   const [r, g, b] = rgb(hex);
   const to = t > 0 ? 255 : 0;
   const k = Math.abs(t);
@@ -142,9 +142,9 @@ function shade(hex: string, t: number): string {
 
 // ---------- drawing helpers ----------
 
-type Ctx = CanvasRenderingContext2D;
+export type Ctx = CanvasRenderingContext2D;
 
-function rr(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
+export function rr(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
   const k = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
   ctx.moveTo(x + k, y);
@@ -156,7 +156,7 @@ function rr(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
 }
 
 /** The photo cropped to fill the box (like CSS object-fit: cover), with rounded corners. */
-function cover(ctx: Ctx, img: HTMLImageElement | undefined, x: number, y: number, w: number, h: number, r: number, fallback: string) {
+export function cover(ctx: Ctx, img: HTMLImageElement | undefined, x: number, y: number, w: number, h: number, r: number, fallback: string) {
   ctx.save();
   rr(ctx, x, y, w, h, r);
   ctx.clip();
@@ -172,10 +172,10 @@ function cover(ctx: Ctx, img: HTMLImageElement | undefined, x: number, y: number
   ctx.restore();
 }
 
-const font = (weight: number, size: number, family: string) => `${weight} ${Math.round(size)}px ${family.includes(",") || family.startsWith('"') ? family : `"${family}"`}`;
+export const font = (weight: number, size: number, family: string) => `${weight} ${Math.round(size)}px ${family.includes(",") || family.startsWith('"') ? family : `"${family}"`}`;
 
 /** The largest size from `max` down to `min` at which `text` fits in `width`. */
-function fit(ctx: Ctx, text: string, weight: number, family: string, width: number, max: number, min: number): number {
+export function fit(ctx: Ctx, text: string, weight: number, family: string, width: number, max: number, min: number): number {
   let s = max;
   for (; s > min; s -= 2) {
     ctx.font = font(weight, s, family);
@@ -208,7 +208,7 @@ function wrap(ctx: Ctx, text: string, width: number, lines: number): string[] {
 }
 
 /** A title of up to `lines` lines, as large as fits between `max` and `min`. Returns its size and lines. */
-function fitBlock(ctx: Ctx, text: string, weight: number, family: string, width: number, lines: number, max: number, min: number) {
+export function fitBlock(ctx: Ctx, text: string, weight: number, family: string, width: number, lines: number, max: number, min: number) {
   for (let s = max; s >= min; s -= 2) {
     ctx.font = font(weight, s, family);
     const ls = wrap(ctx, text, width, 99);
@@ -218,7 +218,7 @@ function fitBlock(ctx: Ctx, text: string, weight: number, family: string, width:
   return { size: min, lines: wrap(ctx, text, width, lines) };
 }
 
-function text(ctx: Ctx, s: string, x: number, y: number, color: string, align: CanvasTextAlign = "left", baseline: CanvasTextBaseline = "alphabetic") {
+export function text(ctx: Ctx, s: string, x: number, y: number, color: string, align: CanvasTextAlign = "left", baseline: CanvasTextBaseline = "alphabetic") {
   ctx.fillStyle = color;
   ctx.textAlign = align;
   ctx.textBaseline = baseline;
@@ -239,7 +239,7 @@ function struck(ctx: Ctx, s: string, x: number, y: number, size: number, color: 
 }
 
 /** The logo on a white rounded card, or the agency's name if there's no logo. Returns the card's width. */
-function logoCard(ctx: Ctx, b: BannerInput, x: number, y: number, h: number, maxW: number, alignRight = false): number {
+export function logoCard(ctx: Ctx, b: Pick<BannerInput, "logo" | "agencyName" | "bodyFont">, x: number, y: number, h: number, maxW: number, alignRight = false): number {
   const pad = Math.round(h * 0.2);
   let w: number;
   if (b.logo && b.logo.naturalWidth) {

@@ -20,7 +20,7 @@ import { type AgencyState, type PropertyForm, titleOf } from "./shared";
 
 /** The agency's video font as a page font ("banner-<key>"), loaded once. Falls back to the page font. */
 const loadedFonts = new Map<string, Promise<string>>();
-function brandFontFamily(key: keyof typeof BRAND_FONTS): Promise<string> {
+export function brandFontFamily(key: keyof typeof BRAND_FONTS): Promise<string> {
   let p = loadedFonts.get(key);
   if (!p) {
     const family = `banner-${key}`;

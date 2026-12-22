@@ -698,5 +698,10 @@ details.howto[open] summary { margin-bottom: 4px; }
 .banner-preview { background: #f1f2f1; border-radius: 12px; padding: 12px; display: flex; justify-content: center; }
 .banner-preview canvas { width: 100%; height: auto; border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14); display: block; }
 .banner-preview.story canvas { max-width: 220px; }
+.carousel-strip { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 10px; scroll-snap-type: x mandatory; }
+.adm .carousel-slide { position: relative; flex: 0 0 150px; padding: 0; min-height: 0; border: 0; background: none; box-shadow: none; scroll-snap-align: start; border-radius: 8px; cursor: pointer; }
+.carousel-slide canvas { width: 150px; height: auto; display: block; border-radius: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14); }
+.carousel-slide span { position: absolute; top: 6px; right: 6px; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 11px; font-weight: 600; border-radius: 99px; padding: 1px 7px; }
+.adm .carousel-count input { height: auto; padding: 0; background: none; accent-color: var(--brand); }
 .adm .warn-text { color: var(--crit-ink); }
 @media (max-width: 700px) { .banner-grid { grid-template-columns: minmax(0, 1fr); } .banner-preview { order: -1; } .banner-preview canvas { max-width: 320px; } }
