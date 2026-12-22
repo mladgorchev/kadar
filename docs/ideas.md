@@ -11,8 +11,7 @@ every piece of marketing for the property made and kept together. "Everything fo
 place", not "a video maker". Build in this order:
 
 ### 1. More from the same property (quick wins)
-- **Text for the portals:** a full description for imot.bg and alo.bg (title and longer text), next to the
-  short social post Огледом already writes. Only facts from the listing, as with the video.
+- ~~**Text for the portals:** a title and longer description for imot.bg and alo.bg.~~ Built („Обява за сайт“).
 - ~~**More banners:** „Нова оферта“, „Ексклузивно“, „Резервиран“, „Ден на отворените врати“.~~ Built.
 - **Every format in one click:** the video in 9:16 (Reels, Stories) and square or 4:5 (feed), a Story image,
   and a carousel of the best photos with the price.

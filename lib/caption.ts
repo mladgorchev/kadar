@@ -7,6 +7,8 @@ import type { Agency, Lang, Property } from "./types";
  * A ready-to-post caption for Facebook, Instagram and TikTok: a short text written by Claude
  * from the listing's facts, then the agency's contact line and hashtags, which are built here
  * so they never contain anything that isn't in the form.
+ *
+ * Also a longer text for the listing portals (imot.bg, alo.bg): a title and a plain, factual description.
  */
 
 const SYSTEM_PROMPT = `You write social media captions for real estate listing videos in Bulgaria (Facebook, Instagram, TikTok).
@@ -56,6 +58,89 @@ export async function generateCaption(
     const msg = err instanceof Anthropic.APIError ? `API error ${err.status}` : String(err);
     return { caption: `${templateCaption(p, lang)}\n\n${tail}`, source: "template", note: `AI не отговори (${msg}): използван е шаблонен текст.` };
   }
+}
+
+// ---------- text for the portals ----------
+
+const PORTAL_PROMPT = `You write property listing texts for Bulgarian real estate portals (imot.bg, alo.bg).
+
+Output format:
+- First line: a title of at most 60 characters: the property type, the neighbourhood or city, and one key fact (size or rooms). No price, no exclamation marks.
+- Then a blank line, then the description.
+
+Description rules:
+- 3 or 4 short paragraphs, 110-200 words in total, separated by blank lines.
+- Use only facts given in the property details. Never invent features, views, distances, condition, furnishing, renovation, parking, documents or legal status. If the agent's description is given, keep all its facts and rewrite it clearly; do not add to it.
+- Open with the type, place and size. Then the layout and rooms, then the building (floor, construction, year) and anything else given, then the price.
+- Plain, factual, professional tone. No emojis, no hashtags, no capital-letter words, no exclamation marks, no links, no phone numbers (contact details are added after your text).
+- End with one short sentence inviting the reader to arrange a viewing.
+- Write numbers as digits (this text is read, not spoken).
+- Output only the title and the description.`;
+
+export async function generatePortalText(
+  p: Property,
+  agency: Agency,
+  lang: Lang,
+): Promise<{ caption: string; source: "claude" | "template"; note?: string }> {
+  const tail = portalContact(agency, lang);
+  const fallback = (note: string) => ({ caption: [templatePortal(p, lang, !tail), tail].filter(Boolean).join("\n\n"), source: "template" as const, note });
+  if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) return fallback("Няма ключ за AI (ANTHROPIC_API_KEY): използван е шаблонен текст.");
+  const client = new Anthropic();
+  const language = lang === "bg" ? "Bulgarian" : "English (for foreign buyers)";
+  try {
+    const response = await client.beta.messages.create({
+      model: process.env.SCRIPT_MODEL || "claude-opus-5-5",
+      max_tokens: 4000,
+      output_config: { effort: "low" },
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system: PORTAL_PROMPT,
+      messages: [{ role: "user", content: `Write the listing text in ${language}.\n\nProperty details:\n${describe(p, agency)}` }],
+    });
+    if (response.stop_reason === "refusal") return fallback("AI не върна текст: използван е шаблонен текст.");
+    const text = response.content
+      .map((b) => (b.type === "text" ? b.text : ""))
+      .join("")
+      .replace(/#[\p{L}\p{N}_]+/gu, "")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    if (!text) throw new Error("empty response");
+    return { caption: [text, tail].filter(Boolean).join("\n\n"), source: "claude" };
+  } catch (err) {
+    const msg = err instanceof Anthropic.APIError ? `API error ${err.status}` : String(err);
+    return fallback(`AI не отговори (${msg}): използван е шаблонен текст.`);
+  }
+}
+
+function portalContact(a: Agency, lang: Lang): string {
+  const who = a.name.trim();
+  const phone = a.phone.trim();
+  if (!who && !phone) return "";
+  if (lang === "bg") return `За оглед и повече информация: ${[phone, who].filter(Boolean).join(", ")}.`;
+  return `For viewings and more information: ${[phone, who].filter(Boolean).join(", ")}.`;
+}
+
+/** A plain listing text from the form alone, when the AI isn't available. */
+export function templatePortal(p: Property, lang: Lang, invite = true): string {
+  const place = placeLine(p);
+  const price = formatPrice(p.priceEur);
+  const size = formatSize(p.sizeM2);
+  const bg = lang === "bg";
+  const type = cap((p.type || (bg ? "имот" : "property")).trim());
+  const title = [type, place ? (bg ? `${vuv(place)} ${place}` : `in ${place}`) : "", size ? `, ${bg ? size : size.replace("м²", "m²")}` : ""].filter(Boolean).join(" ").replace(" ,", ",");
+  const facts = [
+    bg ? size : size.replace("м²", "m²"),
+    p.rooms.trim(),
+    p.floor.trim() && (bg ? `етаж ${p.floor.trim()}` : `floor ${p.floor.trim()}`),
+    p.construction.trim() && (bg ? `строителство: ${p.construction.trim()}` : `construction: ${p.construction.trim()}`),
+  ].filter(Boolean);
+  const body = [
+    p.description.trim(),
+    facts.length ? cap(facts.join(", ")) + "." : "",
+    price && (bg ? `Цена: ${price}.` : `Price: ${price}.`),
+    invite ? (bg ? "Свържете се с нас, за да уговорим оглед." : "Contact us to arrange a viewing.") : "",
+  ].filter(Boolean);
+  return [title, ...body].join("\n\n");
 }
 
 function contactLine(a: Agency, lang: Lang): string {

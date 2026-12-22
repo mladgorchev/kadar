@@ -90,7 +90,11 @@ export function PropertyPage(props: {
   const [job, setJob] = useState<JobView | null>(null);
   const [error, setError] = useState("");
   const [videos, setVideos] = useState<VideoItem[]>([]);
-  const [caption, setCaption] = useState("");
+  // Two texts: the social post and the listing text for the portals; the card shows one at a time.
+  const [textKind, setTextKind] = useState<"social" | "portal">("social");
+  const [texts, setTexts] = useState({ social: "", portal: "" });
+  const caption = texts[textKind];
+  const setCaption = (v: string) => setTexts((t) => ({ ...t, [textKind]: v }));
   const [captionNote, setCaptionNote] = useState("");
   const [busyCaption, setBusyCaption] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -287,7 +291,7 @@ export function PropertyPage(props: {
     const logo = brand.logoDataUrl ? dataUrlToBlob(brand.logoDataUrl) : null;
     askToNotify();
     setJob({ id: "", status: "uploading", warnings: [], videoUrl: null });
-    setCaption("");
+    setTexts({ social: "", portal: "" });
     try {
       // The video is made from the saved details: save the latest edits first.
       const saved = await api(`/api/properties/${id}`, putJson({ data: { ...fromForm(form), script, lang, voice } }));
@@ -318,10 +322,11 @@ export function PropertyPage(props: {
     setCaptionNote("");
     setCopied(false);
     try {
-      const res = await api("/api/caption", json({ property: fromForm(form), agency: agencyPayload(brand), lang }));
+      const kind = textKind;
+      const res = await api("/api/caption", json({ property: fromForm(form), agency: agencyPayload(brand), lang, kind }));
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Грешка");
-      setCaption(data.caption);
+      setTexts((t) => ({ ...t, [kind]: data.caption }));
       if (data.note) setCaptionNote(data.note);
     } catch (e) {
       setCaptionNote(`Текстът не беше генериран: ${e instanceof Error ? e.message : e}`);
@@ -705,15 +710,19 @@ export function PropertyPage(props: {
               <h2>Текст за публикуване</h2>
               {caption && <button type="button" className="link-btn" onClick={genCaption} disabled={busyCaption}>{busyCaption ? "Пишем…" : "Нов вариант"}</button>}
             </div>
-            <p className="muted" style={{ marginBottom: 8 }}>Facebook, Instagram, TikTok</p>
+            <div className="seg" role="group" aria-label="За къде" style={{ marginBottom: 8 }}>
+              <button type="button" className={textKind === "social" ? "on" : ""} aria-pressed={textKind === "social"} onClick={() => { setTextKind("social"); setCaptionNote(""); setCopied(false); }}>Социални мрежи</button>
+              <button type="button" className={textKind === "portal" ? "on" : ""} aria-pressed={textKind === "portal"} onClick={() => { setTextKind("portal"); setCaptionNote(""); setCopied(false); }}>Обява за сайт</button>
+            </div>
+            <p className="muted" style={{ marginBottom: 8 }}>{textKind === "social" ? "Facebook, Instagram, TikTok" : "imot.bg, alo.bg и други: заглавие и описание"}</p>
             {caption ? (
               <>
-                <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={10} aria-label="Текст за публикуване" />
+                <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={textKind === "portal" ? 14 : 10} aria-label={textKind === "portal" ? "Текст за обявата" : "Текст за публикуване"} />
                 <button type="button" className="primary" style={{ marginTop: 8, width: "100%" }} onClick={copyCaption}>{copied ? "Копирано" : "Копирай"}</button>
               </>
             ) : (
               <button type="button" onClick={genCaption} disabled={busyCaption} style={{ width: "100%" }}>
-                {busyCaption ? "Пишем…" : "Генерирай текст с хаштагове"}
+                {busyCaption ? "Пишем…" : textKind === "portal" ? "Генерирай текст за обявата" : "Генерирай текст с хаштагове"}
               </button>
             )}
             {captionNote && <p className="muted" style={{ marginTop: 8 }}>{captionNote}</p>}
