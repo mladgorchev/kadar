@@ -1,5 +1,7 @@
 import { photoHash, SAME_PROPERTY_SHARE, sharedShare } from "./fingerprint";
-import { PROPERTY_VIDEOS_CAP, PROPERTY_VIDEOS_DAYS } from "./plans";
+import { randomUUID } from "node:crypto";
+import type { Ctx } from "./auth";
+import { limitMessage, mayMake, PROPERTY_VIDEOS_CAP, PROPERTY_VIDEOS_DAYS, RECOUNT_NOTE, type Usage } from "./plans";
 import { getProperties, type PropertyRecord } from "./properties";
 import { getStore, type JobRow } from "./store";
 
@@ -63,10 +65,16 @@ export async function decideCount(prop: PropertyRecord, jobId: string, now = new
       : null;
   const common = { sourcePhotos: prop.photos, photoHashes, recent: recentRows.length, capped };
 
-  if (!rows.length) return { key: base, recount: false, ...common };
+  // Banners and carousels count a property too (data.counted), with the photos it had then.
+  const marks = [...prop.data.counted].sort((a, b) => a.at.localeCompare(b.at));
+  if (!rows.length && !marks.length) return { key: base, recount: false, ...common };
 
-  // Each count of the property and the photos of its first video that has fingerprints.
+  // Each count of the property and the photos of its first video (or banner) that has fingerprints.
   const groups = new Map<string, string[] | null>();
+  for (const m of marks) {
+    if (!groups.has(m.key)) groups.set(m.key, m.photoHashes.length ? m.photoHashes : null);
+    else if (!groups.get(m.key) && m.photoHashes.length) groups.set(m.key, m.photoHashes);
+  }
   for (const r of rows) {
     const k = r.input.countKey ?? base;
     const h = (r.input.photoHashes ?? []).filter((x): x is string => !!x);
@@ -82,4 +90,25 @@ export async function decideCount(prop: PropertyRecord, jobId: string, now = new
   }
   if (best) return { key: best.key, recount: false, ...common };
   return { key: `${base}:${jobId.slice(0, 8)}`, recount: true, ...common };
+}
+
+/**
+ * A banner or carousel is being downloaded, shared or published: count the property if nothing (video, banner) has
+ * counted it with these photos yet. Returns null when it may go ahead, or the plan's limit message.
+ */
+export async function countForImages(ctx: Ctx, prop: PropertyRecord): Promise<{ ok: true } | { ok: false; error: string; usage: Usage | null }> {
+  if (ctx.plan === "unlimited") return { ok: true };
+  const d = await decideCount(prop, randomUUID());
+  const { usageFor } = await import("./billing");
+  const { usage, firsts } = await usageFor(ctx);
+  if (firsts.has(d.key)) return { ok: true };
+  if (!mayMake(usage, firsts, d.key) && usage) {
+    const msg = limitMessage(ctx.plan, usage);
+    return { ok: false, error: d.recount ? `${RECOUNT_NOTE} ${msg}` : msg, usage };
+  }
+  const props = getProperties();
+  const fresh = (await props.get(ctx.workspaceId, prop.id)) ?? prop;
+  const mark = { key: d.key, at: new Date().toISOString(), photoHashes: d.photoHashes.filter((h): h is string => !!h) };
+  await props.update(ctx.workspaceId, prop.id, { data: { ...fresh.data, counted: [...fresh.data.counted, mark] } });
+  return { ok: true };
 }

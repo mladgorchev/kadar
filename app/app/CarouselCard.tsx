@@ -25,7 +25,11 @@ export function CarouselCard(props: {
   form: PropertyForm;
   photos: { name: string; url: string | null }[];
   brand: AgencyState;
-  counted: boolean;
+  /**
+   * Called before a download, share or publish: counts the property toward the plan if nothing has yet (a video,
+   * banner or carousel). Throws the plan's limit message when there's no room.
+   */
+  claim?: () => Promise<void>;
   tag: boolean;
   /** A line for the property's history when slides are downloaded or shared. */
   onMade?: (text: string) => void;
@@ -45,7 +49,6 @@ export function CarouselCard(props: {
 
   const urlKey = JSON.stringify([urls.map((u) => u.split("?")[0]), brand.logoDataUrl?.length]);
   useEffect(() => {
-    if (!props.counted) return;
     let live = true;
     (async () => {
       const photos = (await Promise.all(urls.map(loadImage))).filter((i): i is HTMLImageElement => !!i);
@@ -56,7 +59,7 @@ export function CarouselCard(props: {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlKey, props.counted]);
+  }, [urlKey]);
 
   useEffect(() => {
     try {
@@ -120,6 +123,7 @@ export function CarouselCard(props: {
   const fileName = (i: number) => `${base}-${String(i + 1).padStart(2, "0")}.jpg`;
 
   const files = async () => {
+    await props.claim?.();
     const out: File[] = [];
     for (let i = 0; i < slides.length; i++) {
       const c = canvases.current[i];
@@ -132,10 +136,13 @@ export function CarouselCard(props: {
   const onMedia = props.onMedia;
   useEffect(() => {
     if (!onMedia) return;
-    if (!images) return onMedia({ ready: false, why: props.counted ? "Слайдовете се зареждат…" : "Каруселите са за имоти с направено видео." });
+    if (!images) return onMedia({ ready: false, why: urls.length ? "Слайдовете се зареждат…" : "Добавете снимки на имота." });
     if (slides.length < 2) return onMedia({ ready: false, why: "Нужни са поне 2 слайда." });
-    onMedia({ ready: true, images: async () => (await files()).slice(0, 10) });
-  }, [onMedia, images, slides.length, props.counted]); // eslint-disable-line react-hooks/exhaustive-deps
+    onMedia({
+      ready: true,
+      images: async () => (await files()).slice(0, 10),
+    });
+  }, [onMedia, images, slides.length, urls.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = (blob: Blob, name: string) => {
     const a = document.createElement("a");
@@ -171,6 +178,7 @@ export function CarouselCard(props: {
     });
   const downloadOne = (i: number) =>
     run(async () => {
+      await props.claim?.();
       const c = canvases.current[i];
       const b = c && (await toBlob(c));
       if (b) save(b, fileName(i));
@@ -182,9 +190,7 @@ export function CarouselCard(props: {
         <h2>Карусел</h2>
         <span className="muted">Публикация с няколко снимки, 4:5</span>
       </div>
-      {!props.counted ? (
-        <p className="field-hint">Каруселът е за имоти с видео: направете първо видео.</p>
-      ) : !urls.length ? (
+      {!urls.length ? (
         <p className="field-hint">Добавете снимки на имота.</p>
       ) : (
         <div className="stack">

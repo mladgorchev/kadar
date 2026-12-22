@@ -6,7 +6,7 @@ import { BannerCard } from "./BannerCard";
 import { CarouselCard } from "./CarouselCard";
 import { PageCard } from "./PageCard";
 import { PLATFORM_NAME, PublishCard, type Media, type PostView, type Product, type PublishState } from "./PublishCard";
-import { CHANNEL_TABS, ChannelText, History, NEXT, StatusMenu, TABS, VideoGet, type Channel, type Network, type Tab } from "./PropertyLife";
+import { BANNER_TABS, CHANNEL_TABS, ChannelText, isChannel, History, NEXT, StatusMenu, TABS, VideoGet, type Channel, type Network, type Tab } from "./PropertyLife";
 import { bannerFileName, type BannerKind } from "@/lib/banner";
 import { VideoPreview } from "./controls";
 import { BRAND_FONTS } from "@/lib/fonts";
@@ -66,7 +66,7 @@ function tabFromUrl(): Tab {
 }
 function channelFromUrl(): Channel | null {
   const c = fromUrl("c");
-  return CHANNEL_TABS.some((x) => x.key === c) ? (c as Channel) : null;
+  return isChannel(c) ? c : null;
 }
 type TextKind = "facebook" | "instagram" | "tiktok" | "portal";
 import { askToNotify, propertyLabel, watchJob } from "./JobWatcher";
@@ -89,6 +89,8 @@ interface Loaded {
   createdAt: string;
   /** Номер на имота, e.g. "МИ-1001"; null until migration 0008. */
   ref: string | null;
+  /** A banner or carousel has counted the property toward the plan. */
+  marked: boolean;
 }
 
 export function PropertyPage(props: {
@@ -144,6 +146,18 @@ export function PropertyPage(props: {
   const [network, setNetwork] = useState<Network>("facebook");
   const [bannerMedia, setBannerMedia] = useState<Media>({ ready: false });
   const [carouselMedia, setCarouselMedia] = useState<Media>({ ready: false });
+  // A banner or carousel downloaded, shared or published counts the property toward the plan, like a video.
+  // The server decides (same photo rules as videos); asked once per visit.
+  const claimed = useRef(false);
+  const claim = useCallback(async () => {
+    if (claimed.current) return;
+    const res = await api(`/api/properties/${id}/count`, json({}));
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.error || "Не успяхме да проверим плана. Опитайте отново.");
+    claimed.current = true;
+    setLoaded((l) => (l ? { ...l, marked: true } : l));
+    props.onChanged();
+  }, [api, id, props]);
   // Publishing: the workspace's connected accounts and this property's posts with their numbers.
   const [pub, setPub] = useState<PublishState | null>(null);
   const [posts, setPosts] = useState<PostView[]>([]);
@@ -250,7 +264,7 @@ export function PropertyPage(props: {
     setLang(p.data.lang === "en" ? "en" : "bg");
     setVoice(p.data.voice === "male" ? "male" : "female");
     setTexts(p.data.texts && typeof p.data.texts === "object" ? p.data.texts : {});
-    setLoaded({ agencyId: p.agencyId, place, sourceUrl: p.sourceUrl, photosRemovedAt: p.photosRemovedAt, createdAt: p.createdAt, ref: p.ref ?? null });
+    setLoaded({ agencyId: p.agencyId, place, sourceUrl: p.sourceUrl, photosRemovedAt: p.photosRemovedAt, createdAt: p.createdAt, ref: p.ref ?? null, marked: Array.isArray(p.data.counted) && p.data.counted.length > 0 });
     setRefInput(p.ref ?? "");
   }, []);
 
@@ -514,7 +528,7 @@ export function PropertyPage(props: {
   const client = loaded.agencyId ? (props.agencies?.find((a) => a.id === loaded.agencyId) ?? null) : null;
   const doneVideos = videos.filter((v) => v.status === "done");
   // A property with a video already counts toward the plan; more videos of it are always free.
-  const counted = videos.some((v) => v.status !== "error");
+  const counted = videos.some((v) => v.status !== "error") || loaded.marked;
   const blocked = !counted && atLimit(props.usage);
   const place = [form.neighbourhood, form.city].filter(Boolean).join(", ");
   const lockCity = counted && !!loaded.place.city.trim();
@@ -523,11 +537,14 @@ export function PropertyPage(props: {
 
   const latest = doneVideos.length ? [...doneVideos].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] : null;
   const channel: Channel = channelPick ?? "video";
+  const bannerTab = BANNER_TABS.find((b) => b.key === channel) ?? null;
 
   /** Under each product: the network, its text, „Публикувай“ with that product's posts, and anything extra (share). */
   const postTo = (product: Product, media: Media, extra?: (n: Network) => React.ReactNode) => {
     const nets: Network[] = product === "video" ? ["facebook", "instagram", "tiktok"] : ["facebook", "instagram"];
     const n = nets.includes(network) ? network : "facebook";
+    // A banner brings its own text; with publishing off there's nothing more to show under it.
+    if (product === "banner" && !pub?.on) return null;
     const textName: Record<Network, string> = { facebook: "пост за Facebook", instagram: "пост за Instagram", tiktok: "текст за TikTok" };
     return (
       <section className="post-to stack-l" aria-label="Къде публикувате">
@@ -883,10 +900,29 @@ export function PropertyPage(props: {
         <div className="promo">
           <nav className="promo-nav" aria-label="Къде рекламирате">
             {CHANNEL_TABS.map((c) => (
-              <button key={c.key} type="button" className={channel === c.key ? "on" : ""} aria-current={channel === c.key ? "page" : undefined} onClick={() => go("promo", c.key)}>
-                <span>{c.label}</span>
-                <small>{c.key === "video" && doneVideos.length ? `${doneVideos.length} ${doneVideos.length === 1 ? "видео" : "видеа"}` : c.hint}</small>
-              </button>
+              <div key={c.key} className="promo-nav-group">
+                <button type="button" className={channel === c.key ? "on" : ""} aria-current={channel === c.key ? "page" : undefined} onClick={() => go("promo", c.key)}>
+                  <span>{c.label}</span>
+                  <small>{c.key === "video" && doneVideos.length ? `${doneVideos.length} ${doneVideos.length === 1 ? "видео" : "видеа"}` : c.hint}</small>
+                </button>
+                {c.key === "video" && (
+                  <>
+                    <p className="promo-nav-head">Банери</p>
+                    {BANNER_TABS.map((b) => (
+                      <button
+                        key={b.key}
+                        type="button"
+                        className={`sub${channel === b.key ? " on" : ""}`}
+                        aria-current={channel === b.key ? "page" : undefined}
+                        onClick={() => go("promo", b.key)}
+                      >
+                        <span>{b.label}</span>
+                        {BANNER_FOR[life.status] === b.kind && life.status !== "active" && <small>за статуса</small>}
+                      </button>
+                    ))}
+                  </>
+                )}
+              </div>
             ))}
           </nav>
           <div className="promo-body">
@@ -1120,15 +1156,16 @@ export function PropertyPage(props: {
               ))}
               </div>
             )}
-            {channel === "banner" && (
+            {bannerTab && (
               <div className="stack-l">
                 <BannerCard
+                  key={bannerTab.kind}
                   form={form}
                   photos={photos}
                   brand={brand}
-                  counted={counted}
+                  claim={claim}
                   tag={props.usage?.free === true}
-                  initialKind={BANNER_FOR[life.status]}
+                  fixedKind={bannerTab.kind}
                   initialOldPrice={life.oldPrice}
                   initialFormat="post"
                   onMade={(t) => logEvent("banner", t)}
@@ -1144,7 +1181,7 @@ export function PropertyPage(props: {
                   form={form}
                   photos={photos}
                   brand={brand}
-                  counted={counted}
+                  claim={claim}
                   tag={props.usage?.free === true}
                   onMade={(t) => logEvent("carousel", t)}
                   onMedia={setCarouselMedia}

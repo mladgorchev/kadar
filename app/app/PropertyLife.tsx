@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { BANNER_KINDS, type BannerKind } from "@/lib/banner";
 import { formatPrice } from "@/lib/format";
 import { fmtWhen } from "./PageCard";
 import { STATUS_LABEL, type LogEntry, type PropertyStatus, type VideoItem } from "./shared";
@@ -18,13 +19,15 @@ export const TABS: { key: Tab; label: string }[] = [
  * Inside „Публикуване“: what the agency posts (the video, banners, a carousel, the portal listing); inside each, the
  * networks it goes to.
  */
-export type Channel = "video" | "banner" | "carousel" | "portals";
+export type Channel = "video" | `banner-${BannerKind}` | "carousel" | "portals";
 export const CHANNEL_TABS: { key: Channel; label: string; hint: string }[] = [
   { key: "video", label: "Видео", hint: "Reels, TikTok, Facebook" },
-  { key: "banner", label: "Банер", hint: "Нова оферта, Продаден и др." },
   { key: "carousel", label: "Карусел", hint: "Няколко снимки наведнъж" },
   { key: "portals", label: "Сайтове за обяви", hint: "Текст и видео за imot.bg, alo.bg" },
 ];
+/** Each banner type is its own item, under „Банери“. */
+export const BANNER_TABS: { key: Channel; kind: BannerKind; label: string }[] = BANNER_KINDS.map((k) => ({ key: `banner-${k.key}` as Channel, kind: k.key, label: k.label }));
+export const isChannel = (c: string | null): c is Channel => !!c && (CHANNEL_TABS.some((x) => x.key === c) || BANNER_TABS.some((x) => x.key === c));
 /** Where things are posted, and where „Сподели“ opens on a computer. */
 export type Network = "facebook" | "instagram" | "tiktok";
 
@@ -33,15 +36,15 @@ export const STATUS_COLOR: Record<PropertyStatus, string> = { active: "#1f9d63",
 
 /** What to make after each status change: the matching banner, and after a price cut a new video and texts. */
 export const NEXT: Record<PropertyStatus, { tab: Tab; channel?: Channel; label: string }[]> = {
-  active: [{ tab: "promo", channel: "banner", label: "Банер „Нова оферта“" }],
+  active: [{ tab: "promo", channel: "banner-new", label: "Банер „Нова оферта“" }],
   reduced: [
-    { tab: "promo", channel: "banner", label: "Банер „Намалена цена“" },
+    { tab: "promo", channel: "banner-reduced", label: "Банер „Намалена цена“" },
     { tab: "promo", channel: "video", label: "Видео с новата цена" },
     { tab: "promo", channel: "portals", label: "Текст за обявата" },
   ],
-  reserved: [{ tab: "promo", channel: "banner", label: "Банер „Резервиран“" }],
-  sold: [{ tab: "promo", channel: "banner", label: "Банер „Продаден“" }],
-  rented: [{ tab: "promo", channel: "banner", label: "Банер „Отдаден“" }],
+  reserved: [{ tab: "promo", channel: "banner-reserved", label: "Банер „Резервиран“" }],
+  sold: [{ tab: "promo", channel: "banner-sold", label: "Банер „Продаден“" }],
+  rented: [{ tab: "promo", channel: "banner-rented", label: "Банер „Отдаден“" }],
 };
 
 /**

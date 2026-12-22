@@ -66,10 +66,15 @@ export function BannerCard(props: {
   form: PropertyForm;
   photos: { name: string; url: string | null }[];
   brand: AgencyState;
-  /** Banners are for properties that already count (have a video). */
-  counted: boolean;
+  /**
+   * Called before a download, share or publish: counts the property toward the plan if nothing has yet (a video,
+   * banner or carousel). Throws the plan's limit message when there's no room.
+   */
+  claim?: () => Promise<void>;
   /** Free plan: the banner carries the "Създадено с …" line, like free videos. */
   tag: boolean;
+  /** One banner type only (its own item in the menu): no type picker. */
+  fixedKind?: BannerKind;
   /** The banner that goes with the property's status, and the price before its last cut. */
   initialKind?: BannerKind;
   initialOldPrice?: number | null;
@@ -81,7 +86,8 @@ export function BannerCard(props: {
   onMedia?: (m: { ready: boolean; why?: string; text?: string; images?: () => Promise<Blob[]> }) => void;
 }) {
   const { form, brand } = props;
-  const [kind, setKind] = useState<BannerKind>(props.initialKind ?? "new");
+  const [pickedKind, setKind] = useState<BannerKind>(props.initialKind ?? "new");
+  const kind = props.fixedKind ?? pickedKind;
   const [day, setDay] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -104,7 +110,6 @@ export function BannerCard(props: {
     .filter((u): u is string => !!u);
   const urlKey = JSON.stringify([urls.map((u) => u.split("?")[0]), brand.logoDataUrl?.length]);
   useEffect(() => {
-    if (!props.counted) return;
     let live = true;
     (async () => {
       const photos = (await Promise.all(urls.map(loadImage))).filter((i): i is HTMLImageElement => !!i);
@@ -115,7 +120,7 @@ export function BannerCard(props: {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlKey, props.counted]);
+  }, [urlKey]);
 
   const title = form.title.trim() || titleOf(form) || "Имот";
   const place = [form.neighbourhood.trim(), form.city.trim()].filter(Boolean).join(", ");
@@ -199,8 +204,13 @@ export function BannerCard(props: {
     props.tag,
   ]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const download = () => {
+  const download = async () => {
     if (!canvas.current || priceProblem) return;
+    try {
+      await props.claim?.();
+    } catch (e) {
+      return setError((e as Error).message);
+    }
     canvas.current.toBlob(
       (blob) => {
         if (!blob) return setError("Банерът не можа да се запази. Опитайте отново.");
@@ -233,20 +243,21 @@ export function BannerCard(props: {
   const onMedia = props.onMedia;
   useEffect(() => {
     if (!onMedia) return;
-    if (!images) return onMedia({ ready: false, why: props.counted ? "Банерът се зарежда…" : "Банерите са за имоти с направено видео." });
+    if (!images) return onMedia({ ready: false, why: props.photos.length ? "Банерът се зарежда…" : "Добавете снимки на имота." });
     if (priceProblem) return onMedia({ ready: false, why: priceProblem });
     if (format === "story") return onMedia({ ready: false, why: "Story банерите се публикуват от телефона: изтеглете банера и го качете като Story. Изберете „Публикация 4:5“, за да го публикувате оттук." });
     onMedia({
       ready: true,
       text: caption,
       images: async () => {
+        await props.claim?.();
         const blob = await new Promise<Blob | null>((r) => (canvas.current ? canvas.current.toBlob(r, "image/jpeg", 0.92) : r(null)));
         if (!blob) throw new Error("Банерът не можа да се запази. Опитайте отново.");
         props.onMade?.(`${BANNER_KINDS.find((k) => k.key === kind)?.label ?? "банер"}, публикуван`);
         return [blob];
       },
     });
-  }, [onMedia, images, priceProblem, format, kind, caption, props.counted]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [onMedia, images, priceProblem, format, kind, caption, props.photos.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const copy = async () => {
     try {
@@ -261,16 +272,15 @@ export function BannerCard(props: {
   return (
     <section className="card" id="banner">
       <div className="card-head">
-        <h2>Банер</h2>
-        <span className="muted">Нова оферта, нова цена, продаден и още</span>
+        <h2>{props.fixedKind ? `Банер „${BANNER_KINDS.find((k) => k.key === props.fixedKind)?.label}“` : "Банер"}</h2>
+        <span className="muted">{props.fixedKind ? "Публикация 4:5 или Story 9:16" : "Нова оферта, нова цена, продаден и още"}</span>
       </div>
-      {!props.counted ? (
-        <p className="field-hint">
-          Банерите са за имоти с видео: направете първо видео, после обявете новата оферта, новата цена, деня на отворените врати или продажбата.
-        </p>
+      {!props.photos.length ? (
+        <p className="field-hint">Добавете снимки на имота, за да направите банер.</p>
       ) : (
         <div className="banner-grid">
           <div className="stack">
+            {!props.fixedKind && (
             <div className="seg wrap" role="group" aria-label="Вид">
               {BANNER_KINDS.map((k) => (
                 <button key={k.key} type="button" className={kind === k.key ? "on" : ""} aria-pressed={kind === k.key} onClick={() => setKind(k.key)}>
@@ -278,6 +288,7 @@ export function BannerCard(props: {
                 </button>
               ))}
             </div>
+            )}
             {(kind === "new" || kind === "exclusive") && (
               <label>
                 <span>Цена (EUR)</span>

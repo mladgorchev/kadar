@@ -40,6 +40,17 @@ export interface PropertyData extends Property {
   texts: Partial<Record<"facebook" | "instagram" | "tiktok" | "portal", string>>;
   /** Posts published through „Публикувай“ (newest last), kept by the server. */
   posts: PublishedPost[];
+  /**
+   * When a banner or carousel counted the property toward the plan (a video counts it through its job). Same rules
+   * as videos: the key, and the photos' fingerprints that decide when mostly new photos count again. Server-kept.
+   */
+  counted: CountMark[];
+}
+
+export interface CountMark {
+  key: string;
+  at: string;
+  photoHashes: string[];
 }
 
 export interface PublishedPost {
@@ -105,6 +116,17 @@ export function parsePropertyData(v: unknown): PropertyData {
     oldPrice: typeof o.oldPrice === "number" && Number.isFinite(o.oldPrice) && o.oldPrice > 0 ? o.oldPrice : null,
     texts: parseTexts(o.texts),
     posts: Array.isArray(o.posts) ? (o.posts as unknown[]).map(parsePost).filter((p): p is PublishedPost => !!p).slice(-MAX_POSTS) : [],
+    counted: Array.isArray(o.counted)
+      ? (o.counted as unknown[])
+          .map((v) => (v ?? {}) as Record<string, unknown>)
+          .filter((m) => typeof m.key === "string" && typeof m.at === "string")
+          .map((m) => ({
+            key: m.key as string,
+            at: m.at as string,
+            photoHashes: Array.isArray(m.photoHashes) ? (m.photoHashes as unknown[]).filter((h): h is string => typeof h === "string").slice(0, 60) : [],
+          }))
+          .slice(-50)
+      : [],
     log: Array.isArray(o.log) ? (o.log as unknown[]).map(parseLog).filter((e): e is LogEntry => !!e).slice(-MAX_LOG) : [],
   };
 }

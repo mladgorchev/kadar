@@ -89,7 +89,7 @@ export function limitMessage(plan: Plan, usage: Usage): string {
 }
 
 /** Said before the limit message when an old property's photos were mostly replaced. */
-export const RECOUNT_NOTE = "Повечето снимки са различни от първото видео на този имот, затова видеото се брои като нов имот.";
+export const RECOUNT_NOTE = "Повечето снимки са различни от първия път, когато имотът беше отчетен, затова се брои като нов имот.";
 
 /** The message when one property has had its videos for the period. */
 export function capMessage(until: string): string {

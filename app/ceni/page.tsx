@@ -6,7 +6,7 @@ import { FREE_START, PAID_PLANS, PROPERTY_VIDEOS_CAP, PROPERTY_VIDEOS_DAYS } fro
 import { CONTACT_EMAIL, SIGNUP_URL, SiteFooter, SiteHeader } from "@/components/Site";
 import { breadcrumbs, faqPage, JsonLd, organization, pageMeta, SITE, software, webPage, website } from "@/lib/seo";
 
-const DESCRIPTION = `Видео за обявите Ви: ${FREE_START} имота безплатно, после от €${PAID_PLANS.agent.priceEur} на месец. Плащате за имотите, не за видеата.`;
+const DESCRIPTION = `Видео за обявите Ви: ${FREE_START} имота безплатно, после от €${PAID_PLANS.agent.priceEur} на месец. Плащате за имотите, не за всяко видео или банер.`;
 export const metadata: Metadata = pageMeta({ title: `Цени – ${APP_NAME}`, description: DESCRIPTION, path: "/ceni", shareTitle: `Цени на ${APP_NAME}` });
 
 // After signing up, paid plans open the plan page in the app.
@@ -44,10 +44,10 @@ export default function Prices() {
         <section className="sx-page-head">
           <div className="sx-wrap">
             <p className="sx-eyebrow">Цени</p>
-            <h1>Плащате за имотите, не за видеата</h1>
+            <h1>Плащате за имотите, не за всяко видео или банер</h1>
             <p className="sx-lead">
-              Имотът се брои, когато направите първото видео за него. Още видеа за същия имот (нова цена, по-добри снимки, английска
-              версия) са безплатни.
+              Имотът се брои, когато направите първото видео, банер или карусел за него. После всичко за същия имот (нови видеа,
+              банери, карусел, текстове) е безплатно.
             </p>
           </div>
         </section>

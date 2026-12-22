@@ -1,5 +1,6 @@
 import type { Ctx } from "./auth";
 import { isPaidPlan, isPlan, mayMake, type Plan, type PlanState, PAID_PLANS, usageOf, type Usage } from "./plans";
+import { getProperties } from "./properties";
 import { getStore } from "./store";
 import { stripe, StripeError, type StripePrice, type StripeSubscription } from "./stripe";
 import { getAdmin } from "./supabase-admin";
@@ -46,10 +47,22 @@ export const planState = (b: BillingRow | null, plan: Plan): PlanState => ({
   createdAt: b?.created_at ?? null,
 });
 
-/** The workspace's usage, its properties' first videos and its billing row. */
+/** The workspace's usage, when each of its properties first counted (video, banner or carousel) and its billing row. */
 export async function usageFor(ctx: Ctx): Promise<{ usage: Usage | null; firsts: Map<string, string>; billing: BillingRow | null }> {
   if (ctx.plan === "unlimited") return { usage: null, firsts: new Map(), billing: ctx.userId ? await getBilling(ctx.workspaceId) : null };
-  const [firsts, billing] = await Promise.all([getStore().propertyKeys(ctx.workspaceId), getBilling(ctx.workspaceId)]);
+  const [firsts, billing, props] = await Promise.all([
+    getStore().propertyKeys(ctx.workspaceId),
+    getBilling(ctx.workspaceId),
+    getProperties()
+      .list(ctx.workspaceId)
+      .catch(() => []),
+  ]);
+  // Properties counted by a banner or carousel (before or without a video).
+  for (const p of props)
+    for (const m of p.data.counted) {
+      const had = firsts.get(m.key);
+      if (!had || m.at < had) firsts.set(m.key, m.at);
+    }
   return { usage: usageOf(planState(billing, ctx.plan), firsts), firsts, billing };
 }
 

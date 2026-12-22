@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { isId } from "@/lib/agencies";
 import { requireCtx } from "@/lib/auth";
-import { MEDIA_NAME } from "@/lib/properties";
+import { getProperties, MEDIA_NAME } from "@/lib/properties";
+import { countForImages } from "@/lib/property-count";
 import { allowed, MAX_SCHEDULE_DAYS, PLATFORMS, postsWithStats, publishImages, publishOn, publishVideo, type Platform } from "@/lib/publish";
 
 export const runtime = "nodejs";
@@ -51,6 +52,10 @@ export async function POST(req: Request, { params }: Params) {
     else {
       const names = Array.isArray(body.media) ? (body.media as unknown[]).filter((n): n is string => typeof n === "string" && MEDIA_NAME.test(n)) : [];
       if (!names.length || names.length > 10 || (kind === "banner" && names.length !== 1)) return NextResponse.json({ error: "Няма изображения за публикуване." }, { status: 400 });
+      const prop = await getProperties().get(ctx.workspaceId, id);
+      if (!prop) return NextResponse.json({ error: "Not found" }, { status: 404 });
+      const c = await countForImages(ctx, prop);
+      if (!c.ok) return NextResponse.json({ error: c.error, code: "limit" }, { status: 402 });
       post = await publishImages(ctx, id, { platform, kind, names, text, at });
     }
     return NextResponse.json({ post });

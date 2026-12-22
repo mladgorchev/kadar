@@ -806,3 +806,10 @@ details.howto[open] summary { margin-bottom: 4px; }
 .adm .post-to { border-top: 1px solid var(--border); padding-top: 18px; margin-top: 4px; }
 .adm .post-to-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
 .adm .post-to-head h2 { margin: 0; font-size: 17px; }
+
+/* „Банери“ in the Публикуване menu: one item per banner type */
+.adm .promo-nav-group { display: contents; }
+.adm .promo-nav .promo-nav-head { margin: 10px 12px 2px; font-size: 12px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); }
+.adm .promo-nav button.sub { padding-top: 6px; padding-bottom: 6px; padding-left: 22px; }
+.adm .promo-nav button.sub span { font-weight: 500; font-size: 14px; }
+@media (max-width: 760px) { .adm .promo-nav .promo-nav-head { display: none; } }
