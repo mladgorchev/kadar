@@ -79,7 +79,7 @@ export function Social(props: { api: Api; canConnect: boolean; onPlan: () => voi
   return (
     <>
       <PageHeader title="Социални мрежи" sub="Свържете профилите на агенцията веднъж. После публикувате всеки имот от раздела „Публикуване“." />
-      <div className="layout single" style={{ maxWidth: 820 }}>
+      <div className="layout single">
         <div>
           {back && (
             <div className={`banner ${back.ok ? "ok" : "crit"}`}>

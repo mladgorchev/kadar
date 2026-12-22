@@ -38,6 +38,9 @@ interface Props {
   propertyCount?: number;
   /** New viewing requests, shown on „Заявки“. */
   leadCount?: number;
+  /** „Помощник“: the side panel's content when it is open, and the button that opens or closes it. */
+  aside?: React.ReactNode;
+  onAssistant?: () => void;
   children: React.ReactNode;
 }
 
@@ -121,7 +124,7 @@ export function AdminShell(props: Props) {
   const wsName = ws?.workspace.name || "Работно пространство";
 
   return (
-    <div className={`adm${slim ? " slim" : ""}`}>
+    <div className={`adm${slim ? " slim" : ""}${props.aside ? " with-aside" : ""}`}>
       <div className="mobile-bar">
         <button type="button" className="icon-btn" aria-label="Меню" aria-expanded={open} onClick={() => setOpen(!open)}>
           <Icon name="menu" />
@@ -129,6 +132,11 @@ export function AdminShell(props: Props) {
         <span className="logo-wrap" onClickCapture={home}>
           <Logo name={app} href="/app" />
         </span>
+        {props.onAssistant && (
+          <button type="button" className="icon-btn assist-mobile" aria-label="Помощник" aria-pressed={!!props.aside} onClick={props.onAssistant}>
+            ✦
+          </button>
+        )}
       </div>
 
       {open && <div className="scrim" onClick={() => setOpen(false)} />}
@@ -142,6 +150,12 @@ export function AdminShell(props: Props) {
           </button>
         </div>
 
+        {props.onAssistant && (
+          <button type="button" className={`nav-item assist-item${props.aside ? " on" : ""}`} title="Помощник" aria-pressed={!!props.aside} onClick={() => { setOpen(false); props.onAssistant!(); }}>
+            <span className="assist-ico" aria-hidden="true">✦</span>
+            <span className="nav-label">Помощник</span>
+          </button>
+        )}
         <nav className="nav">
           {item("home", "Начало")}
           {item("properties", "Имоти", props.propertyCount ? <span className="nav-count">{props.propertyCount}</span> : null)}
@@ -261,6 +275,7 @@ export function AdminShell(props: Props) {
       <main className="content">
         <div className="content-inner">{children}</div>
       </main>
+      {props.aside && <aside className="assist-aside">{props.aside}</aside>}
     </div>
   );
 }

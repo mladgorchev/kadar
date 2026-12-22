@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/AdminShell";
-import { Assistant } from "./Assistant";
 import { enhancePhoto } from "@/lib/enhance";
 import { BannerCard, renderBanner } from "./BannerCard";
 import type { PlannedStep } from "@/lib/assistant";
@@ -112,9 +111,8 @@ export function PropertyPage(props: {
   onBack: () => void;
   onChanged: () => void; // list and usage need reloading
   onOpenBrand: (agencyId: string | null) => void;
-  /** A request from Начало for this property: put in the box and planned straight away. */
-  ask?: string;
-  onAsked?: () => void;
+  /** „Помощник“: this page hands over the runner for its steps, and its name, while it's open. */
+  onAssistant?: (t: { id: string; label: string; run: (s: PlannedStep, all: PlannedStep[]) => Promise<string> } | null, id?: string) => void;
 }) {
   const { id, api } = props;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -700,6 +698,17 @@ export function PropertyPage(props: {
     } else setError((await res.json()).error || "Имотът не беше изтрит.");
   };
 
+  // Hand the runner to „Помощник“ (the latest runStep through a ref) and the property's name for the panel.
+  const runRef = useRef(runStep);
+  runRef.current = runStep;
+  const assistLabel = [loaded?.ref ? `№ ${loaded.ref}` : "", form.title.trim() || titleOf({ ...form })].filter(Boolean).join(" · ") || "имота";
+  const onAssistant = props.onAssistant;
+  useEffect(() => {
+    if (!onAssistant || !loaded) return;
+    onAssistant({ id, label: assistLabel, run: (s, all) => runRef.current(s, all) });
+  }, [onAssistant, id, assistLabel, loaded]);
+  useEffect(() => () => onAssistant?.(null, id), [onAssistant, id]);
+
   if (loadError) {
     return (
       <>
@@ -845,7 +854,6 @@ export function PropertyPage(props: {
           ))}
         </nav>
       </div>
-      <Assistant api={api} propertyId={id} run={runStep} initial={props.ask} onInitial={props.onAsked} />
 
       {props.notes.length > 0 && (
         <div className="layout single">

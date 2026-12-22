@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminShell, PageHeader, type NavKey } from "@/components/AdminShell";
 import { LeadItem, type LeadView } from "./PageCard";
 import { Dashboard } from "./Dashboard";
+import { AssistantPanel, type Runner, type Target } from "./Assistant";
 import { formatPrice } from "@/lib/format";
 import { accountsOn, apiFetch, browserSupabase, loginUrl, WS_KEY } from "@/lib/client-auth";
 import { NewProperty, PropertiesList } from "./Properties";
@@ -82,9 +83,34 @@ const COLOR_GROUPS: { title: string; items: [StyleColor, string][] }[] = [
 export default function Home() {
   const [agency, setAgency] = useState<AgencyState>(BLANK_AGENCY);
   const [view, setViewState] = useState<View>("home");
-  // From Начало: a listing link to import, and the request to hand to the property's box afterwards.
+  // „Помощник“: open or closed (remembered), the open property's runner, and a request waiting for its property.
   const [startUrl, setStartUrl] = useState("");
-  const [ask, setAsk] = useState("");
+  const [assistOpen, setAssistOpen] = useState(false);
+  const [target, setTarget] = useState<Target | null>(null);
+  const runners = useRef(new Map<string, Runner>());
+  const [pending, setPending] = useState<{ propertyId: string; ask: string } | null>(null);
+  useEffect(() => {
+    const saved = localStorage.getItem("ogledom.assist.open");
+    // Beside the page only on wide screens; below that it covers the page, so it starts closed.
+    setAssistOpen(window.innerWidth >= 1240 && (saved ? saved === "1" : window.innerWidth >= 1360));
+  }, []);
+  const toggleAssist = useCallback((v?: boolean) => {
+    setAssistOpen((o) => {
+      const next = v ?? !o;
+      if (window.innerWidth >= 1240) localStorage.setItem("ogledom.assist.open", next ? "1" : "0");
+      return next;
+    });
+  }, []);
+  /** The property page hands over its runner and label while it's open. */
+  const registerAssist = useCallback((t: (Target & { run: Runner }) | null, id?: string) => {
+    if (t) {
+      runners.current.set(t.id, t.run);
+      setTarget((cur) => (cur?.id === t.id && cur.label === t.label ? cur : { id: t.id, label: t.label }));
+    } else if (id) {
+      runners.current.delete(id);
+      setTarget((cur) => (cur?.id === id ? null : cur));
+    }
+  }, []);
   const [propId, setPropId] = useState<string | null>(null);
   const [propNotes, setPropNotes] = useState<string[]>([]);
   // With accounts, nothing is shown until we know someone is signed in (no flash of the admin before the login page).
@@ -602,7 +628,7 @@ export default function Home() {
       <PageHeader title="Всички видеа" sub="Най-новите първи. Ново видео се прави от страницата на имота.">
         <button type="button" onClick={loadVideos}>Обнови</button>
       </PageHeader>
-      <div className="layout single" style={{ maxWidth: 1040 }}>
+      <div className="layout single wide">
         <div>
           {codeCard}
           <section className="card flush">
@@ -696,7 +722,7 @@ export default function Home() {
         <PageHeader title="Заявки за оглед" sub="От страниците на имотите. Обадете се на купувача: телефонът е линк.">
           <button type="button" onClick={loadLeads}>Обнови</button>
         </PageHeader>
-        <div className="layout single" style={{ maxWidth: 820 }}>
+        <div className="layout single">
           <div>
             {leads === null && <p className="muted">Зареждаме…</p>}
             {leads && leads.length === 0 && (
@@ -725,17 +751,15 @@ export default function Home() {
         {codeCard && <div className="list-wrap">{codeCard}</div>}
         <Dashboard
           api={api}
+          workspaceId={ws?.workspace.id ?? "local"}
+          hasBrand={!!agency.logoDataUrl || !!agencies?.some((a) => a.logo)}
           name={(ws?.name ?? "").split(" ")[0] ?? ""}
           properties={properties}
           usage={ws?.usage ?? null}
           unseenLeads={leadCount}
+          onAssistant={() => toggleAssist(true)}
           onOpen={(o) => {
             if ("view" in o) return go(o.view);
-            setAsk(o.ask ?? "");
-            if (!o.property) {
-              setStartUrl(o.query ?? "");
-              return go("new");
-            }
             go("property", o.property, [], o.query);
           }}
         />
@@ -754,12 +778,13 @@ export default function Home() {
           defaultClient={multi ? agencyId : null}
           onCreated={(id, notes) => {
             setStartUrl("");
+            setPending((p) => (p && p.propertyId === "new" ? { ...p, propertyId: id } : p));
             loadProperties();
             go("property", id, notes);
           }}
           onCancel={() => {
             setStartUrl("");
-            setAsk("");
+            setPending(null);
             go("properties");
           }}
         />
@@ -770,8 +795,7 @@ export default function Home() {
       <PropertyPage
         key={propId}
         id={propId}
-        ask={ask}
-        onAsked={() => setAsk("")}
+        onAssistant={registerAssist}
         api={api}
         agencies={agencies}
         multi={multi}
@@ -820,6 +844,30 @@ export default function Home() {
       }}
       propertyCount={properties?.length}
       leadCount={leadCount}
+      onAssistant={() => toggleAssist()}
+      aside={
+        assistOpen ? (
+          <AssistantPanel
+            api={api}
+            onClose={() => toggleAssist(false)}
+            target={view === "property" ? target : null}
+            runnerFor={(id) => runners.current.get(id) ?? null}
+            pending={pending}
+            onPendingTaken={() => setPending(null)}
+            onOpenProperty={(id) => go("property", id)}
+            onRoute={(r) => {
+              if (r.action === "new") {
+                setPending({ propertyId: "new", ask: r.rest });
+                setStartUrl(r.url);
+                go("new");
+              } else {
+                if (r.rest) setPending({ propertyId: r.propertyId, ask: r.rest });
+                go("property", r.propertyId);
+              }
+            }}
+          />
+        ) : null
+      }
     >
       {body}
       <JobWatcher currentPropertyId={view === "property" ? propId : null} onOpen={(pid) => { go("property", pid); revealVideos(); }} onFinished={refresh} />

@@ -13,7 +13,9 @@ export function Profile(props: { info: WorkspaceInfo | null; onSaved: () => void
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => setName(info?.name ?? ""), [info?.name]);
+  useEffect(() => {
+    setName(info?.name ?? "");
+  }, [info?.name]);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();

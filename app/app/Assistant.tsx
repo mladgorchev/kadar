@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { PlannedStep } from "@/lib/assistant";
+import type { PlannedStep, Route } from "@/lib/assistant";
 import { BANNER_KINDS } from "@/lib/banner";
 import { type Api, json, STATUS_LABEL } from "./shared";
 
@@ -32,164 +32,310 @@ export function stepLabel(s: PlannedStep): string {
   }
 }
 
+/** Runs one step of a plan on the property's page; returns a short note. */
+export type Runner = (s: PlannedStep, all: PlannedStep[]) => Promise<string>;
+/** The property open in the app, whose page can run steps. */
+export interface Target {
+  id: string;
+  label: string;
+}
 type Run = "wait" | "busy" | "done" | "error" | "skip";
+interface Turn {
+  id: number;
+  ask: string;
+  target: Target | null;
+  status: "thinking" | "plan" | "running" | "ran" | "error" | "note";
+  reply: string;
+  steps: PlannedStep[];
+  on: boolean[];
+  state: { run: Run; note: string }[];
+  error: string;
+}
+
+const RECENTS = "ogledom.assist.recents";
+const recentsGet = (): string[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(RECENTS) ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, 8) : [];
+  } catch {
+    return [];
+  }
+};
+
+/** Ideas to start from: sent as they are, or (ending in "…") put in the field to finish. */
+const IDEAS_PROPERTY = ["Подобри снимките", "Направи видео и банер „Нова оферта“", "Напиши текстове за Facebook и Instagram", "Банер „Намалена цена“ с цена …"];
+const IDEAS_HOME = ["Банер „Продаден“ за № …", "Видео и банер „Нова оферта“ за …", "https://www.alo.bg/… направи видео"];
 
 /**
- * „Кажете какво да направя“ on the property page: a request in plain words becomes a list of steps
- * (lib/assistant.ts); the agent unticks what they don't want and presses „Направи“. `run` does one step with the
- * page's own functions and returns a short note.
+ * „Помощник“: the side panel. On a property, a request becomes steps for that property (lib/assistant.ts); elsewhere
+ * it creates a property from a listing link, or opens the one it names and hands it the rest of the request.
+ * Nothing runs until „Направи“; each step runs on the property's page with the page's own calls.
  */
-export function Assistant(props: {
+export function AssistantPanel(props: {
   api: Api;
-  propertyId: string;
-  run: (s: PlannedStep, all: PlannedStep[]) => Promise<string>;
-  /** A request from Начало: shown and planned at once (still run only on „Направи“). */
-  initial?: string;
-  onInitial?: () => void;
+  onClose: () => void;
+  /** The open property, or null on other pages. */
+  target: Target | null;
+  runnerFor: (propertyId: string) => Runner | null;
+  /** Go where a request on another page points: a new property from a link, or an existing one. */
+  onRoute: (r: Exclude<Route, { action: "reply" }>) => void;
+  /** A request waiting for its property to open (after onRoute). */
+  pending: { propertyId: string; ask: string } | null;
+  onPendingTaken: () => void;
+  onOpenProperty: (id: string) => void;
 }) {
-  const [message, setMessage] = useState(props.initial ?? "");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [reply, setReply] = useState("");
-  const [steps, setSteps] = useState<PlannedStep[] | null>(null);
-  const [on, setOn] = useState<boolean[]>([]);
-  const [state, setState] = useState<{ run: Run; note: string }[]>([]);
-  const [running, setRunning] = useState(false);
-  const [ran, setRan] = useState(false);
+  const { api, target } = props;
+  const [message, setMessage] = useState("");
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [recents, setRecents] = useState<string[]>([]);
+  const seq = useRef(0);
+  const end = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    setRecents(recentsGet());
+  }, []);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [turns]);
+  useEffect(() => {
+    input.current?.focus();
+  }, []);
 
-  const plan = async () => {
-    if (!message.trim() || busy) return;
-    setBusy(true);
-    setError("");
-    setSteps(null);
-    setRan(false);
+  const patch = (id: number, f: (t: Turn) => Partial<Turn>) => setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, ...f(t) } : t)));
+  const remember = (text: string) => {
+    const next = [text, ...recentsGet().filter((x) => x !== text)].slice(0, 8);
+    localStorage.setItem(RECENTS, JSON.stringify(next));
+    setRecents(next);
+  };
+  const start = (ask: string, t: Target | null) => {
+    const id = ++seq.current;
+    setTurns((ts) => [...ts.slice(-9), { id, ask, target: t, status: "thinking", reply: "", steps: [], on: [], state: [], error: "" }]);
+    return id;
+  };
+
+  const planFor = async (t: Target, ask: string) => {
+    const id = start(ask, t);
     try {
-      const res = await props.api(`/api/properties/${props.propertyId}/assistant`, json({ message }));
+      const res = await api(`/api/properties/${t.id}/assistant`, json({ message: ask }));
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || "Грешка");
-      setReply(j.reply || "");
-      const list: PlannedStep[] = j.steps ?? [];
-      setSteps(list);
-      setOn(list.map((s) => s.do !== "cannot" && !s.blocked));
-      setState(list.map(() => ({ run: "wait", note: "" })));
+      const steps: PlannedStep[] = j.steps ?? [];
+      patch(id, () => ({
+        status: "plan",
+        reply: j.reply || "",
+        steps,
+        on: steps.map((s) => s.do !== "cannot" && !s.blocked),
+        state: steps.map(() => ({ run: "wait" as Run, note: "" })),
+      }));
     } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
+      patch(id, () => ({ status: "error", error: (e as Error).message }));
     }
   };
 
-  const first = useRef(false);
-  useEffect(() => {
-    if (first.current || !props.initial?.trim()) return;
-    first.current = true;
-    props.onInitial?.();
-    plan();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const send = async (text: string) => {
+    const ask = text.trim();
+    if (!ask) return;
+    setMessage("");
+    remember(ask);
+    // On a property page a request is for that property, unless it brings a listing link or names another property's number.
+    const other = (ask.match(/[\p{L}]{1,5}-\d{1,6}/gu) ?? []).some((ref) => !target?.label.toLowerCase().includes(ref.toLowerCase()));
+    if (target && !/https?:\/\//i.test(ask) && !other) return planFor(target, ask);
+    const id = start(ask, null);
+    try {
+      const res = await api("/api/assistant", json({ message: ask }));
+      const j = (await res.json().catch(() => ({}))) as Route & { error?: string };
+      if (!res.ok) throw new Error(j.error || "Грешка");
+      if (j.action === "reply") return patch(id, () => ({ status: "note", reply: j.reply }));
+      patch(id, () => ({ status: "note", reply: j.action === "new" ? "Създаваме имота от обявата: данните и снимките идват след малко." : "Отварям имота." }));
+      props.onRoute(j);
+    } catch (e) {
+      patch(id, () => ({ status: "error", error: (e as Error).message }));
+    }
+  };
 
-  const go = async () => {
-    if (!steps) return;
-    setRunning(true);
-    const mark = (i: number, run: Run, note = "") => setState((st) => st.map((x, k) => (k === i ? { run, note } : x)));
-    const chosen = steps.filter((_, i) => on[i]);
+  // The request handed over with onRoute: planned once its property is open.
+  useEffect(() => {
+    const p = props.pending;
+    if (!p || !target || target.id !== p.propertyId) return;
+    props.onPendingTaken();
+    if (p.ask.trim()) planFor(target, p.ask);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.pending, target?.id]);
+
+  const run = async (t: Turn) => {
+    const runner = t.target && props.runnerFor(t.target.id);
+    if (!runner) return;
+    patch(t.id, () => ({ status: "running" }));
+    const mark = (i: number, r: Run, note = "") => patch(t.id, (x) => ({ state: x.state.map((s, k) => (k === i ? { run: r, note } : s)) }));
+    const chosen = t.steps.filter((_, i) => t.on[i]);
     let failed = false;
-    for (let i = 0; i < steps.length; i++) {
-      if (!on[i]) {
+    for (let i = 0; i < t.steps.length; i++) {
+      if (!t.on[i]) {
         mark(i, "skip");
         continue;
       }
-      // After a failed step, the ones that may depend on it wait for the agent.
       if (failed) {
         mark(i, "skip", "Пропуснато след грешката горе.");
         continue;
       }
       mark(i, "busy");
       try {
-        mark(i, "done", await props.run(steps[i], chosen));
+        mark(i, "done", await runner(t.steps[i], chosen));
       } catch (e) {
         mark(i, "error", (e as Error).message);
         failed = true;
       }
     }
-    setRunning(false);
-    setRan(true);
+    patch(t.id, () => ({ status: "ran" }));
   };
 
-  const reset = () => {
-    setSteps(null);
-    setReply("");
-    setMessage("");
-    setRan(false);
+  const busy = turns.some((t) => t.status === "thinking" || t.status === "running");
+  const ideas = target ? IDEAS_PROPERTY : IDEAS_HOME;
+  const useIdea = (x: string) => {
+    if (x.includes("…")) {
+      setMessage(x.startsWith("https://") ? "" : x.replace("…", ""));
+      input.current?.focus();
+    } else send(x);
   };
-  const any = on.some(Boolean);
 
   return (
-    <section className="card assist" aria-label="Кажете какво да направя">
+    <div className="ap" aria-label="Помощник">
+      <div className="ap-head">
+        <span className="ap-title">
+          <span className="assist-spark" aria-hidden="true">
+            ✦
+          </span>
+          Помощник
+        </span>
+        {turns.length > 0 && (
+          <button type="button" className="link-btn" onClick={() => setTurns([])} disabled={busy}>
+            Нов разговор
+          </button>
+        )}
+        <button type="button" className="ap-close" onClick={props.onClose} aria-label="Затвори помощника" title="Затвори">
+          ✕
+        </button>
+      </div>
+
+      <div className="ap-body">
+        {turns.length === 0 ? (
+          <div className="ap-empty">
+            <span className="ap-big" aria-hidden="true">
+              ✦
+            </span>
+            <h2>Откъде да започнем?</h2>
+            <p className="muted">
+              {target ? (
+                <>
+                  За <strong>{target.label}</strong>: кажете какво да направим. Първо показваме стъпките.
+                </>
+              ) : (
+                "Поставете линк към обява за нов имот, или напишете номера или квартала на имот и какво да направим. Първо показваме стъпките."
+              )}
+            </p>
+            <div className="ap-chips">
+              {ideas.map((x) => (
+                <button key={x} type="button" className="chip-btn" onClick={() => useIdea(x)}>
+                  {x}
+                </button>
+              ))}
+            </div>
+            {recents.length > 0 && (
+              <div className="ap-recents">
+                <span className="ap-label">Последни</span>
+                {recents.map((r) => (
+                  <button key={r} type="button" className="ap-recent" onClick={() => setMessage(r)} title="Сложи в полето">
+                    {r}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          turns.map((t) => {
+            const runner = t.target ? props.runnerFor(t.target.id) : null;
+            const any = t.on.some(Boolean);
+            return (
+              <div key={t.id} className="ap-turn">
+                <p className="ap-ask">{t.ask}</p>
+                <div className="ap-answer">
+                  {t.target && (
+                    <button type="button" className="ap-for" onClick={() => props.onOpenProperty(t.target!.id)}>
+                      {t.target.label}
+                    </button>
+                  )}
+                  {t.status === "thinking" && <p className="muted">Мисля…</p>}
+                  {t.error && <p className="err">{t.error}</p>}
+                  {t.reply && <p className="ap-reply">{t.reply}</p>}
+                  {t.steps.length > 0 && (
+                    <ol className="assist-steps">
+                      {t.steps.map((s, i) => {
+                        const st = t.state[i];
+                        const cannot = s.do === "cannot" || !!s.blocked;
+                        return (
+                          <li key={i} className={`assist-step ${st?.run ?? "wait"}${cannot ? " off" : ""}`}>
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={!!t.on[i]}
+                                disabled={cannot || t.status !== "plan"}
+                                onChange={(e) => patch(t.id, (x) => ({ on: x.on.map((v, k) => (k === i ? e.target.checked : v)) }))}
+                              />
+                              <span>{s.do === "cannot" ? `Не мога: ${stepLabel(s)}` : stepLabel(s)}</span>
+                            </label>
+                            <span className="assist-state">{st?.run === "busy" ? "Работи…" : st?.run === "done" ? "Готово" : st?.run === "error" ? "Грешка" : ""}</span>
+                            {(s.blocked || st?.note) && <p className={st?.run === "error" ? "err" : "field-hint"}>{st?.note || s.blocked}</p>}
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                  {t.status === "plan" && t.steps.length > 0 && (
+                    <div className="assist-actions">
+                      <button type="button" className="primary" onClick={() => run(t)} disabled={!any || !runner || busy}>
+                        Направи
+                      </button>
+                      <button type="button" onClick={() => patch(t.id, () => ({ status: "ran", on: t.on.map(() => false), state: t.state.map(() => ({ run: "skip" as Run, note: "" })) }))}>
+                        Откажи
+                      </button>
+                      {!runner && <span className="field-hint">Отворете имота, за да направим стъпките.</span>}
+                    </div>
+                  )}
+                  {t.status === "running" && <p className="field-hint">Оставете страницата отворена, докато стъпките свършат.</p>}
+                </div>
+              </div>
+            );
+          })
+        )}
+        <div ref={end} />
+      </div>
+
       <form
-        className="assist-ask"
+        className="ap-input"
         onSubmit={(e) => {
           e.preventDefault();
-          plan();
+          send(message);
         }}
       >
-        <span className="assist-spark" aria-hidden="true">
-          ✦
-        </span>
-        <input
+        <textarea
+          ref={input}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder="Кажете какво да направя, напр. „Видео и банер нова оферта, пусни ги във Facebook утре в 10“"
-          aria-label="Кажете какво да направя"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              send(message);
+            }
+          }}
+          rows={2}
           maxLength={600}
-          disabled={busy || running}
+          placeholder={target ? `Какво да направим за ${target.label}?` : "Линк към обява, или какво да направим и за кой имот"}
+          aria-label="Кажете какво да направя"
         />
-        <button type="submit" className="primary" disabled={!message.trim() || busy || running}>
-          {busy ? "Мисля…" : "Покажи стъпките"}
+        <button type="submit" className="primary" disabled={!message.trim()} aria-label="Изпрати">
+          ↑
         </button>
       </form>
-      {error && <p className="err">{error}</p>}
-      {steps && (
-        <div className="assist-plan">
-          {reply && <p className="assist-reply">{reply}</p>}
-          {steps.length > 0 && (
-            <ol className="assist-steps">
-              {steps.map((s, i) => {
-                const st = state[i];
-                const cannot = s.do === "cannot" || !!s.blocked;
-                return (
-                  <li key={i} className={`assist-step ${st?.run ?? "wait"}${cannot ? " off" : ""}`}>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={!!on[i]}
-                        disabled={cannot || running || ran}
-                        onChange={(e) => setOn((o) => o.map((x, k) => (k === i ? e.target.checked : x)))}
-                      />
-                      <span>{s.do === "cannot" ? `Не мога: ${stepLabel(s)}` : stepLabel(s)}</span>
-                    </label>
-                    <span className="assist-state">
-                      {st?.run === "busy" ? "Работи…" : st?.run === "done" ? "Готово" : st?.run === "error" ? "Грешка" : ""}
-                    </span>
-                    {(s.blocked || st?.note) && <p className={st?.run === "error" ? "err" : "field-hint"}>{st?.note || s.blocked}</p>}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-          <div className="assist-actions">
-            {!ran && steps.length > 0 && (
-              <button type="button" className="primary" onClick={go} disabled={!any || running}>
-                {running ? "Работи…" : "Направи"}
-              </button>
-            )}
-            <button type="button" onClick={reset} disabled={running}>
-              {ran ? "Готово, нова задача" : "Откажи"}
-            </button>
-            {running && <span className="muted">Оставете страницата отворена, докато стъпките свършат.</span>}
-          </div>
-        </div>
-      )}
-    </section>
+    </div>
   );
 }
