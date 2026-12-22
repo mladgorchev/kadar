@@ -7,6 +7,8 @@ import path from "path";
  *   title: …
  *   description: …   (one or two sentences, for Google and the list)
  *   date: 2026-12-14
+ *   cta_title: …     (optional: the closing box's heading and line, when the post leads to a tool of its own)
+ *   cta_text: …
  *   ---
  * The body supports ## and ### headings, paragraphs, - and 1. lists, > quotes, **bold**, *italic*, [links](…)
  * and images on a line of their own: ![caption](/blog/img/name.webp) (the caption is also the alt text).
@@ -22,6 +24,8 @@ export interface Post {
   /** The post's drawing, public/blog/art/<slug>.svg, when there is one. */
   art: string | null;
   words: number;
+  /** The closing box, when the post has its own (cta_title, cta_text in the header). */
+  cta: { title: string; text: string } | null;
 }
 
 const DIR = path.join(/*turbopackIgnore: true*/ process.cwd(), "content", "blog");
@@ -106,15 +110,20 @@ function parse(slug: string, raw: string): Post {
     minutes: Math.max(1, Math.round(words / 200)),
     art: existsSync(path.join(/*turbopackIgnore: true*/ process.cwd(), "public", "blog", "art", `${slug}.svg`)) ? `/blog/art/${slug}.svg` : null,
     words,
+    cta: meta.cta_title ? { title: meta.cta_title, text: meta.cta_text || "" } : null,
   };
 }
 
-export async function getPosts(): Promise<Post[]> {
+/** Out on the site: dated today or earlier (Bulgarian time). Later dates are scheduled. */
+export const isOut = (p: Post) => !!p.date && p.date <= new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Sofia" });
+
+/** The posts that are out, newest first; with `scheduled`, the coming ones too. */
+export async function getPosts(scheduled = false): Promise<Post[]> {
   const files = await fs.readdir(DIR).catch(() => [] as string[]);
   const posts = await Promise.all(
     files.filter((f) => /^[a-z0-9-]+\.md$/.test(f)).map(async (f) => parse(f.replace(/\.md$/, ""), await fs.readFile(path.join(DIR, f), "utf8"))),
   );
-  return posts.filter((p) => p.date && p.date <= new Date().toISOString().slice(0, 10)).sort((a, b) => b.date.localeCompare(a.date) || b.slug.localeCompare(a.slug));
+  return posts.filter((p) => p.date && (scheduled || isOut(p))).sort((a, b) => b.date.localeCompare(a.date) || b.slug.localeCompare(a.slug));
 }
 
 export async function getPost(slug: string): Promise<Post | null> {

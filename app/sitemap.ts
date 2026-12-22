@@ -3,6 +3,9 @@ import { getPosts } from "@/lib/blog";
 
 import { SITE } from "@/lib/seo";
 
+// Re-checked every hour, so a scheduled post is listed on its day.
+export const revalidate = 3600;
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const posts = await getPosts();
   return [

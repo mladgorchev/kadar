@@ -7,7 +7,6 @@ import { AdminShell, PageHeader, type NavKey } from "@/components/AdminShell";
 import { LeadItem, type LeadView } from "./PageCard";
 import { Dashboard } from "./Dashboard";
 import { AssistantPanel, type Runner, type Target } from "./Assistant";
-import { formatPrice } from "@/lib/format";
 import { accountsOn, apiFetch, browserSupabase, loginUrl, WS_KEY } from "@/lib/client-auth";
 import { NewProperty, PropertiesList } from "./Properties";
 import { PropertyPage } from "./PropertyPage";
@@ -17,7 +16,7 @@ import { Team } from "./Team";
 import { Profile } from "./Profile";
 import { JobWatcher, revealVideos } from "./JobWatcher";
 import { Plan, type BillingView } from "./Plan";
-import { agencyPayload, APP, BLANK_AGENCY, fmtDate, json, NeedsCode, toAgencyState, type AgencyState, type PropertySummary, type SavedAgency, type VideoItem, type PlanUsage } from "./shared";
+import { agencyPayload, APP, BLANK_AGENCY, json, NeedsCode, toAgencyState, type AgencyState, type PropertySummary, type SavedAgency, type PlanUsage } from "./shared";
 
 /** The signed-in person's workspace, from /api/workspace. */
 interface WorkspaceView {
@@ -30,7 +29,7 @@ interface WorkspaceView {
   billing?: BillingView;
 }
 
-type View = "home" | "properties" | "new" | "property" | "videos" | "leads" | "brand" | "social" | "team" | "plan" | "profile";
+type View = "home" | "properties" | "new" | "property" | "leads" | "brand" | "social" | "team" | "plan" | "profile";
 
 /** Logos are kept small (max 800 px wide, PNG keeps transparency) so they save quickly with the agency. */
 async function shrinkLogo(file: Blob): Promise<string> {
@@ -50,7 +49,9 @@ function fromUrl(): { view: View; propId: string | null } {
   const p = q.get("p");
   if (p) return { view: "property", propId: p };
   const v = q.get("view");
-  if (v === "properties" || v === "new" || v === "videos" || v === "leads" || v === "brand" || v === "social" || v === "team" || v === "plan" || v === "profile") return { view: v, propId: null };
+  // "videos" was the old Всички видеа page: its links open Имоти.
+  if (v === "videos") return { view: "properties", propId: null };
+  if (v === "properties" || v === "new" || v === "leads" || v === "brand" || v === "social" || v === "team" || v === "plan" || v === "profile") return { view: v, propId: null };
   return { view: "home", propId: null };
 }
 
@@ -123,8 +124,6 @@ export default function Home() {
   const [agencyNote, setAgencyNote] = useState("");
   const [properties, setProperties] = useState<PropertySummary[] | null>(null);
   const [propertiesNote, setPropertiesNote] = useState("");
-  const [videos, setVideos] = useState<VideoItem[] | null>(null);
-  const [videosNote, setVideosNote] = useState("");
   const skipSave = useRef(true);
   const [ws, setWs] = useState<WorkspaceView | null>(null);
 
@@ -224,7 +223,6 @@ export default function Home() {
 
   useEffect(() => {
     if (view === "leads") loadLeads();
-    if (view === "videos") loadVideos();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
 
@@ -282,18 +280,6 @@ export default function Home() {
     }
   }
 
-  async function loadVideos() {
-    setVideosNote("");
-    try {
-      const res = await apiFetch("/api/videos");
-      const j = await res.json();
-      if (!res.ok) return setVideosNote(j.error || "Видеата не се заредиха.");
-      setVideos(j.videos);
-    } catch {
-      setVideosNote("Видеата не се заредиха.");
-    }
-  }
-
   /** Change workspace in place: forget this one's data and load the other's. "" = the default one. */
   const switchWorkspace = async (id: string) => {
     if (id) localStorage.setItem(WS_KEY, id);
@@ -304,7 +290,6 @@ export default function Home() {
     setAgencyId(null);
     setAgency(BLANK_AGENCY);
     setProperties(null);
-    setVideos(null);
     go("properties");
     await loadWorkspace();
     loadAgencies();
@@ -623,78 +608,6 @@ export default function Home() {
     </>
   );
 
-  const videosView = (
-    <>
-      <PageHeader title="Всички видеа" sub="Най-новите първи. Ново видео се прави от страницата на имота.">
-        <button type="button" onClick={loadVideos}>Обнови</button>
-      </PageHeader>
-      <div className="layout single wide">
-        <div>
-          {codeCard}
-          <section className="card flush">
-            {videosNote && <div className="banner crit" style={{ margin: 12 }}>{videosNote}</div>}
-            {videos === null && !videosNote && <p className="muted" style={{ padding: 16 }}>Зареждаме…</p>}
-            {videos && videos.length === 0 && (
-              <div className="empty">
-                <strong>Още няма видеа</strong>
-                <span>Видеата се правят от страницата на имота.</span>
-                <button type="button" className="primary" onClick={() => go("properties")}>Към имотите</button>
-              </div>
-            )}
-            {videos && videos.length > 0 && (
-              <table className="index" id="videos">
-                <thead>
-                  <tr>
-                    <th>Имот</th>
-                    <th>Създадено</th>
-                    <th>Цена</th>
-                    <th>Дължина</th>
-                    <th>Статус</th>
-                    <th><span className="sr-only">Действия</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {videos.map((v) => (
-                    <tr key={v.id}>
-                      <td className="title-cell" title={v.title}>
-                        {v.propertyId ? (
-                          <a href={`/app?p=${v.propertyId}`} onClick={(e) => { e.preventDefault(); go("property", v.propertyId); }}>{v.title || "Без заглавие"}</a>
-                        ) : (
-                          v.title || "Без заглавие"
-                        )}
-                      </td>
-                      <td className="muted">{fmtDate(v.createdAt)}</td>
-                      <td className="hide-sm">{v.priceEur ? formatPrice(v.priceEur) : "–"}</td>
-                      <td className="hide-sm">{v.durationSec ? `${Math.round(v.durationSec)} сек.` : "–"}</td>
-                      <td>
-                        {v.status === "done" ? (
-                          <span className="badge-tone ok dot">Готово</span>
-                        ) : v.status === "error" ? (
-                          <span className="badge-tone crit dot" title={v.error ?? ""}>Неуспешно</span>
-                        ) : (
-                          <span className="badge-tone info dot">Създава се</span>
-                        )}
-                      </td>
-                      <td className="actions">
-                        {v.status === "done" && v.play && (
-                          <div className="row">
-                            <a className="btn" href={v.play} target="_blank" rel="noopener noreferrer">Гледай</a>
-                            <a className="btn primary" href={v.download ?? v.play} title="Вертикално 9:16: Reels, Stories, TikTok">Изтегли 9:16</a>
-                            {v.feed && <a className="btn" href={v.feed} title="4:5 за публикация във Facebook и Instagram">Изтегли 4:5</a>}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
-        </div>
-      </div>
-    </>
-  );
-
   if (!ready) return <div className="adm-wait" aria-busy="true" />;
 
   const refresh = () => {
@@ -715,7 +628,6 @@ export default function Home() {
   else if (view === "profile") body = <Profile info={ws} onSaved={loadWorkspace} />;
   else if (view === "plan") body = <Plan info={ws} onRefresh={loadWorkspace} />;
   else if (view === "brand") body = brandView;
-  else if (view === "videos") body = videosView;
   else if (view === "leads")
     body = (
       <>
@@ -821,7 +733,7 @@ export default function Home() {
       </>
     );
 
-  const active: NavKey = view === "home" || view === "brand" || view === "videos" || view === "leads" || view === "social" || view === "team" || view === "plan" || view === "profile" ? view : "properties";
+  const active: NavKey = view === "home" || view === "brand" || view === "leads" || view === "social" || view === "team" || view === "plan" || view === "profile" ? view : "properties";
 
   return (
     <AdminShell

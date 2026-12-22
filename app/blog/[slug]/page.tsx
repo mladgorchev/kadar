@@ -3,26 +3,28 @@ import { notFound } from "next/navigation";
 import "../../landing.css";
 import "../blog.css";
 import { APP_NAME } from "@/lib/brand";
-import { dateBg, getPost, getPosts } from "@/lib/blog";
+import { dateBg, getPost, getPosts, isOut } from "@/lib/blog";
 import { FREE_START } from "@/lib/plans";
 import { Arrow, SIGNUP_URL, SiteFooter, SiteHeader } from "@/components/Site";
 import { breadcrumbs, IDS, JsonLd, organization, pageMeta, SITE, website } from "@/lib/seo";
 
 export const dynamicParams = false;
+// Re-checked every hour, so a scheduled post comes out on its day without a new deploy.
+export const revalidate = 3600;
 
 export async function generateStaticParams() {
-  return (await getPosts()).map((p) => ({ slug: p.slug }));
+  return (await getPosts(true)).map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const post = await getPost((await params).slug);
-  if (!post) return {};
+  if (!post || !isOut(post)) return {};
   return pageMeta({ title: `${post.title} – ${APP_NAME}`, description: post.description, path: `/blog/${post.slug}`, type: "article", published: post.date, shareTitle: post.title });
 }
 
 export default async function PostPage({ params }: { params: Promise<{ slug: string }> }) {
   const post = await getPost((await params).slug);
-  if (!post) notFound();
+  if (!post || !isOut(post)) notFound();
   const more = (await getPosts()).filter((p) => p.slug !== post.slug).slice(0, 3);
   return (
     <div className="sx">
@@ -80,8 +82,8 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
         )}
         <section className="sx-cta">
           <div className="sx-wrap narrow center">
-            <h2>Видео, банери и текстове за обявата, с AI асистент</h2>
-            <p>Първите {FREE_START} имота са безплатни. Без карта.</p>
+            <h2>{post.cta?.title || "Видео, банери и текстове за обявата, с AI асистент"}</h2>
+            <p>{post.cta?.text ? `${post.cta.text} ` : ""}Първите {FREE_START} имота са безплатни. Без карта.</p>
             <div className="sx-actions center">
               <a className="btn cta sx-big" href={SIGNUP_URL}>Започнете безплатно</a>
             </div>

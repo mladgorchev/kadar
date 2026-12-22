@@ -7,6 +7,10 @@ import { Arrow, SiteFooter, SiteHeader } from "@/components/Site";
 import { breadcrumbs, IDS, JsonLd, organization, pageMeta, SITE, webPage, website } from "@/lib/seo";
 
 const DESCRIPTION = "Практични съвети за брокери: видео за обявите, снимки, текстове и социални мрежи.";
+
+// Re-checked every hour, so a scheduled post is listed on its day.
+export const revalidate = 3600;
+
 export const metadata: Metadata = pageMeta({ title: `Блог – ${APP_NAME}`, description: DESCRIPTION, path: "/blog", shareTitle: `Блогът на ${APP_NAME}` });
 
 export default async function Blog() {

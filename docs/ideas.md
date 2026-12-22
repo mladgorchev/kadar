@@ -3,6 +3,18 @@
 Features for later, newest first. Each has what it is, why, and the rules it must keep.
 Not built until the owner says so.
 
+## Languages (asked 2026-12-22, not decided)
+
+- **Recommended first: the buyer-facing side.** Voice, texts, the property page and its request form in
+  English, Russian and German (maybe Ukrainian and Romanian), so Bulgarian agents can sell to foreign buyers,
+  above all on the coast and in ski towns. The agent's app stays in Bulgarian. The video already has English.
+- **Other East European markets later** (Romania first: the biggest, with a large agent market; then Greece,
+  Serbia, North Macedonia). Each one needs more than translated screens: its own portal import (ours reads
+  alo.bg), a native voice, local prices, VAT and invoices, support in the language, and articles for its search.
+  Worth it once Огледом has paying agencies in Bulgaria.
+- **The app's own screens in other languages:** only with a new market; build them through translation files
+  then, not before.
+
 ## AI agent for real estate (discussed 2026-12-22; the site copy now leads with the assistant)
 
 Position Огледом as an AI assistant for listings, with video as one of its skills. Not a general "do anything" AI:
@@ -143,8 +155,8 @@ alo.bg and imot.bg publish listings but no advice articles, so practical „ка
 market news belongs to the news sites, so take it from the agent's side.
 
 In order:
-1. **Продаден имот: как да го обявите във Facebook и Instagram** → „Продаден“ banner.
-2. **Намалена цена на имот: кога и как да я обявите** → „Намалена цена“ banner.
+1. ~~**Продаден имот: как да го обявите във Facebook и Instagram** → „Продаден“ banner.~~ Written (out 26 Dec).
+2. ~~**Намалена цена на имот: кога и как да я обявите** → „Намалена цена“ banner.~~ Written (out 30 Dec).
 3. **Пазарът се охлажда: как да продавате, когато обявите са повече** (2026: fewer sales, more
    listings; cite the figures) → video, so the listing stands out.
 4. **Как да станете брокер на недвижими имоти** (requirements only from official sources) → brand, video.

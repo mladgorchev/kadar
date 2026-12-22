@@ -392,7 +392,7 @@ export function Dashboard(props: {
         </div>
         <div className="r-grid">
           {[
-            { title: "Видео и банер стъпка по стъпка", text: "От линка към обявата до готовия пост.", href: "/blog/kak-raboti-ogledom" },
+            { title: "Как работи Огледом", text: "От линка към обявата до готовата реклама, стъпка по стъпка.", href: "/blog/kak-raboti-ogledom" },
             { title: "Снимки с телефон", text: "15 съвета за светли, прави и подредени снимки.", href: "/blog/snimki-na-imot-s-telefon" },
             { title: "Какво да публикувате", text: "Седмичен план за социалните мрежи на брокера.", href: "/blog/socialni-mrezhi-za-brokeri" },
             { title: "Текст за обявата", text: "Заглавие и описание, които се четат докрай.", href: "/blog/tekst-za-obyava-za-imot" },

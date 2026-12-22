@@ -19,7 +19,7 @@ export interface ShellWorkspace {
   usage: { kind: "start" | "month"; used: number; limit: number; resetsAt: string | null } | null;
 }
 
-export type NavKey = "home" | "properties" | "videos" | "leads" | "brand" | "social" | "team" | "plan" | "profile";
+export type NavKey = "home" | "properties" | "leads" | "brand" | "social" | "team" | "plan" | "profile";
 
 interface Props {
   app: string;
@@ -34,7 +34,6 @@ interface Props {
   multi?: boolean;
   clientId?: string | null;
   onClient?: (id: string | null) => void;
-  videoCount?: number;
   propertyCount?: number;
   /** New viewing requests, shown on „Заявки“. */
   leadCount?: number;
@@ -59,7 +58,6 @@ function Icon({ name }: { name: NavKey | "create" | "plus" | "menu" | "out" | "p
     home: <path d="M4 4h5v5H4zM11 4h5v3h-5zM11 9h5v7h-5zM4 11h5v5H4z" />,
     properties: <path d="M3.5 9 10 3.5 16.5 9M5 8v8h10V8M8.5 16v-4h3v4" />,
     create: <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 4 14.5zM8.5 7.5v5l4-2.5z" />,
-    videos: <path d="M3.5 5h13M3.5 10h13M3.5 15h8" />,
     leads: <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v6a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 3v-3h0A1.5 1.5 0 0 1 4 11.5zM7 7.5h6M7 10h4" />,
     brand: <path d="M10 3.5a6.5 6.5 0 1 0 0 13c1 0 1.5-.6 1.5-1.4 0-.9-.7-1.2-.7-2 0-.8.6-1.3 1.5-1.3h1.4c1.6 0 2.8-1.2 2.8-2.9 0-3-2.9-5.4-6.5-5.4zM6.8 9.2h.01M8.8 6.6h.01M12 6.6h.01" />,
     social: <path d="M13.5 6.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6.5 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM13.5 17.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8.3 11l3.4 2M11.7 7 8.3 9" />,
@@ -79,7 +77,7 @@ function Icon({ name }: { name: NavKey | "create" | "plus" | "menu" | "out" | "p
 }
 
 export function AdminShell(props: Props) {
-  const { app, active, ws, clients, clientId, onClient, videoCount, children } = props;
+  const { app, active, ws, clients, clientId, onClient, children } = props;
   const multi = props.multi ?? true;
   const [open, setOpen] = useState(false); // the sidebar, on phones
   const [slim, setSlim] = useState(false); // the sidebar folded to icons, on computers
@@ -114,7 +112,7 @@ export function AdminShell(props: Props) {
     nav("home");
   };
   const item = (k: NavKey, label: string, extra?: React.ReactNode) => (
-    <button type="button" title={label} className={`nav-item${active === k || (k === "properties" && active === "videos") ? " on" : ""}`} aria-current={active === k ? "page" : undefined} onClick={() => nav(k)}>
+    <button type="button" title={label} className={`nav-item${active === k ? " on" : ""}`} aria-current={active === k ? "page" : undefined} onClick={() => nav(k)}>
       <Icon name={k} />
       <span className="nav-label">{label}</span>
       {extra}
@@ -159,12 +157,6 @@ export function AdminShell(props: Props) {
         <nav className="nav">
           {item("home", "Начало")}
           {item("properties", "Имоти", props.propertyCount ? <span className="nav-count">{props.propertyCount}</span> : null)}
-          {(active === "properties" || active === "videos") && (
-            <button type="button" className={`nav-sub${active === "videos" ? " on" : ""}`} aria-current={active === "videos" ? "page" : undefined} onClick={() => nav("videos")}>
-              <span className="nav-label">Всички видеа</span>
-              {videoCount ? <span className="nav-count">{videoCount}</span> : null}
-            </button>
-          )}
           {ws && item("leads", "Заявки", props.leadCount ? <span className="nav-count new">{props.leadCount}</span> : null)}
           {item("brand", clients && multi ? "Марка на клиента" : "Марка")}
           {ws && item("social", "Социални мрежи")}
