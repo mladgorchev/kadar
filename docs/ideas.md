@@ -38,8 +38,19 @@ place", not "a video maker". Build in this order:
 - **Presentation for winning a listing:** „Как ще рекламираме Вашия имот“, with a sample video from the
   seller's own photos. Helps agents win exclusive contracts.
 
-### 5. Later
-- **Publishing straight to the agency's Facebook and Instagram** (needs Meta's app review).
+### 5. Publishing straight to Facebook, Instagram and TikTok
+- **What:** the agent connects the agency's Facebook page, Instagram account and TikTok once; then „Публикувай“
+  on a property posts the video (Reels, TikTok), the carousel or a banner with the post text, now or at a set time.
+- **First, quick:** „Сподели“ for the video as for the carousel: on phones it hands the MP4 and the text to the
+  apps already installed. No approvals needed.
+- **Facebook and Instagram:** a Meta app with Facebook Login; Meta's app review for the publishing permissions,
+  and business verification. Instagram must be a Business or Creator account linked to the Facebook page.
+- **TikTok:** the Content Posting API; until TikTok audits the app, posts can only be private, so the audit comes
+  first.
+- **Rules:** we post only what the agent chose, to accounts they connected; tokens stored encrypted, removable
+  any time; the privacy policy names Meta and TikTok before it goes live.
+
+### 6. Later
 - Agent pages and portfolio, photo improvements: see below.
 
 ### Not planned: copying listings from the portals
