@@ -17,6 +17,8 @@ export function stepLabel(s: PlannedStep): string {
   switch (s.do) {
     case "status":
       return `Статус: ${STATUS_LABEL[s.status]}${s.price ? `, ${eur(s.price)}` : ""}`;
+    case "photos":
+      return "Подобряване на снимките: светлина, цветове, острота";
     case "video":
       return "Ново видео с вашата марка";
     case "banner":

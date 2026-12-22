@@ -28,7 +28,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const props = getProperties();
     const p = await props.get(ctx.workspaceId, id);
     if (!p) return NextResponse.json({ error: "Имотът не е намерен." }, { status: 404 });
-    if (p.photos.length + files.length > MAX_PROPERTY_PHOTOS) return NextResponse.json({ error: `Най-много ${MAX_PROPERTY_PHOTOS} снимки на имот.` }, { status: 400 });
+    // An improved photo takes its original's place, so it doesn't add to the count.
+    if (body?.replace !== true && p.photos.length + files.length > MAX_PROPERTY_PHOTOS) return NextResponse.json({ error: `Най-много ${MAX_PROPERTY_PHOTOS} снимки на имот.` }, { status: 400 });
     const named = files.map((f) => ({ name: `p_${randomBytes(6).toString("hex")}.${EXT[f.type]}`, contentType: f.type }));
     return NextResponse.json({ uploads: await props.uploadTargets(id, named) });
   } catch (e) {

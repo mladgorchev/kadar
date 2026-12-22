@@ -347,6 +347,7 @@ const ICON: Record<LogEntry["kind"] | "video" | "created", string> = {
   page: "↗",
   share: "⤴",
   publish: "➚",
+  photos: "✦",
   video: "▶",
   created: "+",
 };

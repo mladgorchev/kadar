@@ -20,7 +20,7 @@ export const STATUSES: PropertyStatus[] = ["active", "reduced", "reserved", "sol
 /** One line of a property's history, kept on the server (status changes, banners and other things made). */
 export interface LogEntry {
   at: string;
-  kind: "status" | "banner" | "carousel" | "text" | "page" | "share" | "publish";
+  kind: "status" | "banner" | "carousel" | "text" | "page" | "share" | "publish" | "photos";
   text: string;
 }
 export const MAX_LOG = 100;
@@ -45,6 +45,8 @@ export interface PropertyData extends Property {
    * as videos: the key, and the photos' fingerprints that decide when mostly new photos count again. Server-kept.
    */
   counted: CountMark[];
+  /** Improved photos („Подобри снимките“): the improved photo's name → the original's, kept for „Върни оригинала“. */
+  originals: Record<string, string>;
 }
 
 export interface CountMark {
@@ -122,6 +124,11 @@ export function parsePropertyData(v: unknown): PropertyData {
     oldPrice: typeof o.oldPrice === "number" && Number.isFinite(o.oldPrice) && o.oldPrice > 0 ? o.oldPrice : null,
     texts: parseTexts(o.texts),
     posts: Array.isArray(o.posts) ? (o.posts as unknown[]).map(parsePost).filter((p): p is PublishedPost => !!p).slice(-MAX_POSTS) : [],
+    originals: Object.fromEntries(
+      Object.entries((o.originals ?? {}) as Record<string, unknown>)
+        .filter(([k, v]) => PHOTO_NAME.test(k) && typeof v === "string" && PHOTO_NAME.test(v))
+        .slice(0, 60),
+    ) as Record<string, string>,
     counted: Array.isArray(o.counted)
       ? (o.counted as unknown[])
           .map((v) => (v ?? {}) as Record<string, unknown>)
@@ -164,7 +171,7 @@ function parseTexts(v: unknown): PropertyData["texts"] {
   return out;
 }
 
-const LOG_KINDS: LogEntry["kind"][] = ["status", "banner", "carousel", "text", "page", "share", "publish"];
+const LOG_KINDS: LogEntry["kind"][] = ["status", "banner", "carousel", "text", "page", "share", "publish", "photos"];
 function parseLog(v: unknown): LogEntry | null {
   const o = (v ?? {}) as Record<string, unknown>;
   if (typeof o.at !== "string" || !LOG_KINDS.includes(o.kind as LogEntry["kind"]) || typeof o.text !== "string") return null;

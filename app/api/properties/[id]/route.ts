@@ -39,7 +39,7 @@ const STATUS_TEXT: Record<PropertyStatus, string> = {
   sold: "Статус: продаден",
   rented: "Статус: отдаден",
 };
-const LOG_TEXT = { banner: "Банер", carousel: "Карусел", text: "Текст", page: "Страница", share: "Споделено" } as const;
+const LOG_TEXT = { banner: "Банер", carousel: "Карусел", text: "Текст", page: "Страница", share: "Споделено", photos: "Снимки" } as const;
 
 /**
  * PUT {data?, agencyId?, photos?, status?, event?}: save details, the client, or the photos' order (photos left out
@@ -59,7 +59,7 @@ export async function PUT(req: Request, { params }: Params) {
     const cur = await props.get(ctx.workspaceId, id);
     if (!cur) return NextResponse.json({ error: "Имотът не е намерен." }, { status: 404 });
     const patch: PropertyPatch = {};
-    const own = { status: cur.data.status, oldPrice: cur.data.oldPrice, log: cur.data.log, posts: cur.data.posts, counted: cur.data.counted };
+    const own = { status: cur.data.status, oldPrice: cur.data.oldPrice, log: cur.data.log, posts: cur.data.posts, counted: cur.data.counted, originals: cur.data.originals };
     if (body.data) {
       patch.data = { ...parsePropertyData(body.data), ...own };
       // Saves that don't send the channel texts (older pages, other screens) keep them.
@@ -105,13 +105,45 @@ export async function PUT(req: Request, { params }: Params) {
       }
     }
     let gone: string[] = [];
+    // „Подобри снимките“: put an improved photo in the original's place, or bring the original back.
+    const swap = body.replacePhoto ?? body.restorePhoto;
+    if (swap) {
+      const stored = new Set(await props.listFiles(id));
+      const originals = { ...cur.data.originals };
+      const photos = [...cur.photos];
+      if (body.replacePhoto) {
+        const { from, to } = body.replacePhoto as { from?: unknown; to?: unknown };
+        if (typeof from !== "string" || typeof to !== "string" || !photos.includes(from) || !stored.has(to) || photos.includes(to))
+          return NextResponse.json({ error: "Снимката не е намерена." }, { status: 400 });
+        photos[photos.indexOf(from)] = to;
+        // Improving an improved photo keeps the very first original; the in-between version goes.
+        originals[to] = originals[from] ?? from;
+        if (originals[from]) {
+          delete originals[from];
+          gone.push(from);
+        }
+      } else {
+        const name = String(body.restorePhoto);
+        const orig = originals[name];
+        if (!orig || !photos.includes(name) || !stored.has(orig)) return NextResponse.json({ error: "Няма оригинал за тази снимка." }, { status: 400 });
+        photos[photos.indexOf(name)] = orig;
+        delete originals[name];
+        gone.push(name);
+      }
+      patch.photos = photos;
+      patch.data = { ...(patch.data ?? cur.data), originals };
+    }
     if (Array.isArray(body.photos)) {
       // Only files that really are in this property's folder, in the order given.
       const stored = new Set(await props.listFiles(id));
       const wanted = [...new Set((body.photos as unknown[]).filter((n): n is string => typeof n === "string" && PHOTO_NAME.test(n) && stored.has(n)))];
       if (wanted.length > MAX_PROPERTY_PHOTOS) return NextResponse.json({ error: `Най-много ${MAX_PROPERTY_PHOTOS} снимки.` }, { status: 400 });
       patch.photos = wanted;
-      gone = [...stored].filter((n) => !wanted.includes(n));
+      // The originals of improved photos stay, for „Върни оригинала“; removing an improved photo removes its original.
+      const originals = Object.fromEntries(Object.entries(cur.data.originals).filter(([k]) => wanted.includes(k)));
+      const keep = new Set([...wanted, ...Object.values(originals)]);
+      gone = [...stored].filter((n) => !keep.has(n));
+      patch.data = { ...(patch.data ?? cur.data), originals };
     }
     const p = await props.update(ctx.workspaceId, id, patch);
     if (gone.length) await props.removeFiles(id, gone).catch(() => {});

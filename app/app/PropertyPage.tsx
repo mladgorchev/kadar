@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/AdminShell";
 import { Assistant } from "./Assistant";
+import { enhancePhoto } from "@/lib/enhance";
 import { BannerCard, renderBanner } from "./BannerCard";
 import type { PlannedStep } from "@/lib/assistant";
 import { CarouselCard } from "./CarouselCard";
@@ -147,6 +148,9 @@ export function PropertyPage(props: {
   const [next, setNext] = useState<PropertyStatus | null>(null);
   // A photo open full screen (Снимки), by its place in the list.
   const [viewing, setViewing] = useState<number | null>(null);
+  // Improved photos → their originals (server-kept), and the progress of „Подобри снимките“.
+  const [originals, setOriginals] = useState<Record<string, string>>({});
+  const [enhancing, setEnhancing] = useState("");
   // „Публикуване“: the network picked under each product, and what the banner and carousel cards can post.
   const [network, setNetwork] = useState<Network>("facebook");
   const [bannerMedia, setBannerMedia] = useState<Media>({ ready: false });
@@ -260,6 +264,7 @@ export function PropertyPage(props: {
     const p = j.property;
     setPhotos(j.photos);
     setVideos(j.videos);
+    setOriginals(p.data.originals && typeof p.data.originals === "object" ? p.data.originals : {});
     const place = { city: p.data.city ?? "", neighbourhood: p.data.neighbourhood ?? "" };
     setLife(lifeOf(p.data));
     if (onlyFiles) return setLoaded((l) => (l ? { ...l, agencyId: p.agencyId, photosRemovedAt: p.photosRemovedAt, place } : l));
@@ -394,6 +399,51 @@ export function PropertyPage(props: {
     }
   };
 
+  // ---- „Подобри снимките“: light, colour and sharpness (lib/enhance.ts); the originals are kept ----
+  const enhanceOne = async (name: string, url: string) => {
+    const blob = await enhancePhoto(url);
+    const res = await api(`/api/properties/${id}/photos`, json({ files: [{ type: "image/jpeg", size: blob.size }], replace: true }));
+    const j = await res.json();
+    if (!res.ok) throw new Error(j.error || "Снимката не беше качена.");
+    const u = j.uploads[0] as { name: string; url: string; method: string; headers: Record<string, string> };
+    const up = await fetch(u.url, { method: u.method, headers: u.headers, body: blob });
+    if (!up.ok) throw new Error("Снимката не беше качена. Опитайте отново.");
+    const saved = await api(`/api/properties/${id}`, putJson({ replacePhoto: { from: name, to: u.name } }));
+    if (!saved.ok) throw new Error((await saved.json().catch(() => ({}))).error || "Снимката не беше запазена.");
+  };
+  /** Improve the given photos (all not yet improved when none are given); returns how many were done. */
+  const enhance = async (names?: string[]): Promise<number> => {
+    const list = photos.filter((p) => p.url && (names ? names.includes(p.name) : !originals[p.name]));
+    if (!list.length) return 0;
+    setPhotoError("");
+    let done = 0;
+    try {
+      for (const p of list) {
+        setEnhancing(`Подобряваме ${done + 1} от ${list.length}…`);
+        await enhanceOne(p.name, p.url!);
+        done++;
+      }
+      logEvent("photos", done === 1 ? "Подобрена 1 снимка" : `Подобрени ${done} снимки`);
+    } catch (e) {
+      setPhotoError(e instanceof Error ? e.message : String(e));
+      if (!done) throw e;
+    } finally {
+      setEnhancing("");
+      await load(true);
+    }
+    return done;
+  };
+  const restore = async (name: string) => {
+    setPhotoError("");
+    const res = await api(`/api/properties/${id}`, putJson({ restorePhoto: name }));
+    if (!res.ok) setPhotoError((await res.json().catch(() => ({}))).error || "Оригиналът не беше върнат.");
+    await load(true);
+  };
+  const restoreAll = async () => {
+    for (const name of photos.map((p) => p.name).filter((n) => originals[n])) await restore(name);
+  };
+  const improved = photos.filter((p) => originals[p.name]).length;
+
   // ---- Client ----
   const setClient = async (agencyId: string) => {
     const res = await api(`/api/properties/${id}`, putJson({ agencyId: agencyId || null }));
@@ -499,6 +549,8 @@ export function PropertyPage(props: {
   formRef.current = form;
   const scriptRef = useRef(script);
   scriptRef.current = script;
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
   const lifeRef = useRef(life);
   lifeRef.current = life;
   // Within one run: the video job it started, and the price before a cut it made.
@@ -539,7 +591,7 @@ export function PropertyPage(props: {
     const f = assist.current.f ?? formRef.current;
     return renderBanner({
       form: f,
-      photos,
+      photos: photosRef.current,
       brand,
       tag: props.usage?.free === true,
       kind,
@@ -562,6 +614,11 @@ export function PropertyPage(props: {
           assist.current.f = { ...(assist.current.f ?? formRef.current), priceEur: String(s.price) };
         }
         return "";
+      }
+      case "photos": {
+        const n = await enhance();
+        await new Promise((ok) => setTimeout(ok, 50)); // let the page take the new photos before the next step
+        return n ? (n === 1 ? "Подобрена 1 снимка." : `Подобрени ${n} снимки.`) : "Снимките вече са подобрени.";
       }
       case "video": {
         if (!photos.length) throw new Error("Добавете поне една снимка.");
@@ -829,6 +886,22 @@ export function PropertyPage(props: {
                   ги отново за ново видео.
                 </div>
               )}
+              {photos.length > 0 && (
+                <div className="enhance-bar">
+                  <button type="button" onClick={() => enhance().catch(() => {})} disabled={!!enhancing || !!photoBusy || improved === photos.length}>
+                    ✦ {improved === photos.length ? "Снимките са подобрени" : improved ? "Подобри останалите снимки" : "Подобри снимките"}
+                  </button>
+                  {enhancing ? (
+                    <span className="muted">{enhancing}</span>
+                  ) : improved > 0 ? (
+                    <button type="button" className="link-btn" onClick={restoreAll}>
+                      Върни всички оригинали
+                    </button>
+                  ) : (
+                    <span className="field-hint">Светлина, цветове и острота. Нищо не се добавя и не се маха; оригиналите се пазят.</span>
+                  )}
+                </div>
+              )}
               <div className="thumbs">
                 {photos.map((p, i) => (
                   <div
@@ -852,6 +925,7 @@ export function PropertyPage(props: {
                       <div className="thumb-missing">Липсва</div>
                     )}
                     {i === 0 && <span className="badge">Корица</span>}
+                    {originals[p.name] && <span className="badge enh" title="Подобрена: светлина, цветове и острота">✦</span>}
                     <span className="num">{i + 1}</span>
                     <div className="tools">
                       <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Наляво">
@@ -865,6 +939,15 @@ export function PropertyPage(props: {
                       <button type="button" onClick={() => move(i, 1)} disabled={i === photos.length - 1} aria-label="Надясно">
                         →
                       </button>
+                      {originals[p.name] ? (
+                        <button type="button" onClick={() => restore(p.name)} title="Върни оригинала" aria-label="Върни оригинала">
+                          ↺
+                        </button>
+                      ) : (
+                        <button type="button" onClick={() => enhance([p.name]).catch(() => {})} disabled={!!enhancing} title="Подобри снимката" aria-label="Подобри снимката">
+                          ✦
+                        </button>
+                      )}
                       <button type="button" onClick={() => removePhoto(i)} aria-label="Изтрий">
                         ✕
                       </button>
@@ -918,8 +1001,8 @@ export function PropertyPage(props: {
                 </div>
               )}
               <p className="field-hint">
-                {photos.length} от {MAX_PROPERTY_PHOTOS} снимки. Първата е корица; видеото използва първите {MAX_VIDEO_PHOTOS}. Само реалните снимки, без
-                промени. Пазят се 90 дни след последната промяна.
+                {photos.length} от {MAX_PROPERTY_PHOTOS} снимки. Първата е корица; видеото използва първите {MAX_VIDEO_PHOTOS}. Само реалните снимки:
+                „Подобри“ оправя светлината и цветовете, без да добавя или маха нещо. Пазят се 90 дни след последната промяна.
               </p>
             </section>
           </div>

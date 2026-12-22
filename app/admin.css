@@ -835,3 +835,8 @@ details.howto[open] summary { margin-bottom: 4px; }
 @media (max-width: 640px) { .adm .assist-ask { flex-wrap: wrap; } .adm .assist-ask button { width: 100%; } }
 .adm .assist-step input[type="checkbox"] { width: 18px; height: 18px; flex: none; margin: 0; padding: 0; box-shadow: none; accent-color: var(--brand); }
 .adm .assist-step label > span { flex: 1; }
+
+/* „Подобри снимките“ */
+.adm .enhance-bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; }
+.adm .enhance-bar .field-hint { margin: 0; }
+.adm .thumb .badge.enh { left: auto; right: 34px; top: 8px; background: #fff; color: var(--brand); }
