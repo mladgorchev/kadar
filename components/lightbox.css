@@ -1,0 +1,13 @@
+/* Full-screen photo viewer (components/Lightbox.tsx), in the app and on public property pages. */
+.lb { position: fixed; inset: 0; z-index: 1000; background: rgba(10, 14, 12, 0.94); display: grid; place-items: center; touch-action: pan-y; animation: lb-in 0.15s ease-out; }
+@keyframes lb-in { from { opacity: 0; } }
+.lb-img { max-width: min(100vw, 1600px); max-height: calc(100vh - 120px); max-height: calc(100dvh - 120px); object-fit: contain; border-radius: 6px; user-select: none; -webkit-user-drag: none; }
+.lb-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; color: #fff; }
+.lb-count { font: 600 15px/1 system-ui, sans-serif; opacity: 0.85; }
+.lb-btn { all: unset; box-sizing: border-box; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #fff; background: rgba(255, 255, 255, 0.12); font: 400 26px/1 system-ui, sans-serif; }
+.lb-btn:hover { background: rgba(255, 255, 255, 0.22); }
+.lb-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.lb-prev, .lb-next { position: absolute; top: 50%; transform: translateY(-50%); font-size: 34px; }
+.lb-prev { left: 14px; }
+.lb-next { right: 14px; }
+@media (max-width: 640px) { .lb-prev, .lb-next { display: none; } .lb-img { max-height: calc(100dvh - 80px); border-radius: 0; } }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/AdminShell";
 import { BannerCard } from "./BannerCard";
 import { CarouselCard } from "./CarouselCard";
+import { Lightbox } from "@/components/Lightbox";
 import { PageCard } from "./PageCard";
 import { PLATFORM_NAME, PublishCard, type Media, type PostView, type Product, type PublishState } from "./PublishCard";
 import { BANNER_TABS, CHANNEL_TABS, ChannelText, isChannel, History, NEXT, StatusMenu, TABS, VideoGet, type Channel, type Network, type Tab } from "./PropertyLife";
@@ -142,6 +143,8 @@ export function PropertyPage(props: {
   const [channelPick, setChannel] = useState<Channel | null>(channelFromUrl);
   // The status just chosen, so the header can offer what to make for it.
   const [next, setNext] = useState<PropertyStatus | null>(null);
+  // A photo open full screen (Снимки), by its place in the list.
+  const [viewing, setViewing] = useState<number | null>(null);
   // „Публикуване“: the network picked under each product, and what the banner and carousel cards can post.
   const [network, setNetwork] = useState<Network>("facebook");
   const [bannerMedia, setBannerMedia] = useState<Media>({ ready: false });
@@ -708,7 +711,7 @@ export function PropertyPage(props: {
                   >
                     {p.url ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.url} alt={`Снимка ${i + 1}`} draggable={false} />
+                      <img src={p.url} alt={`Снимка ${i + 1}`} draggable={false} onClick={() => setViewing(i)} style={{ cursor: "zoom-in" }} />
                     ) : (
                       <div className="thumb-missing">Липсва</div>
                     )}
@@ -1217,6 +1220,13 @@ export function PropertyPage(props: {
         </div>
       )}
 
+      {viewing !== null && (
+        <Lightbox
+          images={photos.filter((p) => p.url).map((p) => ({ src: p.url!, alt: `Снимка ${photos.indexOf(p) + 1}` }))}
+          start={photos.filter((p) => p.url).indexOf(photos[viewing])}
+          onClose={() => setViewing(null)}
+        />
+      )}
       {tab === "page" && (
         <div className="layout single">
           <div>

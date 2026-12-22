@@ -8,6 +8,7 @@ import { BRAND_FONTS } from "@/lib/fonts";
 import { formatPrice, formatSize, placeLine } from "@/lib/format";
 import { countView, getPublicPage, tourEmbed } from "@/lib/pages";
 import { propertyTitle } from "@/lib/properties";
+import { Gallery } from "./Gallery";
 import { LeadForm } from "./LeadForm";
 import "../page.css";
 
@@ -96,14 +97,9 @@ export default async function PropertyPublicPage({ params }: Props) {
       <main className="pp-wrap">
         {label && <p className={`pp-status pp-${status}`}>{label}</p>}
         {page.photos.length > 0 && (
-          <section className="pp-gallery" aria-label="Снимки">
-            {page.photos.map((_, i) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={i} src={`/api/pages/${code}/photo/${i}`} alt={`${title}: снимка ${i + 1} от ${page.photos.length}`} loading={i < 2 ? "eager" : "lazy"} />
-            ))}
-          </section>
+          <Gallery code={code} count={page.photos.length} title={title} />
         )}
-        {page.photos.length > 1 && <p className="pp-hint">{page.photos.length} снимки · плъзнете настрани</p>}
+        {page.photos.length > 1 && <p className="pp-hint">{page.photos.length} снимки · плъзнете настрани, докоснете за цял екран</p>}
 
         <section className="pp-head">
           <h1>{title}</h1>

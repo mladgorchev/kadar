@@ -12,7 +12,9 @@
 .pp-call-top { min-height: 40px; font-size: 15px; padding: 0 14px; }
 
 .pp-gallery { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 16px -16px 0; padding: 0 16px; scrollbar-width: thin; }
-.pp-gallery img { flex: 0 0 auto; width: min(88vw, 720px); aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; scroll-snap-align: center; background: #dfe2e0; }
+.pp-photo { all: unset; flex: 0 0 auto; cursor: zoom-in; scroll-snap-align: center; border-radius: 14px; }
+.pp-photo:focus-visible { outline: 3px solid var(--pp-brand); outline-offset: 2px; }
+.pp-gallery img { display: block; flex: 0 0 auto; width: min(88vw, 720px); aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; scroll-snap-align: center; background: #dfe2e0; }
 .pp-hint { color: var(--pp-soft); font-size: 13px; margin: 8px 0 0; }
 
 .pp-head { margin: 18px 0 8px; }

@@ -3,6 +3,14 @@
 Features for later, newest first. Each has what it is, why, and the rules it must keep.
 Not built until the owner says so.
 
+## Photo enhancement (asked 2026-12-22, not decided)
+
+- Cheap and safe, could be built in-house: one-tap auto light, brightness, straighten verticals. Fine for any listing.
+- With an outside AI image service (about €0.02–0.10 a photo): blue sky, declutter or remove an object, virtual staging.
+- Rules if built: the original is always kept; edited photos are marked as edited, since showing a different sky or
+  removed defects can mislead buyers (agencies label "виртуално обзавеждане" etc.); never remove fixed defects
+  (cracks, damp, power lines). Paid plans only, or a monthly allowance.
+
 ## Everything for the listing (the direction)
 
 General AI tools will soon make a nice image, and later a video, in a minute. Огледом's lasting value is the
