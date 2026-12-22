@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getAgencies, isId } from "@/lib/agencies";
 import { requireCtx } from "@/lib/auth";
-import { getProperties, MAX_PROPERTY_PHOTOS, parsePropertyData, PHOTO_NAME, type PropertyPatch } from "@/lib/properties";
+import { getProperties, MAX_PROPERTY_PHOTOS, parsePropertyData, PHOTO_NAME, type PropertyData, type PropertyPatch, type PropertyStatus, STATUSES, withLog } from "@/lib/properties";
+import { formatPrice } from "@/lib/format";
 import { getStore } from "@/lib/store";
 import { videoView } from "@/lib/videos";
 
@@ -31,7 +32,21 @@ export async function GET(req: Request, { params }: Params) {
   }
 }
 
-/** PUT {data?, agencyId?, photos?}: save details, the client, or the photos' order (photos left out are deleted). */
+const STATUS_TEXT: Record<PropertyStatus, string> = {
+  active: "Статус: в продажба",
+  reduced: "Статус: намалена цена",
+  reserved: "Статус: резервиран",
+  sold: "Статус: продаден",
+  rented: "Статус: отдаден",
+};
+const LOG_TEXT = { banner: "Банер", carousel: "Карусел", text: "Текст", page: "Страница" } as const;
+
+/**
+ * PUT {data?, agencyId?, photos?, status?, event?}: save details, the client, or the photos' order (photos left out
+ * are deleted). status {status, price?} moves the property on (a lower price keeps the old one for „Намалена цена“);
+ * event {kind, text} adds a line to its history (a banner or carousel made, a text copied…). The status, old price
+ * and history are kept by the server: saving the details doesn't change them.
+ */
 export async function PUT(req: Request, { params }: Params) {
   const ctx = await requireCtx(req);
   if (ctx instanceof Response) return ctx;
@@ -44,8 +59,9 @@ export async function PUT(req: Request, { params }: Params) {
     const cur = await props.get(ctx.workspaceId, id);
     if (!cur) return NextResponse.json({ error: "Имотът не е намерен." }, { status: 404 });
     const patch: PropertyPatch = {};
+    const own = { status: cur.data.status, oldPrice: cur.data.oldPrice, log: cur.data.log };
     if (body.data) {
-      patch.data = parsePropertyData(body.data);
+      patch.data = { ...parsePropertyData(body.data), ...own };
       // After the first video the place is fixed: another city or quarter is another property.
       const moved = (["city", "neighbourhood"] as const).filter((f) => norm(cur.data[f]) && norm(patch.data![f]) !== norm(cur.data[f]));
       if (moved.length) {
@@ -57,6 +73,25 @@ export async function PUT(req: Request, { params }: Params) {
     else if (isId(body.agencyId)) {
       const a = await getAgencies().get(ctx.workspaceId, body.agencyId).catch(() => null);
       if (a) patch.agencyId = a.id;
+    }
+    if (body.status && STATUSES.includes(body.status.status)) {
+      let d: PropertyData = patch.data ?? cur.data;
+      const status = body.status.status as PropertyStatus;
+      const price = typeof body.status.price === "number" && Number.isFinite(body.status.price) && body.status.price > 0 ? Math.round(body.status.price) : null;
+      let line = STATUS_TEXT[status];
+      if (status === "reduced") {
+        if (!price) return NextResponse.json({ error: "Въведете новата цена." }, { status: 400 });
+        if (d.priceEur && price >= d.priceEur) return NextResponse.json({ error: "Новата цена трябва да е по-ниска от сегашната." }, { status: 400 });
+        line = `Цената е намалена${d.priceEur ? ` от ${formatPrice(d.priceEur)}` : ""} на ${formatPrice(price)}`;
+        d = { ...d, oldPrice: d.priceEur ?? d.oldPrice, priceEur: price };
+      } else if (status === "active") {
+        d = { ...d, oldPrice: null };
+      }
+      patch.data = withLog({ ...d, status }, "status", line);
+    }
+    if (body.event && body.event.kind in LOG_TEXT && typeof body.event.text === "string") {
+      const kind = body.event.kind as keyof typeof LOG_TEXT;
+      patch.data = withLog(patch.data ?? cur.data, kind, `${LOG_TEXT[kind]}: ${body.event.text.replace(/\s+/g, " ").trim().slice(0, 120)}`);
     }
     let gone: string[] = [];
     if (Array.isArray(body.photos)) {

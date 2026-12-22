@@ -724,3 +724,29 @@ details.howto[open] summary { margin-bottom: 4px; }
 .adm button.lead-prop { justify-self: start; font-size: 13px; }
 .adm button.danger-link { color: #b42318; justify-self: start; }
 .nav-count.new { background: #e8590c; }
+
+/* Property page: status, tabs, history. */
+.adm .prop-top { max-width: 1040px; margin: 0 auto 16px; }
+.adm .status-card { padding: 14px 16px; margin-bottom: 12px; }
+.adm .status-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.adm .status-title { font-weight: 650; }
+.adm .status-next { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.adm .chip-btn { height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13.5px; }
+.adm .status-ask { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.adm .status-ask label { display: grid; gap: 4px; flex: 1 1 220px; max-width: 320px; }
+.adm .ptabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+.adm .ptabs::-webkit-scrollbar { display: none; }
+.adm .ptabs button { flex: 0 0 auto; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; height: 42px; padding: 0 12px; color: var(--ink-2); font-weight: 600; }
+.adm .ptabs button.on { color: var(--ink); border-bottom-color: currentColor; }
+.adm .tab-count { margin-left: 6px; font-size: 12px; background: var(--hover); border-radius: 999px; padding: 1px 7px; }
+.adm .history { list-style: none; padding: 0; margin: 8px 0 0; display: grid; }
+.adm .history li { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--border); }
+.adm .history li:first-child { border-top: 0; }
+.adm .h-icon { text-align: center; color: var(--ink-2); }
+.adm .h-status .h-icon { color: #e8590c; }
+.adm .h-video .h-icon { color: #1f9d63; }
+.adm .history time { font-size: 13px; white-space: nowrap; }
+.adm .prop-name { display: grid; min-width: 0; }
+.adm .prop-sub { color: var(--ink-2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm .status-chip { flex: 0 0 auto; font-size: 12px; font-weight: 650; color: #fff; border-radius: 999px; padding: 2px 9px; }
+.adm .st-reduced { background: #f07a32; } .adm .st-reserved { background: #c98a12; } .adm .st-sold { background: #d4372c; } .adm .st-rented { background: #2563c9; }

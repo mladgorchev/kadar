@@ -3,7 +3,27 @@
 import { useMemo, useState } from "react";
 import { PageHeader } from "@/components/AdminShell";
 import { formatPrice } from "@/lib/format";
-import { emptyProperty, fromForm, fmtDay, json, MAX_PROPERTY_PHOTOS, NeedsCode, prepareImage, titleOf, uploadPhotos, eachLimited, atLimit, limitText, type Api, type PlanUsage, type PropertySummary, type SavedAgency } from "./shared";
+import {
+  emptyProperty,
+  fromForm,
+  fmtDay,
+  json,
+  MAX_PROPERTY_PHOTOS,
+  NeedsCode,
+  prepareImage,
+  titleOf,
+  nameOf,
+  STATUS_LABEL,
+  type PropertyStatus,
+  uploadPhotos,
+  eachLimited,
+  atLimit,
+  limitText,
+  type Api,
+  type PlanUsage,
+  type PropertySummary,
+  type SavedAgency,
+} from "./shared";
 
 /** Имоти: every property of the workspace, newest first, as cards with the cover photo. */
 export function PropertiesList(props: {
@@ -25,20 +45,26 @@ export function PropertiesList(props: {
     if (multi && client !== "all" && (p.agencyId ?? "none") !== client) return false;
     if (!q.trim()) return true;
     const d = p.data as Record<string, string>;
-    return [d.title, d.type, d.city, d.neighbourhood, d.rooms].join(" ").toLowerCase().includes(q.trim().toLowerCase());
+    return [d.address, d.title, d.type, d.city, d.neighbourhood, d.rooms].join(" ").toLowerCase().includes(q.trim().toLowerCase());
   });
 
   return (
     <>
       <PageHeader title="Имоти">
-        <button type="button" className="primary" onClick={props.onNew}><Plus /> Нов имот</button>
+        <button type="button" className="primary" onClick={props.onNew}>
+          <Plus /> Нов имот
+        </button>
       </PageHeader>
       <div className="list-wrap">
         {props.note && <div className="banner crit">{props.note}</div>}
         {full && props.usage && (
           <div className="banner warn limit-banner">
             <span>{limitText(props.usage)} Още видеа за вече направените имоти са безплатни.</span>
-            {props.onPlan && <button type="button" className="primary" onClick={props.onPlan}>Виж плановете</button>}
+            {props.onPlan && (
+              <button type="button" className="primary" onClick={props.onPlan}>
+                Виж плановете
+              </button>
+            )}
           </div>
         )}
         {list === null && !props.note && <p className="muted">Зареждаме…</p>}
@@ -47,28 +73,41 @@ export function PropertiesList(props: {
             <div className="empty">
               <strong>Добавете първия си имот</strong>
               <span>Качете снимките и въведете данните, или поставете линк към обявата. После правите видеа за имота, когато поискате.</span>
-              <button type="button" className="primary" onClick={props.onNew}><Plus /> Нов имот</button>
+              <button type="button" className="primary" onClick={props.onNew}>
+                <Plus /> Нов имот
+              </button>
             </div>
           </section>
         )}
         {list && list.length > 0 && (
           <section className="card flush index-card">
             <div className="toolbar">
-              <span className="toolbar-count">{list.length} {list.length === 1 ? "имот" : "имота"}</span>
+              <span className="toolbar-count">
+                {list.length} {list.length === 1 ? "имот" : "имота"}
+              </span>
               <label className="search">
-                <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.5 13.5 3 3" /></svg>
+                <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+                  <circle cx="9" cy="9" r="5.5" />
+                  <path d="m13.5 13.5 3 3" />
+                </svg>
                 <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Търсене по заглавие, квартал, град" aria-label="Търсене" />
               </label>
               {multi && agencies && agencies.length > 0 && (
                 <select value={client} onChange={(e) => setClient(e.target.value)} aria-label="Клиент" className="pill-select">
                   <option value="all">Всички клиенти</option>
-                  {agencies.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                  {agencies.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
                   <option value="none">Без клиент</option>
                 </select>
               )}
             </div>
             {shown.length === 0 ? (
-              <p className="muted" style={{ padding: "16px" }}>Няма имоти, които да отговарят на търсенето.</p>
+              <p className="muted" style={{ padding: "16px" }}>
+                Няма имоти, които да отговарят на търсенето.
+              </p>
             ) : (
               <table className="index props-table">
                 <thead>
@@ -95,12 +134,28 @@ export function PropertiesList(props: {
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img src={p.cover} alt="" loading="lazy" />
                               ) : (
-                                <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2" /><path d="m3.5 14 4-4 3 3 2-2 4 4" /></svg>
+                                <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                                  <rect x="3" y="4" width="14" height="12" rx="2" />
+                                  <path d="m3.5 14 4-4 3 3 2-2 4 4" />
+                                </svg>
                               )}
                             </span>
-                            <a href={`/app?p=${p.id}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); props.onOpen(p.id); }}>
-                              {titleOf(d as Record<string, string>)}
-                            </a>
+                            <span className="prop-name">
+                              <a
+                                href={`/app?p=${p.id}`}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  props.onOpen(p.id);
+                                }}
+                              >
+                                {nameOf(d as Record<string, string>)}
+                              </a>
+                              {typeof d.address === "string" && d.address.trim() && <span className="prop-sub">{titleOf(d as Record<string, string>)}</span>}
+                            </span>
+                            {typeof d.status === "string" && d.status !== "active" && d.status in STATUS_LABEL && (
+                              <span className={`status-chip st-${d.status}`}>{STATUS_LABEL[d.status as PropertyStatus]}</span>
+                            )}
                           </span>
                         </td>
                         <td className="num-cell">{typeof d.priceEur === "number" ? formatPrice(d.priceEur) : "–"}</td>
@@ -119,7 +174,9 @@ export function PropertiesList(props: {
                         )}
                         <td>
                           {p.videos > 0 ? (
-                            <span className="badge-tone ok">{p.videos} {p.videos === 1 ? "видео" : "видеа"}</span>
+                            <span className="badge-tone ok">
+                              {p.videos} {p.videos === 1 ? "видео" : "видеа"}
+                            </span>
                           ) : p.photosRemovedAt && !p.photoCount ? (
                             <span className="badge-tone warn">Без снимки</span>
                           ) : (
@@ -141,7 +198,9 @@ export function PropertiesList(props: {
 }
 
 const Plus = () => (
-  <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11" /></svg>
+  <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <path d="M10 4.5v11M4.5 10h11" />
+  </svg>
 );
 
 /** Нов имот: from a listing link (details and photos filled in), or by hand. */
@@ -222,7 +281,9 @@ export function NewProperty(props: {
   return (
     <>
       <PageHeader title="Нов имот" sub="Качете снимките и въведете данните, или поставете линк към обява в alo.bg и ги попълваме вместо Вас.">
-        <button type="button" onClick={props.onCancel} disabled={!!busy}>Отказ</button>
+        <button type="button" onClick={props.onCancel} disabled={!!busy}>
+          Отказ
+        </button>
       </PageHeader>
       <div className="layout single">
         <div>
@@ -232,7 +293,11 @@ export function NewProperty(props: {
                 <span>Клиент</span>
                 <select value={client} onChange={(e) => setClient(e.target.value)} disabled={!!busy}>
                   <option value="">Без клиент</option>
-                  {props.agencies.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                  {props.agencies.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
                 </select>
               </label>
               <p className="field-hint">Видеата на имота излизат с марката на този клиент.</p>
@@ -257,14 +322,24 @@ export function NewProperty(props: {
             </form>
             {busy && (
               <div className="stack" style={{ marginTop: 12 }}>
-                <div className="progress"><div /></div>
+                <div className="progress">
+                  <div />
+                </div>
                 <p className="muted">{busy}</p>
               </div>
             )}
-            {error && <div className="banner crit" style={{ marginTop: 12 }}>{error}</div>}
+            {error && (
+              <div className="banner crit" style={{ marginTop: 12 }}>
+                {error}
+              </div>
+            )}
             <p className="field-hint">Засега внасяме от alo.bg. За други сайтове качете снимките сами.</p>
-            <div className="or"><span>или</span></div>
-            <button type="button" onClick={byHand} disabled={!!busy} style={{ width: "100%" }}>Качи снимките и въведи данните</button>
+            <div className="or">
+              <span>или</span>
+            </div>
+            <button type="button" onClick={byHand} disabled={!!busy} style={{ width: "100%" }}>
+              Качи снимките и въведи данните
+            </button>
           </section>
         </div>
       </div>

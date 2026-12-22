@@ -27,6 +27,8 @@ export function CarouselCard(props: {
   brand: AgencyState;
   counted: boolean;
   tag: boolean;
+  /** A line for the property's history when slides are downloaded or shared. */
+  onMade?: (text: string) => void;
 }) {
   const { form, brand } = props;
   const urls = props.photos.map((p) => p.url).filter((u): u is string => !!u).slice(0, MAX_SLIDES - 1);
@@ -141,12 +143,18 @@ export function CarouselCard(props: {
       setBusy(false);
     }
   };
-  const share = () => run(async () => navigator.share({ files: await files() }));
+  const share = () =>
+    run(async () => {
+      const fs = await files();
+      await navigator.share({ files: fs });
+      props.onMade?.(`${fs.length} слайда, споделени`);
+    });
   const downloadAll = () =>
     run(async () => {
       const fs = await files();
       const z = zip(await Promise.all(fs.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) }))));
       save(z, `karusel-${base}.zip`);
+      props.onMade?.(`${fs.length} слайда, изтеглени`);
     });
   const downloadOne = (i: number) =>
     run(async () => {

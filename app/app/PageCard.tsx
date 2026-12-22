@@ -54,7 +54,20 @@ export function LeadItem({ l, showProperty, onOpen }: { l: LeadView; showPropert
  * The property's public page: publish or hide it, the link and QR code to share, a 3D tour, what shows, and
  * the viewing requests that came from it.
  */
-export function PageCard({ id, api, hasPhotos, hasVideo }: { id: string; api: Api; hasPhotos: boolean; hasVideo: boolean }) {
+export function PageCard({
+  id,
+  api,
+  hasPhotos,
+  hasVideo,
+  onEvent,
+}: {
+  id: string;
+  api: Api;
+  hasPhotos: boolean;
+  hasVideo: boolean;
+  /** A line for the property's history when the page is published or hidden. */
+  onEvent?: (text: string) => void;
+}) {
   const [page, setPage] = useState<PageState | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [leads, setLeads] = useState<LeadView[]>([]);
@@ -97,6 +110,7 @@ export function PageCard({ id, api, hasPhotos, hasVideo }: { id: string; api: Ap
       const res = await api(`/api/properties/${id}/page`, putJson(patch));
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Грешка");
+      if (patch.on !== undefined && patch.on !== page?.on) onEvent?.(patch.on ? "публикувана" : "скрита");
       setPage(data.page);
       setUrl(data.url);
       setTour(data.page.settings.tourUrl);

@@ -27,6 +27,8 @@ export const emptyProperty = {
   floor: "",
   construction: "",
   description: "",
+  /** Street address for the agency's own use: shown only in the app, never sent to the AI or put on anything public. */
+  address: "",
 };
 export type PropertyForm = typeof emptyProperty;
 
@@ -48,6 +50,19 @@ export function fromForm(f: PropertyForm) {
     return s.trim() && Number.isFinite(n) ? n : null;
   };
   return { ...f, priceEur: num(f.priceEur), sizeM2: num(f.sizeM2) };
+}
+
+/** The name a property goes by in the app: its address when there is one, else its title. */
+export function nameOf(f: { address?: string; title?: string; rooms?: string; type?: string; neighbourhood?: string; city?: string }): string {
+  return f.address?.trim() || titleOf(f);
+}
+
+export type PropertyStatus = "active" | "reduced" | "reserved" | "sold" | "rented";
+export const STATUS_LABEL: Record<PropertyStatus, string> = { active: "В продажба", reduced: "Намалена цена", reserved: "Резервиран", sold: "Продаден", rented: "Отдаден" };
+export interface LogEntry {
+  at: string;
+  kind: "status" | "banner" | "carousel" | "text" | "page";
+  text: string;
 }
 
 export function titleOf(f: { title?: string; rooms?: string; type?: string; neighbourhood?: string; city?: string }): string {

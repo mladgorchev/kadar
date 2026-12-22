@@ -18,7 +18,11 @@
 .pp-head { margin: 18px 0 8px; }
 .pp-head h1 { font-family: var(--pp-head); font-weight: var(--pp-head-weight); font-size: clamp(26px, 5vw, 40px); line-height: 1.12; margin: 0; }
 .pp-place { color: var(--pp-soft); font-size: 17px; margin: 6px 0 0; }
-.pp-price { display: inline-block; margin: 14px 0 0; background: var(--pp-accent); color: #fff; font-family: var(--pp-head); font-weight: var(--pp-head-weight); font-size: 28px; padding: 6px 18px; border-radius: 999px; }
+.pp-price-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin: 14px 0 0; }
+.pp-old { color: var(--pp-soft); font-size: 20px; font-weight: 600; }
+.pp-status { display: inline-block; margin: 16px 0 -4px; padding: 6px 14px; border-radius: 999px; color: #fff; font-weight: 700; font-size: 15px; letter-spacing: .02em; }
+.pp-reduced { background: #f07a32; } .pp-reserved { background: #c98a12; } .pp-sold { background: #d4372c; } .pp-rented { background: #2563c9; }
+.pp-price { display: inline-block; margin: 0; background: var(--pp-accent); color: #fff; font-family: var(--pp-head); font-weight: var(--pp-head-weight); font-size: 28px; padding: 6px 18px; border-radius: 999px; }
 .pp-facts { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 14px 0 0; }
 .pp-facts li { background: #fff; border: 1px solid var(--pp-line); border-radius: 999px; padding: 6px 14px; font-weight: 550; font-size: 15px; }
 

@@ -1,3 +1,4 @@
+import { statusWord } from "@/lib/banner";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -54,6 +55,11 @@ export default async function PropertyPublicPage({ params }: Props) {
   const title = propertyTitle(d);
   const place = placeLine(d);
   const price = page.settings.showPrice ? formatPrice(d.priceEur) : "";
+  // The property's status: a label on the photos; a cut price shows the old one; sold or let asks for similar ones.
+  const status = d.status ?? "active";
+  const label = status === "active" ? "" : statusWord(status, d.type).toLowerCase().replace(/^./, (c) => c.toUpperCase());
+  const oldPrice = status === "reduced" && page.settings.showPrice && d.oldPrice ? formatPrice(d.oldPrice) : "";
+  const closed = status === "sold" || status === "rented";
   const facts = [formatSize(d.sizeM2), d.rooms.trim(), d.floor.trim() ? `етаж ${d.floor.trim()}` : "", d.construction.trim()].filter(Boolean);
   const tour = page.settings.tourUrl;
   const embed = tour ? tourEmbed(tour) : null;
@@ -88,6 +94,7 @@ export default async function PropertyPublicPage({ params }: Props) {
       </header>
 
       <main className="pp-wrap">
+        {label && <p className={`pp-status pp-${status}`}>{label}</p>}
         {page.photos.length > 0 && (
           <section className="pp-gallery" aria-label="Снимки">
             {page.photos.map((_, i) => (
@@ -101,7 +108,12 @@ export default async function PropertyPublicPage({ params }: Props) {
         <section className="pp-head">
           <h1>{title}</h1>
           {place && <p className="pp-place">{place}</p>}
-          {price && <p className="pp-price">{price}</p>}
+          {price && (
+            <p className="pp-price-row">
+              <span className="pp-price">{price}</span>
+              {oldPrice && <s className="pp-old">{oldPrice}</s>}
+            </p>
+          )}
           {facts.length > 0 && (
             <ul className="pp-facts">
               {facts.map((x) => (
@@ -144,8 +156,12 @@ export default async function PropertyPublicPage({ params }: Props) {
 
           <aside className="pp-side" id="ogled">
             <section className="pp-card pp-lead">
-              <h2>Заявете оглед</h2>
-              <p className="pp-muted">Оставете телефон и {a?.name ? `„${a.name}“` : "агенцията"} ще Ви се обади.</p>
+              <h2>{closed ? "Търсите подобен имот?" : "Заявете оглед"}</h2>
+              <p className="pp-muted">
+                {closed
+                  ? `Този имот вече е ${status === "sold" ? "продаден" : "отдаден"}. Оставете телефон и ${a?.name ? `„${a.name}“` : "агенцията"} ще Ви предложи подобни.`
+                  : `Оставете телефон и ${a?.name ? `„${a.name}“` : "агенцията"} ще Ви се обади.`}
+              </p>
               <LeadForm code={code} agency={a?.name ?? ""} />
             </section>
             {(phone || a?.name) && (
@@ -176,7 +192,7 @@ export default async function PropertyPublicPage({ params }: Props) {
           </a>
         )}
         <a className="pp-btn" href="#ogled">
-          Заявете оглед
+          {closed ? "Подобни имоти" : "Заявете оглед"}
         </a>
       </nav>
     </div>

@@ -5,6 +5,8 @@ import { PageHeader } from "@/components/AdminShell";
 import { BannerCard } from "./BannerCard";
 import { CarouselCard } from "./CarouselCard";
 import { PageCard } from "./PageCard";
+import { History, StatusBar, TABS, type Tab } from "./PropertyLife";
+import type { BannerKind } from "@/lib/banner";
 import { VideoPreview } from "./controls";
 import { BRAND_FONTS } from "@/lib/fonts";
 import { formatPrice } from "@/lib/format";
@@ -23,7 +25,7 @@ import {
   prepareImage,
   putJson,
   statusText,
-  titleOf,
+  nameOf,
   toForm,
   TYPES,
   uploadPhotos,
@@ -39,7 +41,23 @@ import {
   limitText,
   usageLine,
   type PlanUsage,
+  type LogEntry,
+  type PropertyStatus,
 } from "./shared";
+
+/** The banner that goes with each status, chosen first on the Банери tab. */
+const BANNER_FOR: Record<PropertyStatus, BannerKind> = { active: "new", reduced: "reduced", reserved: "reserved", sold: "sold", rented: "rented" };
+const STATUSES = Object.keys(BANNER_FOR) as PropertyStatus[];
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function lifeOf(d: any): { status: PropertyStatus; oldPrice: number | null; log: LogEntry[] } {
+  return { status: STATUSES.includes(d?.status) ? d.status : "active", oldPrice: typeof d?.oldPrice === "number" ? d.oldPrice : null, log: Array.isArray(d?.log) ? d.log : [] };
+}
+
+function tabFromUrl(): Tab {
+  const t = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("t");
+  return TABS.some((x) => x.key === t) ? (t as Tab) : "details";
+}
 import { askToNotify, propertyLabel, watchJob } from "./JobWatcher";
 
 interface Photo {
@@ -103,6 +121,49 @@ export function PropertyPage(props: {
   const fileInput = useRef<HTMLInputElement>(null);
   const skipSave = useRef(true);
   const alive = useRef(true);
+  const [tab, setTab] = useState<Tab>(tabFromUrl);
+  // Status, the price before a cut, and the history: kept by the server, changed only through their own requests.
+  const [life, setLife] = useState(lifeOf({}));
+
+  /** Open a tab, keeping it in the address so a reload or the back button stays there. */
+  const go = (t: Tab) => {
+    setTab(t);
+    const u = new URL(window.location.href);
+    if (t === "details") u.searchParams.delete("t");
+    else u.searchParams.set("t", t);
+    window.history.replaceState(window.history.state, "", u);
+    window.scrollTo({ top: 0 });
+  };
+
+  /** The server's copy of the property after a status change or an event: its life, and the price a cut set. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const took = (p: any) => {
+    setLife(lifeOf(p.data));
+    const c = opened.get(id);
+    if (c) c.property.data = { ...c.property.data, status: p.data.status, oldPrice: p.data.oldPrice, log: p.data.log, priceEur: p.data.priceEur };
+  };
+
+  const changeStatus = async (status: PropertyStatus, price?: number): Promise<string | null> => {
+    try {
+      const res = await api(`/api/properties/${id}`, putJson({ status: { status, price } }));
+      const j = await res.json();
+      if (!res.ok) return j.error || "Не беше запазено.";
+      took(j.property);
+      if (status === "reduced" && typeof j.property.data.priceEur === "number") setForm((f) => ({ ...f, priceEur: String(j.property.data.priceEur) }));
+      props.onChanged();
+      return null;
+    } catch (e) {
+      return e instanceof Error ? e.message : "Не беше запазено.";
+    }
+  };
+
+  /** A line in the history: a banner or carousel downloaded, a text copied, the page published or hidden. */
+  const logEvent = (kind: LogEntry["kind"], text: string) => {
+    api(`/api/properties/${id}`, putJson({ event: { kind, text } }))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => j?.property && took(j.property))
+      .catch(() => {});
+  };
 
   /** Load the property. With `onlyFiles`, refresh just its photos and videos, so edits in progress are kept. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -111,6 +172,7 @@ export function PropertyPage(props: {
     setPhotos(j.photos);
     setVideos(j.videos);
     const place = { city: p.data.city ?? "", neighbourhood: p.data.neighbourhood ?? "" };
+    setLife(lifeOf(p.data));
     if (onlyFiles) return setLoaded((l) => (l ? { ...l, agencyId: p.agencyId, photosRemovedAt: p.photosRemovedAt, place } : l));
     skipSave.current = true;
     setForm(toForm(p.data));
@@ -120,17 +182,20 @@ export function PropertyPage(props: {
     setLoaded({ agencyId: p.agencyId, place, sourceUrl: p.sourceUrl, photosRemovedAt: p.photosRemovedAt, createdAt: p.createdAt });
   }, []);
 
-  const load = useCallback(async (onlyFiles = false) => {
-    try {
-      const res = await api(`/api/properties/${id}`);
-      const j = await res.json();
-      if (!res.ok) return setLoadError(j.error || "Имотът не се зареди.");
-      opened.set(id, j);
-      if (alive.current) show(j, onlyFiles);
-    } catch (e) {
-      setLoadError(e instanceof Error ? e.message : String(e));
-    }
-  }, [api, id, show]);
+  const load = useCallback(
+    async (onlyFiles = false) => {
+      try {
+        const res = await api(`/api/properties/${id}`);
+        const j = await res.json();
+        if (!res.ok) return setLoadError(j.error || "Имотът не се зареди.");
+        opened.set(id, j);
+        if (alive.current) show(j, onlyFiles);
+      } catch (e) {
+        setLoadError(e instanceof Error ? e.message : String(e));
+      }
+    },
+    [api, id, show],
+  );
 
   useEffect(() => {
     alive.current = true;
@@ -221,7 +286,13 @@ export function PropertyPage(props: {
     }
     try {
       setPhotoBusy(`Качваме… 0 от ${blobs.length}`);
-      await uploadPhotos(api, id, blobs, photos.map((p) => p.name), (n) => setPhotoBusy(`Качваме… ${n} от ${blobs.length}`));
+      await uploadPhotos(
+        api,
+        id,
+        blobs,
+        photos.map((p) => p.name),
+        (n) => setPhotoBusy(`Качваме… ${n} от ${blobs.length}`),
+      );
       if (list.length > room) setPhotoError(`Най-много ${MAX_PROPERTY_PHOTOS} снимки: добавени са първите ${room}.`);
     } catch (e) {
       setPhotoError(e instanceof Error ? e.message : String(e));
@@ -289,7 +360,8 @@ export function PropertyPage(props: {
     setError("");
     if (!photos.length) return setError("Добавете поне една снимка.");
     if (!script.trim()) return setError("Генерирайте или напишете текст за гласа.");
-    if (photos.length > MAX_VIDEO_PHOTOS) return setError(`Видеото използва до ${MAX_VIDEO_PHOTOS} снимки. Махнете някои или ги подредете: първите ${MAX_VIDEO_PHOTOS} влизат във видеото.`);
+    if (photos.length > MAX_VIDEO_PHOTOS)
+      return setError(`Видеото използва до ${MAX_VIDEO_PHOTOS} снимки. Махнете някои или ги подредете: първите ${MAX_VIDEO_PHOTOS} влизат във видеото.`);
     const logo = brand.logoDataUrl ? dataUrlToBlob(brand.logoDataUrl) : null;
     askToNotify();
     setJob({ id: "", status: "uploading", warnings: [], videoUrl: null });
@@ -298,7 +370,10 @@ export function PropertyPage(props: {
       // The video is made from the saved details: save the latest edits first.
       const saved = await api(`/api/properties/${id}`, putJson({ data: { ...fromForm(form), script, lang, voice } }));
       if (!saved.ok) throw new Error((await saved.json()).error || "данните не бяха запазени");
-      const res = await api("/api/jobs", json({ propertyId: id, data: { agency: agencyPayload(brand), script, lang, voice }, logo: logo ? { type: logo.type, size: logo.size } : null }));
+      const res = await api(
+        "/api/jobs",
+        json({ propertyId: id, data: { agency: agencyPayload(brand), script, lang, voice }, logo: logo ? { type: logo.type, size: logo.size } : null }),
+      );
       const created = await res.json();
       if (!res.ok) {
         if (res.status === 402) props.onChanged(); // the usage shown was out of date
@@ -341,13 +416,14 @@ export function PropertyPage(props: {
       await navigator.clipboard.writeText(caption);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+      logEvent("text", textKind === "portal" ? "обява за сайт, копирана" : "пост за социалните мрежи, копиран");
     } catch {
       setCaptionNote("Копирането не успя: маркирайте текста и го копирайте ръчно.");
     }
   };
 
   const deleteProperty = async () => {
-    if (!confirm(`Да изтрием ли „${titleOf(form)}“ и снимките му? Видеата остават в „Видеа“.`)) return;
+    if (!confirm(`Да изтрием ли „${nameOf(form)}“ и снимките му? Видеата остават в „Видеа“.`)) return;
     const res = await api(`/api/properties/${id}`, { method: "DELETE" });
     if (res.ok) {
       opened.delete(id);
@@ -359,14 +435,27 @@ export function PropertyPage(props: {
   if (loadError) {
     return (
       <>
-        <PageHeader title="Имот"><button type="button" onClick={props.onBack}>Към имотите</button></PageHeader>
-        <div className="layout single"><div><div className="banner crit">{loadError}</div></div></div>
+        <PageHeader title="Имот">
+          <button type="button" onClick={props.onBack}>
+            Към имотите
+          </button>
+        </PageHeader>
+        <div className="layout single">
+          <div>
+            <div className="banner crit">{loadError}</div>
+          </div>
+        </div>
       </>
     );
   }
-  if (!loaded) return <p className="muted" style={{ maxWidth: 1040, margin: "0 auto" }}>Зареждаме имота…</p>;
+  if (!loaded)
+    return (
+      <p className="muted" style={{ maxWidth: 1040, margin: "0 auto" }}>
+        Зареждаме имота…
+      </p>
+    );
 
-  const client = loaded.agencyId ? props.agencies?.find((a) => a.id === loaded.agencyId) ?? null : null;
+  const client = loaded.agencyId ? (props.agencies?.find((a) => a.id === loaded.agencyId) ?? null) : null;
   const doneVideos = videos.filter((v) => v.status === "done");
   // A property with a video already counts toward the plan; more videos of it are always free.
   const counted = videos.some((v) => v.status !== "error");
@@ -376,378 +465,654 @@ export function PropertyPage(props: {
   const lockQuarter = counted && !!loaded.place.neighbourhood.trim();
   const lockNote = "Не се сменя, след като имотът има видео. За друг имот създайте нов имот.";
 
-  const facts = [form.priceEur ? formatPrice(Number(form.priceEur.replace(/\s/g, "").replace(",", "."))) : "", form.sizeM2 ? `${form.sizeM2} м²` : "", place].filter(Boolean).join(" · ");
+  const facts = [form.priceEur ? formatPrice(Number(form.priceEur.replace(/\s/g, "").replace(",", "."))) : "", form.sizeM2 ? `${form.sizeM2} м²` : "", place]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <>
       <div className="topbar">
         <button type="button" className="icon-round" onClick={props.onBack} aria-label="Назад към имотите" title="Назад">
-          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4.5 6.5 10l5.5 5.5" /></svg>
+          <svg
+            viewBox="0 0 20 20"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 4.5 6.5 10l5.5 5.5" />
+          </svg>
         </button>
         <nav className="crumbs" aria-label="Път">
-          <a href="/app" onClick={(e) => { e.preventDefault(); props.onBack(); }}>
-            <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 9 10 3.5 16.5 9M5 8v8h10V8M8.5 16v-4h3v4" /></svg>
+          <a
+            href="/app"
+            onClick={(e) => {
+              e.preventDefault();
+              props.onBack();
+            }}
+          >
+            <svg
+              viewBox="0 0 20 20"
+              width="17"
+              height="17"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3.5 9 10 3.5 16.5 9M5 8v8h10V8M8.5 16v-4h3v4" />
+            </svg>
             Имоти
           </a>
           <span className="crumb-sep">/</span>
-          <span className="crumb-here">{titleOf(form)}</span>
+          <span className="crumb-here">{nameOf(form)}</span>
         </nav>
         <div className="topbar-actions">
           {saveNote && <span className={/Запаз(ено|ваме)/.test(saveNote) ? "muted save-note" : "err"}>{saveNote}</span>}
-          {loaded.sourceUrl && <a className="btn hide-narrow" href={loaded.sourceUrl} target="_blank" rel="noopener noreferrer">Обявата ↗</a>}
-          <button type="button" className="cta" onClick={makeVideo} disabled={rendering}>{rendering ? "Създаваме…" : "Ново видео"}</button>
+          {loaded.sourceUrl && (
+            <a className="btn hide-narrow" href={loaded.sourceUrl} target="_blank" rel="noopener noreferrer">
+              Обявата ↗
+            </a>
+          )}
+          <button
+            type="button"
+            className="cta"
+            onClick={() => {
+              go("video");
+              makeVideo();
+            }}
+            disabled={rendering}
+          >
+            {rendering ? "Създаваме…" : "Ново видео"}
+          </button>
         </div>
       </div>
 
-      <div className="layout">
-        <div>
-          {props.notes.length > 0 && (
+      {props.notes.length > 0 && (
+        <div className="layout single">
+          <div>
             <div className="banner ok">
               <div className="stack" style={{ gap: 4 }}>
-                {props.notes.map((n) => <span key={n}>{n}</span>)}
+                {props.notes.map((n) => (
+                  <span key={n}>{n}</span>
+                ))}
               </div>
             </div>
-          )}
-
-          <section
-            className={`photo-strip${over ? " over" : ""}`}
-            aria-label="Снимки"
-            onDragOver={(e) => {
-              if (e.dataTransfer.types.includes("Files")) {
-                e.preventDefault();
-                setOver(true);
-              }
-            }}
-            onDragLeave={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false);
-            }}
-            onDrop={(e) => {
-              if (!e.dataTransfer.files.length) return;
-              e.preventDefault();
-              setOver(false);
-              addFiles(e.dataTransfer.files);
-            }}
-          >
-            {loaded.photosRemovedAt && photos.length === 0 && (
-              <div className="banner warn" style={{ marginBottom: 10 }}>
-                Снимките бяха изтрити автоматично на {new Date(loaded.photosRemovedAt).toLocaleDateString("bg-BG")}, 90 дни след последната промяна. Добавете ги отново за ново видео.
-              </div>
-            )}
-            <div className="thumbs">
-              {photos.map((p, i) => (
-                <div
-                  key={p.name}
-                  className={`thumb${dragName === p.name ? " dragging" : ""}${i >= MAX_VIDEO_PHOTOS ? " extra" : ""}`}
-                  draggable
-                  onDragStart={() => setDragName(p.name)}
-                  onDragEnd={() => setDragName(null)}
-                  onDragOver={(e) => dragName && e.preventDefault()}
-                  onDrop={(e) => {
-                    if (!dragName) return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    dropOn(p.name);
-                  }}
-                >
-                  {p.url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.url} alt={`Снимка ${i + 1}`} draggable={false} />
-                  ) : (
-                    <div className="thumb-missing">Липсва</div>
-                  )}
-                  {i === 0 && <span className="badge">Корица</span>}
-                  <span className="num">{i + 1}</span>
-                  <div className="tools">
-                    <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Наляво">←</button>
-                    {i > 0 && <button type="button" onClick={() => makeCover(i)} title="Направи корица" aria-label="Направи корица">★</button>}
-                    <button type="button" onClick={() => move(i, 1)} disabled={i === photos.length - 1} aria-label="Надясно">→</button>
-                    <button type="button" onClick={() => removePhoto(i)} aria-label="Изтрий">✕</button>
-                  </div>
-                </div>
-              ))}
-              {photos.length < MAX_PROPERTY_PHOTOS && (
-                <button type="button" className={`add-tile${photos.length === 0 ? " wide" : ""}`} onClick={() => fileInput.current?.click()} disabled={!!photoBusy} aria-label="Добави снимки">
-                  {photoBusy ? (
-                    <span className="muted">{photoBusy}</span>
-                  ) : (
-                    <>
-                      <svg viewBox="0 0 20 20" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11" /></svg>
-                      {photos.length === 0 && <span>Добавете снимки или ги пуснете тук</span>}
-                    </>
-                  )}
-                </button>
-              )}
-            </div>
-            <input
-              ref={fileInput}
-              type="file"
-              accept="image/*"
-              multiple
-              hidden
-              onChange={(e) => {
-                if (e.target.files) addFiles(e.target.files);
-                e.target.value = "";
-              }}
-            />
-            {photoError && <div className="banner crit" style={{ marginTop: 10 }}>{photoError}</div>}
-            <p className="field-hint">
-              {photos.length} от {MAX_PROPERTY_PHOTOS} снимки. Първата е корица; видеото използва първите {MAX_VIDEO_PHOTOS}. Само реалните снимки, без промени. Пазят се 90 дни след последната промяна.
-            </p>
-          </section>
-
-          <label className="title-field">
-            <span>Заглавие</span>
-            <input value={form.title} onChange={setF("title")} placeholder="напр. Тристаен апартамент до Морската градина" />
-            {facts && <span className="title-facts">{facts}</span>}
-          </label>
-
-          <section className="card" id="property">
-            <div className="card-head">
-              <h2>Данни за имота</h2>
-            </div>
-            <div className="grid">
-              <label>
-                <span>Вид имот</span>
-                <input list="types" value={form.type} onChange={setF("type")} placeholder="тристаен апартамент" />
-                <datalist id="types">{TYPES.map((t) => <option key={t} value={t} />)}</datalist>
-              </label>
-              <label>
-                <span>Цена (EUR)</span>
-                <input value={form.priceEur} onChange={setF("priceEur")} inputMode="decimal" placeholder="168000" />
-              </label>
-              <label>
-                <span>Град</span>
-                <input value={form.city} onChange={setF("city")} placeholder="Бургас" disabled={lockCity} title={lockCity ? lockNote : undefined} />
-              </label>
-              <label>
-                <span>Квартал</span>
-                <input value={form.neighbourhood} onChange={setF("neighbourhood")} placeholder="Лазур" disabled={lockQuarter} title={lockQuarter ? lockNote : undefined} />
-              </label>
-              <label>
-                <span>Площ (м²)</span>
-                <input value={form.sizeM2} onChange={setF("sizeM2")} inputMode="decimal" placeholder="92" />
-              </label>
-              <label>
-                <span>Стаи</span>
-                <input value={form.rooms} onChange={setF("rooms")} placeholder="3-стаен" />
-              </label>
-              <label>
-                <span>Етаж</span>
-                <input value={form.floor} onChange={setF("floor")} placeholder="4 от 8" />
-              </label>
-              <label>
-                <span>Строителство</span>
-                <input list="constr" value={form.construction} onChange={setF("construction")} placeholder="тухла" />
-                <datalist id="constr">{CONSTRUCTION.map((t) => <option key={t} value={t} />)}</datalist>
-              </label>
-              <label className="full">
-                <span>Кратко описание</span>
-                <textarea value={form.description} onChange={setF("description")} rows={3} />
-                <p className="field-hint">Само факти: изложение, тераси, обзавеждане.</p>
-              </label>
-            </div>
-            {(lockCity || lockQuarter) && <p className="field-hint">Градът и кварталът не се сменят, след като имотът има видео. За друг имот създайте нов имот.</p>}
-          </section>
-
-          <section className="card">
-            <div className="card-head">
-              <h2>Текст за гласа</h2>
-              <button type="button" onClick={genScript} disabled={busyScript}>
-                {busyScript ? "Пишем…" : script ? "Нов вариант" : "Генерирай текст"}
-              </button>
-            </div>
-            <div className="row" style={{ marginBottom: 10 }}>
-              <div className="seg" role="group" aria-label="Език">
-                <button type="button" className={lang === "bg" ? "on" : ""} onClick={() => setLang("bg")}>Български</button>
-                <button type="button" className={lang === "en" ? "on" : ""} onClick={() => setLang("en")}>English</button>
-              </div>
-              <div className="seg" role="group" aria-label="Глас">
-                <button type="button" className={voice === "female" ? "on" : ""} onClick={() => setVoice("female")}>Женски глас</button>
-                <button type="button" className={voice === "male" ? "on" : ""} onClick={() => setVoice("male")}>Мъжки глас</button>
-              </div>
-            </div>
-            <textarea value={script} onChange={(e) => setScript(e.target.value)} rows={5} placeholder="Генерирайте текст от данните за имота или напишете свой." aria-label="Текст за гласа" />
-            <div className="row between" style={{ marginTop: 8 }}>
-              <span className={estSec > 30 ? "warn" : "muted"}>
-                {words} думи, видео около {estSec} сек.{estSec > 30 ? " Дълго е: alo.bg приема видео до 30 сек. Съкратете до около 52 думи." : ""}
-              </span>
-              {scriptNote && <span className="muted">{scriptNote}</span>}
-            </div>
-          </section>
-
-          <section className="card flush" id="videos">
-            <div className="card-head" style={{ paddingBottom: 12 }}>
-              <h2>Видеа <span className="muted">{doneVideos.length}</span></h2>
-            </div>
-            {videos.length === 0 ? (
-              <p className="muted" style={{ padding: "0 16px 16px" }}>Още няма видеа за този имот.</p>
-            ) : (
-              <table className="index">
-                <thead>
-                  <tr>
-                    <th>Създадено</th>
-                    <th>Глас</th>
-                    <th>Дължина</th>
-                    <th>Статус</th>
-                    <th><span className="sr-only">Действия</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {videos.map((v) => (
-                    <tr key={v.id}>
-                      <td>{fmtDate(v.createdAt)}</td>
-                      <td className="hide-sm muted">{v.lang === "en" ? "English" : "Български"}, {v.voice === "male" ? "мъжки" : "женски"}</td>
-                      <td className="hide-sm">{v.durationSec ? `${Math.round(v.durationSec)} сек.` : "–"}</td>
-                      <td>
-                        {v.status === "done" ? (
-                          <span className="badge-tone ok dot">Готово</span>
-                        ) : v.status === "error" ? (
-                          <span className="badge-tone crit dot" title={v.error ?? ""}>Неуспешно</span>
-                        ) : (
-                          <span className="badge-tone info dot">Създава се</span>
-                        )}
-                      </td>
-                      <td className="actions">
-                        {v.status === "done" && v.play && (
-                          <div className="row">
-                            <a className="btn" href={v.play} target="_blank" rel="noopener noreferrer">Гледай</a>
-                            <a className="btn primary" href={v.download ?? v.play} title="Вертикално 9:16: Reels, Stories, TikTok">Изтегли 9:16</a>
-                            {v.feed && <a className="btn" href={v.feed} title="4:5 за публикация във Facebook и Instagram">Изтегли 4:5</a>}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
-
-          <PageCard id={id} api={api} hasPhotos={photos.length > 0} hasVideo={doneVideos.length > 0} />
-          <BannerCard form={form} photos={photos} brand={brand} counted={counted} tag={props.usage?.free === true} />
-          <CarouselCard form={form} photos={photos} brand={brand} counted={counted} tag={props.usage?.free === true} />
-
-          <div className="row end">
-            <button type="button" className="critical-soft" onClick={deleteProperty}>Изтрий имота</button>
           </div>
         </div>
+      )}
 
-        <div className="side-col">
-          <section className="card">
-            <div className="card-head">
-              <h2>{props.multi ? "Клиент" : "Марка"}</h2>
-              <button type="button" className="link-btn" onClick={() => props.onOpenBrand(loaded.agencyId)}>{brand.name.trim() ? "Редактирай" : "Добави"}</button>
+      <div className="prop-top">
+        <StatusBar status={life.status} priceEur={form.priceEur} oldPrice={life.oldPrice} onChange={changeStatus} onGo={go} />
+        <nav className="ptabs" role="tablist" aria-label="Части на имота">
+          {TABS.map((t) => (
+            <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={tab === t.key ? "on" : ""} onClick={() => go(t.key)}>
+              {t.label}
+              {t.key === "video" && doneVideos.length > 0 && <span className="tab-count">{doneVideos.length}</span>}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      {tab === "details" && (
+        <div className="layout single">
+          <div>
+            <section
+              className={`photo-strip${over ? " over" : ""}`}
+              aria-label="Снимки"
+              onDragOver={(e) => {
+                if (e.dataTransfer.types.includes("Files")) {
+                  e.preventDefault();
+                  setOver(true);
+                }
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false);
+              }}
+              onDrop={(e) => {
+                if (!e.dataTransfer.files.length) return;
+                e.preventDefault();
+                setOver(false);
+                addFiles(e.dataTransfer.files);
+              }}
+            >
+              {loaded.photosRemovedAt && photos.length === 0 && (
+                <div className="banner warn" style={{ marginBottom: 10 }}>
+                  Снимките бяха изтрити автоматично на {new Date(loaded.photosRemovedAt).toLocaleDateString("bg-BG")}, 90 дни след последната промяна. Добавете
+                  ги отново за ново видео.
+                </div>
+              )}
+              <div className="thumbs">
+                {photos.map((p, i) => (
+                  <div
+                    key={p.name}
+                    className={`thumb${dragName === p.name ? " dragging" : ""}${i >= MAX_VIDEO_PHOTOS ? " extra" : ""}`}
+                    draggable
+                    onDragStart={() => setDragName(p.name)}
+                    onDragEnd={() => setDragName(null)}
+                    onDragOver={(e) => dragName && e.preventDefault()}
+                    onDrop={(e) => {
+                      if (!dragName) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      dropOn(p.name);
+                    }}
+                  >
+                    {p.url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.url} alt={`Снимка ${i + 1}`} draggable={false} />
+                    ) : (
+                      <div className="thumb-missing">Липсва</div>
+                    )}
+                    {i === 0 && <span className="badge">Корица</span>}
+                    <span className="num">{i + 1}</span>
+                    <div className="tools">
+                      <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Наляво">
+                        ←
+                      </button>
+                      {i > 0 && (
+                        <button type="button" onClick={() => makeCover(i)} title="Направи корица" aria-label="Направи корица">
+                          ★
+                        </button>
+                      )}
+                      <button type="button" onClick={() => move(i, 1)} disabled={i === photos.length - 1} aria-label="Надясно">
+                        →
+                      </button>
+                      <button type="button" onClick={() => removePhoto(i)} aria-label="Изтрий">
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {photos.length < MAX_PROPERTY_PHOTOS && (
+                  <button
+                    type="button"
+                    className={`add-tile${photos.length === 0 ? " wide" : ""}`}
+                    onClick={() => fileInput.current?.click()}
+                    disabled={!!photoBusy}
+                    aria-label="Добави снимки"
+                  >
+                    {photoBusy ? (
+                      <span className="muted">{photoBusy}</span>
+                    ) : (
+                      <>
+                        <svg
+                          viewBox="0 0 20 20"
+                          width="22"
+                          height="22"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.6"
+                          strokeLinecap="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M10 4.5v11M4.5 10h11" />
+                        </svg>
+                        {photos.length === 0 && <span>Добавете снимки или ги пуснете тук</span>}
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+              <input
+                ref={fileInput}
+                type="file"
+                accept="image/*"
+                multiple
+                hidden
+                onChange={(e) => {
+                  if (e.target.files) addFiles(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+              {photoError && (
+                <div className="banner crit" style={{ marginTop: 10 }}>
+                  {photoError}
+                </div>
+              )}
+              <p className="field-hint">
+                {photos.length} от {MAX_PROPERTY_PHOTOS} снимки. Първата е корица; видеото използва първите {MAX_VIDEO_PHOTOS}. Само реалните снимки, без
+                промени. Пазят се 90 дни след последната промяна.
+              </p>
+            </section>
+
+            <label className="title-field">
+              <span>Заглавие</span>
+              <input value={form.title} onChange={setF("title")} placeholder="напр. Тристаен апартамент до Морската градина" />
+              {facts && <span className="title-facts">{facts}</span>}
+            </label>
+
+            <section className="card" id="property">
+              <div className="card-head">
+                <h2>Данни за имота</h2>
+              </div>
+              <div className="grid">
+                <label>
+                  <span>Вид имот</span>
+                  <input list="types" value={form.type} onChange={setF("type")} placeholder="тристаен апартамент" />
+                  <datalist id="types">
+                    {TYPES.map((t) => (
+                      <option key={t} value={t} />
+                    ))}
+                  </datalist>
+                </label>
+                <label>
+                  <span>Цена (EUR)</span>
+                  <input value={form.priceEur} onChange={setF("priceEur")} inputMode="decimal" placeholder="168000" />
+                </label>
+                <label>
+                  <span>Град</span>
+                  <input value={form.city} onChange={setF("city")} placeholder="Бургас" disabled={lockCity} title={lockCity ? lockNote : undefined} />
+                </label>
+                <label>
+                  <span>Квартал</span>
+                  <input
+                    value={form.neighbourhood}
+                    onChange={setF("neighbourhood")}
+                    placeholder="Лазур"
+                    disabled={lockQuarter}
+                    title={lockQuarter ? lockNote : undefined}
+                  />
+                </label>
+                <label>
+                  <span>Площ (м²)</span>
+                  <input value={form.sizeM2} onChange={setF("sizeM2")} inputMode="decimal" placeholder="92" />
+                </label>
+                <label>
+                  <span>Стаи</span>
+                  <input value={form.rooms} onChange={setF("rooms")} placeholder="3-стаен" />
+                </label>
+                <label>
+                  <span>Етаж</span>
+                  <input value={form.floor} onChange={setF("floor")} placeholder="4 от 8" />
+                </label>
+                <label>
+                  <span>Строителство</span>
+                  <input list="constr" value={form.construction} onChange={setF("construction")} placeholder="тухла" />
+                  <datalist id="constr">
+                    {CONSTRUCTION.map((t) => (
+                      <option key={t} value={t} />
+                    ))}
+                  </datalist>
+                </label>
+                <label className="full">
+                  <span>Адрес (само за Вас)</span>
+                  <input value={form.address} onChange={setF("address")} placeholder="ул. Шипка 12, вх. Б" autoComplete="off" />
+                  <p className="field-hint">Така имотът се показва в списъка. Не излиза във видеото, банерите, текстовете и страницата на имота.</p>
+                </label>
+                <label className="full">
+                  <span>Кратко описание</span>
+                  <textarea value={form.description} onChange={setF("description")} rows={3} />
+                  <p className="field-hint">Само факти: изложение, тераси, обзавеждане.</p>
+                </label>
+              </div>
+              {(lockCity || lockQuarter) && (
+                <p className="field-hint">Градът и кварталът не се сменят, след като имотът има видео. За друг имот създайте нов имот.</p>
+              )}
+            </section>
+
+            <div className="row end">
+              <button type="button" className="critical-soft" onClick={deleteProperty}>
+                Изтрий имота
+              </button>
             </div>
-            {props.multi && props.agencies && props.agencies.length > 0 && (
-              <select value={loaded.agencyId ?? ""} onChange={(e) => setClient(e.target.value)} aria-label="Клиент" style={{ marginBottom: 10 }}>
-                <option value="">Без клиент (текущата марка)</option>
-                {props.agencies.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-              </select>
-            )}
-            {brand.name.trim() ? (
-              <div className="client-sum">
-                <span className="client-mark" style={{ background: brand.brandColor }}>
-                  {brand.logoDataUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={brand.logoDataUrl} alt="" />
-                  ) : null}
-                </span>
-                <div style={{ minWidth: 0 }}>
-                  <strong>{brand.name}</strong>
-                  <span className="muted">{[brand.phone, BRAND_FONTS[brand.font].label].filter(Boolean).join(" · ")}</span>
+          </div>
+        </div>
+      )}
+
+      {tab === "video" && (
+        <div className="layout">
+          <div>
+            <section className="card">
+              <div className="card-head">
+                <h2>Текст за гласа</h2>
+                <button type="button" onClick={genScript} disabled={busyScript}>
+                  {busyScript ? "Пишем…" : script ? "Нов вариант" : "Генерирай текст"}
+                </button>
+              </div>
+              <div className="row" style={{ marginBottom: 10 }}>
+                <div className="seg" role="group" aria-label="Език">
+                  <button type="button" className={lang === "bg" ? "on" : ""} onClick={() => setLang("bg")}>
+                    Български
+                  </button>
+                  <button type="button" className={lang === "en" ? "on" : ""} onClick={() => setLang("en")}>
+                    English
+                  </button>
+                </div>
+                <div className="seg" role="group" aria-label="Глас">
+                  <button type="button" className={voice === "female" ? "on" : ""} onClick={() => setVoice("female")}>
+                    Женски глас
+                  </button>
+                  <button type="button" className={voice === "male" ? "on" : ""} onClick={() => setVoice("male")}>
+                    Мъжки глас
+                  </button>
                 </div>
               </div>
-            ) : (
-              <p className="muted">Добавете името, телефона и цветовете. Излизат в края на видеото.</p>
-            )}
-            {props.multi && !client && loaded.agencyId === null && props.agencies && props.agencies.length > 0 && (
-              <p className="field-hint" style={{ marginTop: 8 }}>Изберете клиент, за да е видеото с неговата марка.</p>
-            )}
-          </section>
+              <textarea
+                value={script}
+                onChange={(e) => setScript(e.target.value)}
+                rows={5}
+                placeholder="Генерирайте текст от данните за имота или напишете свой."
+                aria-label="Текст за гласа"
+              />
+              <div className="row between" style={{ marginTop: 8 }}>
+                <span className={estSec > 30 ? "warn" : "muted"}>
+                  {words} думи, видео около {estSec} сек.{estSec > 30 ? " Дълго е: alo.bg приема видео до 30 сек. Съкратете до около 52 думи." : ""}
+                </span>
+                {scriptNote && <span className="muted">{scriptNote}</span>}
+              </div>
+            </section>
 
-          <section className="card" id="video">
-            <div className="card-head"><h2>Ново видео</h2><span className="muted">9:16, 1080×1920</span></div>
-            <div className="stack">
-              {props.usage && (counted ? (
-                <p className="field-hint">Още видеа за този имот са безплатни, докато снимките са същите. {usageLine(props.usage)}.</p>
-              ) : blocked ? (
-                <div className="banner warn limit-banner">
-                  <span>{limitText(props.usage)} Още видеа за вече направените имоти са безплатни.</span>
-                  <button type="button" className="primary" onClick={props.onPlan}>Виж плановете</button>
+            <section className="card flush" id="videos">
+              <div className="card-head" style={{ paddingBottom: 12 }}>
+                <h2>
+                  Видеа <span className="muted">{doneVideos.length}</span>
+                </h2>
+              </div>
+              {videos.length === 0 ? (
+                <p className="muted" style={{ padding: "0 16px 16px" }}>
+                  Още няма видеа за този имот.
+                </p>
+              ) : (
+                <table className="index">
+                  <thead>
+                    <tr>
+                      <th>Създадено</th>
+                      <th>Глас</th>
+                      <th>Дължина</th>
+                      <th>Статус</th>
+                      <th>
+                        <span className="sr-only">Действия</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {videos.map((v) => (
+                      <tr key={v.id}>
+                        <td>{fmtDate(v.createdAt)}</td>
+                        <td className="hide-sm muted">
+                          {v.lang === "en" ? "English" : "Български"}, {v.voice === "male" ? "мъжки" : "женски"}
+                        </td>
+                        <td className="hide-sm">{v.durationSec ? `${Math.round(v.durationSec)} сек.` : "–"}</td>
+                        <td>
+                          {v.status === "done" ? (
+                            <span className="badge-tone ok dot">Готово</span>
+                          ) : v.status === "error" ? (
+                            <span className="badge-tone crit dot" title={v.error ?? ""}>
+                              Неуспешно
+                            </span>
+                          ) : (
+                            <span className="badge-tone info dot">Създава се</span>
+                          )}
+                        </td>
+                        <td className="actions">
+                          {v.status === "done" && v.play && (
+                            <div className="row">
+                              <a className="btn" href={v.play} target="_blank" rel="noopener noreferrer">
+                                Гледай
+                              </a>
+                              <a className="btn primary" href={v.download ?? v.play} title="Вертикално 9:16: Reels, Stories, TikTok">
+                                Изтегли 9:16
+                              </a>
+                              {v.feed && (
+                                <a className="btn" href={v.feed} title="4:5 за публикация във Facebook и Instagram">
+                                  Изтегли 4:5
+                                </a>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </section>
+          </div>
+          <div className="side-col">
+            <section className="card">
+              <div className="card-head">
+                <h2>{props.multi ? "Клиент" : "Марка"}</h2>
+                <button type="button" className="link-btn" onClick={() => props.onOpenBrand(loaded.agencyId)}>
+                  {brand.name.trim() ? "Редактирай" : "Добави"}
+                </button>
+              </div>
+              {props.multi && props.agencies && props.agencies.length > 0 && (
+                <select value={loaded.agencyId ?? ""} onChange={(e) => setClient(e.target.value)} aria-label="Клиент" style={{ marginBottom: 10 }}>
+                  <option value="">Без клиент (текущата марка)</option>
+                  {props.agencies.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {brand.name.trim() ? (
+                <div className="client-sum">
+                  <span className="client-mark" style={{ background: brand.brandColor }}>
+                    {brand.logoDataUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={brand.logoDataUrl} alt="" />
+                    ) : null}
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <strong>{brand.name}</strong>
+                    <span className="muted">{[brand.phone, BRAND_FONTS[brand.font].label].filter(Boolean).join(" · ")}</span>
+                  </div>
                 </div>
               ) : (
-                <p className="field-hint">{usageLine(props.usage)}. Още видеа за същия имот са безплатни, докато снимките са същите.</p>
-              ))}
-              {!rendering && job?.status !== "done" && (
-                <VideoPreview api={api} agency={brand} agencyId={loaded.agencyId} propertyId={id} property={fromForm(form)} lang={lang} compact />
+                <p className="muted">Добавете името, телефона и цветовете. Излизат в края на видеото.</p>
               )}
-              {!rendering && job?.status !== "done" && (
-                <p className="muted">
-                  {Math.min(photos.length, MAX_VIDEO_PHOTOS)} снимки, {words ? `около ${estSec} сек.` : "без текст още"}
+              {props.multi && !client && loaded.agencyId === null && props.agencies && props.agencies.length > 0 && (
+                <p className="field-hint" style={{ marginTop: 8 }}>
+                  Изберете клиент, за да е видеото с неговата марка.
                 </p>
               )}
-              <button type="button" className="cta big" onClick={makeVideo} disabled={rendering || blocked}>
-                {rendering ? "Създаваме…" : job?.status === "done" ? "Създай още едно" : "Създай видео"}
-              </button>
-              {error && <div className="banner crit">{error}</div>}
-              {rendering && (
-                <>
-                  <div className="progress"><div /></div>
-                  <p className="muted">{statusText[job!.status]}</p>
-                  <p className="field-hint">Можете да продължите с друг имот: ще Ви кажем, когато видеото е готово.</p>
-                </>
-              )}
-              {job?.status === "error" && <div className="banner crit">Видеото не беше създадено: {job.error}</div>}
-              {job?.status === "done" && job.videoUrl && (
-                <div className="result stack">
-                  <video className="result-video" src={job.videoUrl} controls playsInline />
-                  <p className="ok">Готово: {job.durationSec?.toFixed(0)} сек.</p>
-                  {job.warnings.map((w) => <div key={w} className="banner warn">{w}</div>)}
-                  <a className="btn primary big" href={job.downloadUrl ?? job.videoUrl}>Изтегли 9:16 (Reels, Stories, TikTok)</a>
-                  {job.feedUrl && <a className="btn big" href={job.feedUrl}>Изтегли 4:5 (публикация във Facebook, Instagram)</a>}
-                </div>
-              )}
-            </div>
-          </section>
+            </section>
 
-          {(doneVideos.length > 0 || job?.status === "done") && (
-          <section className="card caption">
-            <div className="card-head">
-              <h2>Текст за публикуване</h2>
-              {caption && <button type="button" className="link-btn" onClick={genCaption} disabled={busyCaption}>{busyCaption ? "Пишем…" : "Нов вариант"}</button>}
-            </div>
-            <div className="seg" role="group" aria-label="За къде" style={{ marginBottom: 8 }}>
-              <button type="button" className={textKind === "social" ? "on" : ""} aria-pressed={textKind === "social"} onClick={() => { setTextKind("social"); setCaptionNote(""); setCopied(false); }}>Социални мрежи</button>
-              <button type="button" className={textKind === "portal" ? "on" : ""} aria-pressed={textKind === "portal"} onClick={() => { setTextKind("portal"); setCaptionNote(""); setCopied(false); }}>Обява за сайт</button>
-            </div>
-            <p className="muted" style={{ marginBottom: 8 }}>{textKind === "social" ? "Facebook, Instagram, TikTok" : "imot.bg, alo.bg и други: заглавие и описание"}</p>
-            {caption ? (
-              <>
-                <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={textKind === "portal" ? 14 : 10} aria-label={textKind === "portal" ? "Текст за обявата" : "Текст за публикуване"} />
-                <button type="button" className="primary" style={{ marginTop: 8, width: "100%" }} onClick={copyCaption}>{copied ? "Копирано" : "Копирай"}</button>
-              </>
-            ) : (
-              <button type="button" onClick={genCaption} disabled={busyCaption} style={{ width: "100%" }}>
-                {busyCaption ? "Пишем…" : textKind === "portal" ? "Генерирай текст за обявата" : "Генерирай текст с хаштагове"}
-              </button>
+            <section className="card" id="video">
+              <div className="card-head">
+                <h2>Ново видео</h2>
+                <span className="muted">9:16, 1080×1920</span>
+              </div>
+              <div className="stack">
+                {props.usage &&
+                  (counted ? (
+                    <p className="field-hint">Още видеа за този имот са безплатни, докато снимките са същите. {usageLine(props.usage)}.</p>
+                  ) : blocked ? (
+                    <div className="banner warn limit-banner">
+                      <span>{limitText(props.usage)} Още видеа за вече направените имоти са безплатни.</span>
+                      <button type="button" className="primary" onClick={props.onPlan}>
+                        Виж плановете
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="field-hint">{usageLine(props.usage)}. Още видеа за същия имот са безплатни, докато снимките са същите.</p>
+                  ))}
+                {!rendering && job?.status !== "done" && (
+                  <VideoPreview api={api} agency={brand} agencyId={loaded.agencyId} propertyId={id} property={fromForm(form)} lang={lang} compact />
+                )}
+                {!rendering && job?.status !== "done" && (
+                  <p className="muted">
+                    {Math.min(photos.length, MAX_VIDEO_PHOTOS)} снимки, {words ? `около ${estSec} сек.` : "без текст още"}
+                  </p>
+                )}
+                <button type="button" className="cta big" onClick={makeVideo} disabled={rendering || blocked}>
+                  {rendering ? "Създаваме…" : job?.status === "done" ? "Създай още едно" : "Създай видео"}
+                </button>
+                {error && <div className="banner crit">{error}</div>}
+                {rendering && (
+                  <>
+                    <div className="progress">
+                      <div />
+                    </div>
+                    <p className="muted">{statusText[job!.status]}</p>
+                    <p className="field-hint">Можете да продължите с друг имот: ще Ви кажем, когато видеото е готово.</p>
+                  </>
+                )}
+                {job?.status === "error" && <div className="banner crit">Видеото не беше създадено: {job.error}</div>}
+                {job?.status === "done" && job.videoUrl && (
+                  <div className="result stack">
+                    <video className="result-video" src={job.videoUrl} controls playsInline />
+                    <p className="ok">Готово: {job.durationSec?.toFixed(0)} сек.</p>
+                    {job.warnings.map((w) => (
+                      <div key={w} className="banner warn">
+                        {w}
+                      </div>
+                    ))}
+                    <a className="btn primary big" href={job.downloadUrl ?? job.videoUrl}>
+                      Изтегли 9:16 (Reels, Stories, TikTok)
+                    </a>
+                    {job.feedUrl && (
+                      <a className="btn big" href={job.feedUrl}>
+                        Изтегли 4:5 (публикация във Facebook, Instagram)
+                      </a>
+                    )}
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {doneVideos.length > 0 && (
+              <details className="card howto">
+                <summary>Как да го добавите към обявата</summary>
+                <ol>
+                  <li>
+                    <strong>alo.bg:</strong> редактирайте обявата и качете файла като видео (до 30 сек.), или го качете в YouTube и поставете линка – показва се
+                    в галерията със снимки.
+                  </li>
+                  <li>
+                    <strong>imot.bg:</strong> добавете видеото към обявата. imot.bg избира най-добрите обяви с видео и ги публикува в своите Facebook, TikTok,
+                    Instagram и YouTube.
+                  </li>
+                  <li>
+                    <strong>Reels / TikTok / Stories:</strong> форматът е вертикален и е готов за качване.
+                  </li>
+                </ol>
+              </details>
             )}
-            {captionNote && <p className="muted" style={{ marginTop: 8 }}>{captionNote}</p>}
-          </section>
-
-          )}
-
-          {doneVideos.length > 0 && (
-            <details className="card howto">
-              <summary>Как да го добавите към обявата</summary>
-              <ol>
-                <li><strong>alo.bg:</strong> редактирайте обявата и качете файла като видео (до 30 сек.), или го качете в YouTube и поставете линка – показва се в галерията със снимки.</li>
-                <li><strong>imot.bg:</strong> добавете видеото към обявата. imot.bg избира най-добрите обяви с видео и ги публикува в своите Facebook, TikTok, Instagram и YouTube.</li>
-                <li><strong>Reels / TikTok / Stories:</strong> форматът е вертикален и е готов за качване.</li>
-              </ol>
-            </details>
-          )}
+          </div>
         </div>
-      </div>
+      )}
+
+      {tab === "texts" && (
+        <div className="layout single">
+          <div>
+            <section className="card caption">
+              <div className="card-head">
+                <h2>Текст за публикуване</h2>
+                {caption && (
+                  <button type="button" className="link-btn" onClick={genCaption} disabled={busyCaption}>
+                    {busyCaption ? "Пишем…" : "Нов вариант"}
+                  </button>
+                )}
+              </div>
+              <div className="seg" role="group" aria-label="За къде" style={{ marginBottom: 8 }}>
+                <button
+                  type="button"
+                  className={textKind === "social" ? "on" : ""}
+                  aria-pressed={textKind === "social"}
+                  onClick={() => {
+                    setTextKind("social");
+                    setCaptionNote("");
+                    setCopied(false);
+                  }}
+                >
+                  Социални мрежи
+                </button>
+                <button
+                  type="button"
+                  className={textKind === "portal" ? "on" : ""}
+                  aria-pressed={textKind === "portal"}
+                  onClick={() => {
+                    setTextKind("portal");
+                    setCaptionNote("");
+                    setCopied(false);
+                  }}
+                >
+                  Обява за сайт
+                </button>
+              </div>
+              <p className="muted" style={{ marginBottom: 8 }}>
+                {textKind === "social" ? "Facebook, Instagram, TikTok" : "imot.bg, alo.bg и други: заглавие и описание"}
+              </p>
+              {caption ? (
+                <>
+                  <textarea
+                    value={caption}
+                    onChange={(e) => setCaption(e.target.value)}
+                    rows={textKind === "portal" ? 14 : 10}
+                    aria-label={textKind === "portal" ? "Текст за обявата" : "Текст за публикуване"}
+                  />
+                  <button type="button" className="primary" style={{ marginTop: 8, width: "100%" }} onClick={copyCaption}>
+                    {copied ? "Копирано" : "Копирай"}
+                  </button>
+                </>
+              ) : (
+                <button type="button" onClick={genCaption} disabled={busyCaption} style={{ width: "100%" }}>
+                  {busyCaption ? "Пишем…" : textKind === "portal" ? "Генерирай текст за обявата" : "Генерирай текст с хаштагове"}
+                </button>
+              )}
+              {captionNote && (
+                <p className="muted" style={{ marginTop: 8 }}>
+                  {captionNote}
+                </p>
+              )}
+            </section>
+          </div>
+        </div>
+      )}
+
+      {tab === "banners" && (
+        <div className="layout single">
+          <div>
+            <BannerCard
+              form={form}
+              photos={photos}
+              brand={brand}
+              counted={counted}
+              tag={props.usage?.free === true}
+              initialKind={BANNER_FOR[life.status]}
+              initialOldPrice={life.oldPrice}
+              onMade={(t) => logEvent("banner", t)}
+            />
+          </div>
+        </div>
+      )}
+      {tab === "carousel" && (
+        <div className="layout single">
+          <div>
+            <CarouselCard
+              form={form}
+              photos={photos}
+              brand={brand}
+              counted={counted}
+              tag={props.usage?.free === true}
+              onMade={(t) => logEvent("carousel", t)}
+            />
+          </div>
+        </div>
+      )}
+      {tab === "page" && (
+        <div className="layout single">
+          <div>
+            <PageCard id={id} api={api} hasPhotos={photos.length > 0} hasVideo={doneVideos.length > 0} onEvent={(t) => logEvent("page", t)} />
+          </div>
+        </div>
+      )}
+      {tab === "history" && (
+        <div className="layout single">
+          <div>
+            <History log={life.log} videos={videos} createdAt={loaded.createdAt ?? null} />
+          </div>
+        </div>
+      )}
     </>
   );
 }

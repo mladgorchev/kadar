@@ -70,15 +70,20 @@ export function BannerCard(props: {
   counted: boolean;
   /** Free plan: the banner carries the "Създадено с …" line, like free videos. */
   tag: boolean;
+  /** The banner that goes with the property's status, and the price before its last cut. */
+  initialKind?: BannerKind;
+  initialOldPrice?: number | null;
+  /** A line for the property's history when a banner is downloaded. */
+  onMade?: (text: string) => void;
 }) {
   const { form, brand } = props;
-  const [kind, setKind] = useState<BannerKind>("new");
+  const [kind, setKind] = useState<BannerKind>(props.initialKind ?? "new");
   const [day, setDay] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [layout, setLayout] = useState<BannerLayout>("photo");
   const [format, setFormat] = useState<BannerFormat>("post");
-  const [oldPrice, setOldPrice] = useState("");
+  const [oldPrice, setOldPrice] = useState(props.initialOldPrice ? String(props.initialOldPrice) : "");
   const [newPrice, setNewPrice] = useState(form.priceEur);
   const [images, setImages] = useState<{
     photos: HTMLImageElement[];
@@ -198,6 +203,11 @@ export function BannerCard(props: {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
         a.download = bannerFileName(kind, title);
+        props.onMade?.(
+          [BANNER_KINDS.find((k) => k.key === kind)?.label, BANNER_LAYOUTS.find((l) => l.key === layout)?.label.toLowerCase(), BANNER_FORMATS.find((f) => f.key === format)?.label.toLowerCase()]
+            .filter(Boolean)
+            .join(", "),
+        );
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 2000);
       },

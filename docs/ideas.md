@@ -26,7 +26,7 @@ place", not "a video maker". Build in this order:
   only if many agents use it, as its developer access needs an agreement and a paid plan.
 - **Rules:** the agent chooses what shows; no owner names or exact addresses. It's the first step to agent pages.
 
-### 3. The property's life
+### 3. The property's life (built: statuses, history, tabs on the property page)
 - **Statuses:** Нова → Намалена цена → Резервиран → Продаден. Each change makes the matching content: a new
   price makes a new video and the „Намалена цена“ banner.
 - **History:** everything ever made for the property, in one place. This is what a general AI tool can't copy:

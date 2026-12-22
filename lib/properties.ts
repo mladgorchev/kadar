@@ -13,11 +13,29 @@ import { parseLang, parseProperty, parseVoice } from "./validate";
  * Photos are removed 90 days after the property was last edited or used (see /api/cron/cleanup).
  */
 
+/** Where a property is in its life: on sale, cheaper, reserved, sold or let. */
+export type PropertyStatus = "active" | "reduced" | "reserved" | "sold" | "rented";
+export const STATUSES: PropertyStatus[] = ["active", "reduced", "reserved", "sold", "rented"];
+
+/** One line of a property's history, kept on the server (status changes, banners and other things made). */
+export interface LogEntry {
+  at: string;
+  kind: "status" | "banner" | "carousel" | "text" | "page";
+  text: string;
+}
+export const MAX_LOG = 100;
+
 /** Details plus the last voice settings, so the next video starts where the last one left off. */
 export interface PropertyData extends Property {
   script: string;
   lang: Lang;
   voice: VoiceGender;
+  /** The street address, for the agency only: never on the public page, the video, banners or AI texts. */
+  address: string;
+  status: PropertyStatus;
+  /** The price before the last reduction, for „Намалена цена“; null when there was none. */
+  oldPrice: number | null;
+  log: LogEntry[];
 }
 
 export interface PropertyRecord {
@@ -59,7 +77,23 @@ export function parsePropertyData(v: unknown): PropertyData {
     script: typeof o.script === "string" ? o.script.slice(0, 1200) : "",
     lang: parseLang(o.lang),
     voice: parseVoice(o.voice),
+    address: typeof o.address === "string" ? o.address.replace(/\s+/g, " ").trim().slice(0, 160) : "",
+    status: STATUSES.includes(o.status as PropertyStatus) ? (o.status as PropertyStatus) : "active",
+    oldPrice: typeof o.oldPrice === "number" && Number.isFinite(o.oldPrice) && o.oldPrice > 0 ? o.oldPrice : null,
+    log: Array.isArray(o.log) ? (o.log as unknown[]).map(parseLog).filter((e): e is LogEntry => !!e).slice(-MAX_LOG) : [],
   };
+}
+
+const LOG_KINDS: LogEntry["kind"][] = ["status", "banner", "carousel", "text", "page"];
+function parseLog(v: unknown): LogEntry | null {
+  const o = (v ?? {}) as Record<string, unknown>;
+  if (typeof o.at !== "string" || !LOG_KINDS.includes(o.kind as LogEntry["kind"]) || typeof o.text !== "string") return null;
+  return { at: o.at, kind: o.kind as LogEntry["kind"], text: o.text.slice(0, 200) };
+}
+
+/** The property with one more line in its history (the oldest drop off after MAX_LOG). */
+export function withLog(d: PropertyData, kind: LogEntry["kind"], text: string): PropertyData {
+  return { ...d, log: [...d.log, { at: new Date().toISOString(), kind, text: text.slice(0, 200) }].slice(-MAX_LOG) };
 }
 
 export function propertyTitle(p: Property): string {
