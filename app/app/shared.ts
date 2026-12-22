@@ -61,7 +61,7 @@ export type PropertyStatus = "active" | "reduced" | "reserved" | "sold" | "rente
 export const STATUS_LABEL: Record<PropertyStatus, string> = { active: "В продажба", reduced: "Намалена цена", reserved: "Резервиран", sold: "Продаден", rented: "Отдаден" };
 export interface LogEntry {
   at: string;
-  kind: "status" | "banner" | "carousel" | "text" | "page";
+  kind: "status" | "banner" | "carousel" | "text" | "page" | "share";
   text: string;
 }
 

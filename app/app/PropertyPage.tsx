@@ -6,7 +6,7 @@ import { BannerCard } from "./BannerCard";
 import { CarouselCard } from "./CarouselCard";
 import { PageCard } from "./PageCard";
 import { CHANNEL_TABS, ChannelText, History, NEXT, StatusMenu, TABS, VideoGet, type Channel, type Tab } from "./PropertyLife";
-import type { BannerKind } from "@/lib/banner";
+import { bannerFileName, type BannerKind } from "@/lib/banner";
 import { VideoPreview } from "./controls";
 import { BRAND_FONTS } from "@/lib/fonts";
 import { formatPrice } from "@/lib/format";
@@ -131,7 +131,7 @@ export function PropertyPage(props: {
   const [life, setLife] = useState(lifeOf({}));
 
   /** Open a tab, keeping it in the address so a reload or the back button stays there. */
-  // Inside „Реклама“; null until chosen: then the video when there is none yet, else Facebook.
+  // Inside „Публикуване“; null until chosen: then the video when there is none yet, else Facebook.
   const [channelPick, setChannel] = useState<Channel | null>(channelFromUrl);
   // The status just chosen, so the header can offer what to make for it.
   const [next, setNext] = useState<PropertyStatus | null>(null);
@@ -466,6 +466,8 @@ export function PropertyPage(props: {
   const latest = doneVideos.length ? [...doneVideos].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] : null;
   const channel: Channel = channelPick ?? (latest ? "facebook" : "video");
   const canWrite = !!(form.type.trim() || form.title.trim());
+  // File names from the title, in Latin letters: never the address.
+  const fileBase = bannerFileName("new", form.title.trim() || titleOf(form)).replace(/^nova-oferta-?/, "").replace(/\.jpg$/, "") || "imot";
   const facts = [form.priceEur ? formatPrice(Number(form.priceEur.replace(/\s/g, "").replace(",", "."))) : "", form.sizeM2 ? `${form.sizeM2} м²` : "", place]
     .filter(Boolean)
     .join(" · ");
@@ -977,7 +979,7 @@ export function PropertyPage(props: {
             {channel === "facebook" && (
               <div className="stack-l">
                 <ChannelText key="facebook" kind="facebook" value={texts.facebook ?? ""} priceEur={form.priceEur} canWrite={canWrite} onChange={(v) => setText("facebook", v)} write={() => writeText("facebook")} onCopied={() => logEvent("text", "пост за Facebook, копиран")} />
-                <VideoGet video={latest} format="feed" label="Видео за публикация" onMake={() => go("promo", "video")} />
+                <VideoGet channel="facebook" text={texts.facebook ?? ""} fileName={`${fileBase}-4x5.mp4`} onShared={() => logEvent("share", "видео в Facebook")} video={latest} format="feed" label="Видео за публикация" onMake={() => go("promo", "video")} />
                 <BannerCard
                 form={form}
                 photos={photos}
@@ -989,14 +991,14 @@ export function PropertyPage(props: {
                 initialFormat="post"
                 onMade={(t) => logEvent("banner", t)}
               />
-                <CarouselCard form={form} photos={photos} brand={brand} counted={counted} tag={props.usage?.free === true} onMade={(t) => logEvent("carousel", t)} />
+                <CarouselCard shareText={texts.facebook ?? ""} form={form} photos={photos} brand={brand} counted={counted} tag={props.usage?.free === true} onMade={(t) => logEvent("carousel", t)} />
               </div>
             )}
             {channel === "instagram" && (
               <div className="stack-l">
                 <ChannelText key="instagram" kind="instagram" value={texts.instagram ?? ""} priceEur={form.priceEur} canWrite={canWrite} onChange={(v) => setText("instagram", v)} write={() => writeText("instagram")} onCopied={() => logEvent("text", "пост за Instagram, копиран")} />
-                <VideoGet video={latest} format="story" label="Reel" onMake={() => go("promo", "video")} />
-                <CarouselCard form={form} photos={photos} brand={brand} counted={counted} tag={props.usage?.free === true} onMade={(t) => logEvent("carousel", t)} />
+                <VideoGet channel="instagram" text={texts.instagram ?? ""} fileName={`${fileBase}-reel.mp4`} onShared={() => logEvent("share", "видео в Instagram")} video={latest} format="story" label="Reel" onMake={() => go("promo", "video")} />
+                <CarouselCard shareText={texts.instagram ?? ""} form={form} photos={photos} brand={brand} counted={counted} tag={props.usage?.free === true} onMade={(t) => logEvent("carousel", t)} />
                 <BannerCard
                 form={form}
                 photos={photos}
@@ -1013,13 +1015,13 @@ export function PropertyPage(props: {
             {channel === "tiktok" && (
               <div className="stack-l">
                 <ChannelText key="tiktok" kind="tiktok" value={texts.tiktok ?? ""} priceEur={form.priceEur} canWrite={canWrite} onChange={(v) => setText("tiktok", v)} write={() => writeText("tiktok")} onCopied={() => logEvent("text", "текст за TikTok, копиран")} />
-                <VideoGet video={latest} format="story" label="Видео за TikTok" onMake={() => go("promo", "video")} />
+                <VideoGet channel="tiktok" text={texts.tiktok ?? ""} fileName={`${fileBase}-tiktok.mp4`} onShared={() => logEvent("share", "видео в TikTok")} video={latest} format="story" label="Видео за TikTok" onMake={() => go("promo", "video")} />
               </div>
             )}
             {channel === "portals" && (
               <div className="stack-l">
                 <ChannelText key="portal" kind="portal" value={texts.portal ?? ""} priceEur={form.priceEur} canWrite={canWrite} onChange={(v) => setText("portal", v)} write={() => writeText("portal")} onCopied={() => logEvent("text", "обява за сайт, копиран")} />
-                <VideoGet video={latest} format="story" label="Видео към обявата" onMake={() => go("promo", "video")} />
+                <VideoGet channel="portals" text={texts.portal ?? ""} fileName={`${fileBase}-9x16.mp4`} onShared={() => logEvent("share", "видео в сайт за обяви")} video={latest} format="story" label="Видео към обявата" onMake={() => go("promo", "video")} />
                 {doneVideos.length > 0 && (
                   <details className="card howto">
                     <summary>Как да го добавите към обявата</summary>

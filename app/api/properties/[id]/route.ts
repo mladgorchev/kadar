@@ -39,7 +39,7 @@ const STATUS_TEXT: Record<PropertyStatus, string> = {
   sold: "Статус: продаден",
   rented: "Статус: отдаден",
 };
-const LOG_TEXT = { banner: "Банер", carousel: "Карусел", text: "Текст", page: "Страница" } as const;
+const LOG_TEXT = { banner: "Банер", carousel: "Карусел", text: "Текст", page: "Страница", share: "Споделено" } as const;
 
 /**
  * PUT {data?, agencyId?, photos?, status?, event?}: save details, the client, or the photos' order (photos left out

@@ -20,7 +20,7 @@ export const STATUSES: PropertyStatus[] = ["active", "reduced", "reserved", "sol
 /** One line of a property's history, kept on the server (status changes, banners and other things made). */
 export interface LogEntry {
   at: string;
-  kind: "status" | "banner" | "carousel" | "text" | "page";
+  kind: "status" | "banner" | "carousel" | "text" | "page" | "share";
   text: string;
 }
 export const MAX_LOG = 100;
@@ -94,7 +94,7 @@ function parseTexts(v: unknown): PropertyData["texts"] {
   return out;
 }
 
-const LOG_KINDS: LogEntry["kind"][] = ["status", "banner", "carousel", "text", "page"];
+const LOG_KINDS: LogEntry["kind"][] = ["status", "banner", "carousel", "text", "page", "share"];
 function parseLog(v: unknown): LogEntry | null {
   const o = (v ?? {}) as Record<string, unknown>;
   if (typeof o.at !== "string" || !LOG_KINDS.includes(o.kind as LogEntry["kind"]) || typeof o.text !== "string") return null;

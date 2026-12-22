@@ -29,6 +29,8 @@ export function CarouselCard(props: {
   tag: boolean;
   /** A line for the property's history when slides are downloaded or shared. */
   onMade?: (text: string) => void;
+  /** The channel's text, copied before the slides go to the share menu. */
+  shareText?: string;
 }) {
   const { form, brand } = props;
   const urls = props.photos.map((p) => p.url).filter((u): u is string => !!u).slice(0, MAX_SLIDES - 1);
@@ -146,6 +148,7 @@ export function CarouselCard(props: {
   const share = () =>
     run(async () => {
       const fs = await files();
+      if (props.shareText) await navigator.clipboard.writeText(props.shareText).catch(() => {});
       await navigator.share({ files: fs });
       props.onMade?.(`${fs.length} слайда, споделени`);
     });

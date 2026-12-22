@@ -9,12 +9,12 @@ export type Tab = "photos" | "details" | "promo" | "page" | "history";
 export const TABS: { key: Tab; label: string }[] = [
   { key: "photos", label: "Снимки" },
   { key: "details", label: "Данни" },
-  { key: "promo", label: "Реклама" },
+  { key: "promo", label: "Публикуване" },
   { key: "page", label: "Страница" },
   { key: "history", label: "История" },
 ];
 
-/** Inside „Реклама“: the video, made once, then each place it goes with what fits there. */
+/** Inside „Публикуване“: the video, made once, then each place it goes with what fits there. */
 export type Channel = "video" | "facebook" | "instagram" | "tiktok" | "portals";
 export const CHANNEL_TABS: { key: Channel; label: string; hint: string }[] = [
   { key: "video", label: "Видео", hint: "Правите го веднъж, ползвате го навсякъде" },
@@ -222,10 +222,83 @@ export function ChannelText(props: {
   );
 }
 
-/** The property's latest video in the size a channel needs, or a way to make one. */
-export function VideoGet(props: { video: VideoItem | null; format: "story" | "feed"; label: string; onMake: () => void }) {
+/** Where each channel's site opens on a computer, after the video is downloaded and the text copied. */
+const SITE: Partial<Record<Channel, { name: string; url: string }>> = {
+  facebook: { name: "Facebook", url: "https://www.facebook.com/" },
+  instagram: { name: "Instagram", url: "https://www.instagram.com/" },
+  tiktok: { name: "TikTok", url: "https://www.tiktok.com/upload" },
+};
+
+/**
+ * „Сподели“: copies the channel's text, then on a phone hands the video to the share menu (Facebook, Instagram,
+ * TikTok and the rest installed there); on a computer, where browsers can't pass files to apps, it downloads the
+ * video and opens the site. Returns what happened, for the note under the button.
+ */
+async function shareVideo(url: string, fileName: string, text: string, channel: Channel): Promise<{ note: string; shared: boolean }> {
+  let copied = false;
+  if (text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch {
+      // Without the clipboard the agent copies the text from the box above.
+    }
+  }
+  const textNote = copied ? "Текстът е копиран: поставете го в публикацията." : text ? "Копирайте текста от полето горе." : "";
+  const blob = await fetch(url).then((r) => {
+    if (!r.ok) throw new Error("видеото не се изтегли");
+    return r.blob();
+  });
+  const file = new File([blob], fileName, { type: "video/mp4" });
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      return { note: textNote, shared: true };
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return { note: "", shared: false };
+      // Some phones refuse large files: fall back to the download below.
+    }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = fileName;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  const site = SITE[channel];
+  if (site) window.open(site.url, "_blank", "noopener");
+  return { note: `Видеото е изтеглено${site ? ` и ${site.name} е отворен в нов раздел` : ""}. ${textNote}`.trim(), shared: true };
+}
+
+/** The property's latest video in the size a channel needs, with „Сподели“, or a way to make one. */
+export function VideoGet(props: {
+  video: VideoItem | null;
+  format: "story" | "feed";
+  label: string;
+  onMake: () => void;
+  channel: Channel;
+  /** The channel's text, copied when sharing. */
+  text?: string;
+  fileName: string;
+  onShared?: () => void;
+}) {
   const v = props.video;
   const url = v ? (props.format === "feed" ? v.feed : v.download) : null;
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const share = async () => {
+    if (!url) return;
+    setBusy(true);
+    setNote("");
+    try {
+      const r = await shareVideo(url, props.fileName, props.text ?? "", props.channel);
+      setNote(r.note);
+      if (r.shared) props.onShared?.();
+    } catch (e) {
+      setNote(`Не успяхме да споделим: ${e instanceof Error ? e.message : e}. Изтеглете видеото с бутона по-долу.`);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <section className="card">
       <div className="card-head">
@@ -237,7 +310,13 @@ export function VideoGet(props: { video: VideoItem | null; format: "story" | "fe
           {v.play && <video src={v.play} controls playsInline preload="metadata" className={props.format === "feed" ? "feed" : ""} />}
           <div className="stack">
             <p className="muted">Последното видео: {fmtWhen(v.createdAt)}{v.priceEur ? `, с цена ${formatPrice(v.priceEur)}` : ""}.</p>
-            <a className="btn primary" href={url}>Изтегли видеото</a>
+            {props.channel !== "portals" && (
+              <button type="button" className="primary" onClick={share} disabled={busy}>
+                {busy ? "Подготвяме…" : `Сподели${SITE[props.channel] ? ` в ${SITE[props.channel]!.name}` : ""}`}
+              </button>
+            )}
+            <a className={props.channel === "portals" ? "btn primary" : "btn"} href={url}>Изтегли видеото</a>
+            {note && <p className="field-hint" style={{ margin: 0 }}>{note}</p>}
             <button type="button" className="link-btn" onClick={props.onMake}>Ново видео</button>
           </div>
         </div>
@@ -259,6 +338,7 @@ const ICON: Record<LogEntry["kind"] | "video" | "created", string> = {
   carousel: "▤",
   text: "¶",
   page: "↗",
+  share: "⤴",
   video: "▶",
   created: "+",
 };

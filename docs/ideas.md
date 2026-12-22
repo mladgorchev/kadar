@@ -38,17 +38,39 @@ place", not "a video maker". Build in this order:
 - **Presentation for winning a listing:** „Как ще рекламираме Вашия имот“, with a sample video from the
   seller's own photos. Helps agents win exclusive contracts.
 
-### 5. Publishing straight to Facebook, Instagram and TikTok
-- **What:** the agent connects the agency's Facebook page, Instagram account and TikTok once; then „Публикувай“
-  on a property posts the video (Reels, TikTok), the carousel or a banner with the post text, now or at a set time.
-- **First, quick:** „Сподели“ for the video as for the carousel: on phones it hands the MP4 and the text to the
-  apps already installed. No approvals needed.
-- **Facebook and Instagram:** a Meta app with Facebook Login; Meta's app review for the publishing permissions,
-  and business verification. Instagram must be a Business or Creator account linked to the Facebook page.
-- **TikTok:** the Content Posting API; until TikTok audits the app, posts can only be private, so the audit comes
-  first.
-- **Rules:** we post only what the agent chose, to accounts they connected; tokens stored encrypted, removable
-  any time; the privacy policy names Meta and TikTok before it goes live.
+### 5. Publishing straight to Facebook, Instagram and TikTok (in progress)
+- **Tab:** „Реклама“ is renamed „Публикуване“; each channel gets a „Публикувай“ button.
+- **First, quick (built):** „Сподели“ on each channel: on phones it copies the text and hands the video to the
+  apps already installed; on computers it downloads the video, copies the text and opens the site.
+- **Through a posting service, not our own Meta and TikTok apps:** the service already has Meta's and TikTok's
+  approvals, so we skip business verification, app review and the TikTok audit. Start with **Zernio**: the first
+  2 accounts are free with per-post analytics, then about $6 a month per connected account ($3 after 10). Each
+  Facebook page, Instagram and TikTok is one account, so about 3 per agency. At 10–15 agencies, get a quote from
+  bundle.social (no per-account charge, but no analytics on its free plan). Ayrshare: too expensive for us
+  ($299–599 a month). The code keeps the service behind one file, so it can be swapped.
+- **What it does:** the agency connects its accounts once; „Публикувай“ posts the video (Reels, TikTok), the
+  carousel or a banner with the channel's text, now or at a set time.
+- **Analytics:** for posts published through Огледом, likes, comments, views and shares per post, shown under
+  each channel and in История; they feed the owner's report (step 4). Posts shared by hand can't be counted.
+- **Cost:** a paid-plan feature, since each connected account costs us money.
+- **Setup:** the owner creates the Zernio account and adds its API key; we test on Огледом's own pages first.
+- **Rules:** we post only what the agent chose, to accounts they connected; access removable any time; the
+  privacy policy names the posting service before it goes live.
+
+### 5b. Brand styles made by AI
+- **What:** from the agency's logo and colours, AI proposes a few distinct looks for the video and banners
+  (colours of each part, fonts, layout), so two agencies never look alike. The agent picks one and can adjust it.
+- **From their website (if they want):** the agent pastes the agency's site address; we read the logo, colours
+  and fonts from the page and fill in the brand. Only the public page they gave us; they confirm before saving.
+
+### Site copy: everything for advertising a listing, with AI made for real estate
+- **What:** change the home page, pricing and articles from "a video from photos" to "everything to advertise a
+  property, in one place": video, banners, carousel, texts for each network, the property page with requests,
+  and publishing.
+- **The AI angle:** AI that knows real estate in Bulgaria: it writes each network's text and the portal listing
+  from the property's facts only, never invents features, keeps prices and the address straight, and remembers
+  the agency's brand and every property's history. A general AI tool starts from zero each time.
+- **Wait for:** publishing (step 5), so the copy promises only what is built.
 
 ### 6. Later
 - Agent pages and portfolio, photo improvements: see below.
