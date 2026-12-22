@@ -96,6 +96,7 @@ async function post(
     kind: o.kind,
     platform: o.platform,
     account: account.username,
+    accountId: account.id,
     at: new Date().toISOString(),
     scheduledFor: o.at,
     status: r.status,
@@ -120,13 +121,21 @@ export async function postsWithStats(ctx: Ctx, propertyId: string) {
   if (!p) throw new Error("Имотът не е намерен.");
   const posts = p.data.posts;
   if (!posts.length) return [];
-  const pending = posts.filter((x) => !["published", "failed", "cancelled"].includes(x.status) || (x.status === "published" && !x.url));
+  const now = Date.now();
+  const pending = posts.filter((x) => !["published", "failed", "cancelled", "deleted"].includes(x.status) || (x.status === "published" && !x.url));
+  // Published posts of the last 60 days: every 2 hours, see whether they were deleted on the network by hand.
+  const live = posts.filter(
+    (x) => x.status === "published" && x.url && !x.removedAt && now - Date.parse(x.at) < 60 * 864e5 && (!x.checkedAt || now - Date.parse(x.checkedAt) > 2 * 3600e3),
+  );
   let changed = false;
-  for (const x of pending.slice(-10)) {
+  for (const x of [...pending.slice(-10), ...live.slice(-5)]) {
     const s = await service.postState(x.id);
-    if (s && (s.status !== x.status || s.url !== x.url || s.error !== x.error)) {
-      Object.assign(x, { status: s.status, url: s.url ?? x.url, error: s.error });
-      changed = true;
+    x.checkedAt = new Date().toISOString();
+    changed = true;
+    if (s && (s.status !== x.status || s.url !== x.url || s.error !== x.error || (s.removedAt ?? null) !== (x.removedAt ?? null))) {
+      // Our own "deleted" stays: Zernio calls it cancelled.
+      if (x.status !== "deleted") Object.assign(x, { status: s.status, url: s.url ?? x.url, error: s.error });
+      if (s.removedAt && !x.removedAt) x.removedAt = s.removedAt;
     }
   }
   if (changed) {
@@ -137,6 +146,47 @@ export async function postsWithStats(ctx: Ctx, propertyId: string) {
   const stats = await service.stats(await profileOf(ctx)).catch(() => new Map<string, service.Stats>());
   return [...posts].reverse().map((x) => {
     const s = stats.get(x.id);
-    return { ...x, url: x.url ?? s?.url ?? null, stats: s ? { views: s.views, likes: s.likes, comments: s.comments, shares: s.shares, saves: s.saves } : null };
+    const gone = !!x.removedAt || x.status === "deleted";
+    return {
+      ...x,
+      url: gone ? null : (x.url ?? s?.url ?? null),
+      stats: s && !gone ? { views: s.views, likes: s.likes, comments: s.comments, shares: s.shares, saves: s.saves } : null,
+      canDelete: x.status === "published" && !gone && service.CAN_DELETE.includes(x.platform),
+      canCancel: x.status === "scheduled",
+    };
   });
+}
+
+/**
+ * „Отмени“ a scheduled post, or „Изтрий“ a published one from Facebook (Instagram and TikTok don't allow it).
+ * The post stays in the list as cancelled or deleted, and История says so.
+ */
+export async function removePost(ctx: Ctx, propertyId: string, postId: string): Promise<void> {
+  const props = getProperties();
+  const p = await props.get(ctx.workspaceId, propertyId);
+  if (!p) throw new Error("Имотът не е намерен.");
+  const post = p.data.posts.find((x) => x.id === postId);
+  if (!post) throw new Error("Публикацията не е намерена.");
+  const what = KIND_WORD[(post.kind ?? "video") as PostKind];
+  let status: string;
+  let line: string;
+  if (post.status === "scheduled") {
+    if (post.scheduledFor && Date.parse(post.scheduledFor) - Date.now() < 60e3) throw new Error("Публикацията вече излиза. Изтрийте я от мрежата, ако трябва.");
+    await service.cancelPost(post.id).catch((e) => {
+      throw new Error(`Не успяхме да отменим публикацията (${(e as Error).message}). Опитайте отново.`);
+    });
+    status = "cancelled";
+    line = `Отменено: ${what} за ${PLATFORM_NAME[post.platform]}`;
+  } else if (post.status === "published" && !post.removedAt) {
+    if (!service.CAN_DELETE.includes(post.platform)) throw new Error(`${PLATFORM_NAME[post.platform]} не позволява изтриване от приложения. Отворете публикацията и я изтрийте там.`);
+    await service.unpublish(post.id, post.platform, post.accountId ?? undefined).catch((e) => {
+      throw new Error(`Не успяхме да изтрием публикацията (${(e as Error).message}). Опитайте отново или я изтрийте във ${PLATFORM_NAME[post.platform]}.`);
+    });
+    status = "deleted";
+    line = `Изтрито: ${what} от ${PLATFORM_NAME[post.platform]}`;
+  } else throw new Error("Тази публикация не може да се отмени.");
+  const fresh = (await props.get(ctx.workspaceId, propertyId))!;
+  const at = new Date().toISOString();
+  const posts = fresh.data.posts.map((x) => (x.id === postId ? { ...x, status, ...(status === "deleted" ? { removedAt: at } : {}) } : x));
+  await props.update(ctx.workspaceId, propertyId, { data: withLog({ ...fresh.data, posts }, "publish", line) });
 }

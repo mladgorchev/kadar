@@ -40,6 +40,9 @@ export interface PostView {
   url: string | null;
   error: string | null;
   stats: { views: number; likes: number; comments: number; shares: number; saves: number } | null;
+  removedAt?: string | null;
+  canDelete?: boolean;
+  canCancel?: boolean;
 }
 
 const STATUS: Record<string, string> = {
@@ -50,6 +53,7 @@ const STATUS: Record<string, string> = {
   partial: "Частично",
   failed: "Неуспешно",
   cancelled: "Отменено",
+  deleted: "Изтрито",
   draft: "Чернова",
 };
 
@@ -92,6 +96,25 @@ export function PublishCard(props: {
   const [when, setWhen] = useState(() => localIn(60 * 3));
 
   if (!state || !state.on) return null;
+
+  const remove = async (p: PostView) => {
+    const ask = p.canCancel ? `Да отменим ли насрочената публикация във ${name}? Няма да излезе.` : `Да изтрием ли публикацията от ${name}? Изтрива се и там, с харесванията и коментарите.`;
+    if (!confirm(ask)) return;
+    setBusy(true);
+    setError("");
+    setNote("");
+    try {
+      const res = await props.api(`/api/properties/${props.propertyId}/publish?post=${encodeURIComponent(p.id)}`, { method: "DELETE" });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || "Грешка");
+      setNote(p.canCancel ? "Публикацията е отменена." : `Изтрита от ${name}.`);
+      props.onPublished();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const publish = async () => {
     setBusy(true);
@@ -186,12 +209,26 @@ export function PublishCard(props: {
           {posts.map((p) => (
             <li key={p.id}>
               <div className="post-top">
-                <span className={`badge-tone ${p.status === "published" ? "ok" : p.status === "failed" ? "crit" : ""}`}>{STATUS[p.status] ?? p.status}</span>
-                <span className="muted">{fmtWhen(p.scheduledFor && p.status === "scheduled" ? p.scheduledFor : p.at)}</span>
-                {p.url && (
-                  <a href={p.url} target="_blank" rel="noopener noreferrer" className="link-btn">Отвори ↗</a>
+                {p.removedAt && p.status !== "deleted" ? (
+                  <span className="badge-tone">Изтрито във {name}</span>
+                ) : (
+                  <span className={`badge-tone ${p.status === "published" ? "ok" : p.status === "failed" ? "crit" : ""}`}>{STATUS[p.status] ?? p.status}</span>
                 )}
+                <span className="muted">{fmtWhen(p.scheduledFor && p.status === "scheduled" ? p.scheduledFor : p.at)}</span>
+                <span className="post-actions">
+                  {p.url && (
+                    <a href={p.url} target="_blank" rel="noopener noreferrer" className="link-btn">Отвори ↗</a>
+                  )}
+                  {(p.canCancel || p.canDelete) && (
+                    <button type="button" className="link-btn danger-link" onClick={() => remove(p)} disabled={busy}>
+                      {p.canCancel ? "Отмени" : `Изтрий от ${name}`}
+                    </button>
+                  )}
+                </span>
               </div>
+              {p.status === "published" && !p.removedAt && !p.canDelete && p.url && (
+                <p className="field-hint" style={{ margin: 0 }}>{name} не позволява изтриване от приложения: отворете публикацията и я изтрийте там.</p>
+              )}
               {p.stats ? (
                 <div className="post-stats">
                   <span><strong>{num(p.stats.views)}</strong> гледания</span>
@@ -199,7 +236,7 @@ export function PublishCard(props: {
                   <span><strong>{num(p.stats.comments)}</strong> коментара</span>
                   <span><strong>{num(p.stats.shares)}</strong> споделяния</span>
                 </div>
-              ) : p.status === "published" ? (
+              ) : p.status === "published" && !p.removedAt ? (
                 <p className="field-hint" style={{ margin: 0 }}>Резултатите идват до около 2 часа след публикуването.</p>
               ) : null}
               {p.error && <p className="err" style={{ margin: 0 }}>{p.error}</p>}

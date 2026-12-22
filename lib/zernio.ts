@@ -23,7 +23,12 @@ export interface PostResult {
   status: string;
   url: string | null;
   error: string | null;
+  /** When the post disappeared from the network (deleted there by hand or taken down), found by Zernio's sync. */
+  removedAt?: string | null;
 }
+
+/** Networks that let an app delete a published post (Instagram and TikTok don't). */
+export const CAN_DELETE: Platform[] = ["facebook"];
 
 export interface Stats {
   views: number;
@@ -164,12 +169,24 @@ export async function postMedia(o: {
 /** A post's current state (published, scheduled, failed…) and its link once it has one. */
 export async function postState(id: string): Promise<PostResult | null> {
   try {
-    const r = await call<{ post: { _id: string; status: string; platforms?: { platformPostUrl?: string | null; errorMessage?: string | null }[] } }>(`/posts/${encodeURIComponent(id)}`);
+    const r = await call<{
+      post: { _id: string; status: string; platforms?: { platformPostUrl?: string | null; errorMessage?: string | null; removedFromPlatformAt?: string | null }[] };
+    }>(`/posts/${encodeURIComponent(id)}`);
     const p = r.post.platforms?.[0];
-    return { id: r.post._id, status: r.post.status, url: p?.platformPostUrl ?? null, error: p?.errorMessage ?? null };
+    return { id: r.post._id, status: r.post.status, url: p?.platformPostUrl ?? null, error: p?.errorMessage ?? null, removedAt: p?.removedFromPlatformAt ?? null };
   } catch {
     return null;
   }
+}
+
+/** Cancel a scheduled post (at least a minute before its time): Zernio deletes it, so nothing goes out. */
+export async function cancelPost(id: string): Promise<void> {
+  await call(`/posts/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+/** Delete a published post from the network itself (Facebook only, see CAN_DELETE). Zernio keeps it as cancelled. */
+export async function unpublish(id: string, platform: Platform, accountId?: string): Promise<void> {
+  await call(`/posts/${encodeURIComponent(id)}/unpublish`, { method: "POST", body: JSON.stringify({ platform, ...(accountId ? { accountId } : {}) }) });
 }
 
 /** Likes, views and the rest for the profile's posts made through us, by our post id. Refreshed by Zernio about every 90 minutes. */

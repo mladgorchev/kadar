@@ -57,6 +57,12 @@ export interface PublishedPost {
   id: string;
   /** What was posted: the video, a banner or a carousel. */
   kind: "video" | "banner" | "carousel";
+  /** The connected account it went to (needed to delete it from Facebook). */
+  accountId?: string | null;
+  /** Gone from the network: deleted from Ogledom ("deleted" status), by hand on the network, or taken down. */
+  removedAt?: string | null;
+  /** Last time a published post was checked for having been removed by hand. */
+  checkedAt?: string | null;
   platform: "facebook" | "instagram" | "tiktok";
   account: string;
   at: string;
@@ -145,6 +151,9 @@ function parsePost(v: unknown): PublishedPost | null {
     status: (s("status") ?? "publishing").slice(0, 30),
     url: s("url"),
     error: s("error")?.slice(0, 300) ?? null,
+    accountId: s("accountId"),
+    removedAt: s("removedAt"),
+    checkedAt: s("checkedAt"),
   };
 }
 

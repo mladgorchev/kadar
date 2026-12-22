@@ -3,7 +3,7 @@ import { isId } from "@/lib/agencies";
 import { requireCtx } from "@/lib/auth";
 import { getProperties, MEDIA_NAME } from "@/lib/properties";
 import { countForImages } from "@/lib/property-count";
-import { allowed, MAX_SCHEDULE_DAYS, PLATFORMS, postsWithStats, publishImages, publishOn, publishVideo, type Platform } from "@/lib/publish";
+import { allowed, MAX_SCHEDULE_DAYS, PLATFORMS, postsWithStats, publishImages, removePost, publishOn, publishVideo, type Platform } from "@/lib/publish";
 
 export const runtime = "nodejs";
 
@@ -63,5 +63,22 @@ export async function POST(req: Request, { params }: Params) {
     const status = (e as { status?: number }).status;
     const msg = (e as Error).message;
     return NextResponse.json({ error: status === 409 ? "Същото видео с този текст вече е публикувано в последните 24 часа." : msg }, { status: 400 });
+  }
+}
+
+/** DELETE ?post=id: cancel a scheduled post, or delete a published one from Facebook. */
+export async function DELETE(req: Request, { params }: Params) {
+  const ctx = await requireCtx(req);
+  if (ctx instanceof Response) return ctx;
+  const { id } = await params;
+  if (!isId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!publishOn() || !allowed(ctx)) return NextResponse.json({ error: "Публикуването е в платените планове." }, { status: 403 });
+  const post = new URL(req.url).searchParams.get("post") ?? "";
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(post)) return NextResponse.json({ error: "Invalid post" }, { status: 400 });
+  try {
+    await removePost(ctx, id, post);
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 400 });
   }
 }
