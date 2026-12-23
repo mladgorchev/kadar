@@ -8,13 +8,14 @@ const LOGIN_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ? "/login" : "/app";
 export const CONTACT_EMAIL = process.env.CONTACT_EMAIL?.trim() || process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || "";
 
 /** The public pages' top bar: logo, links, sign-in and the main action. */
-export function SiteHeader({ active }: { active?: "home" | "prices" | "blog" }) {
+export function SiteHeader({ active }: { active?: "home" | "features" | "prices" | "blog" }) {
   return (
     <header className="sx-header">
       <div className="sx-header-inner">
         <Logo name={APP_NAME} />
         <nav className="sx-nav" aria-label="Основно меню">
           <a href="/#how" className={active === "home" ? "on" : ""}>Как работи</a>
+          <a href="/vazmozhnosti" className={active === "features" ? "on" : ""}>Възможности</a>
           <a href="/ceni" className={active === "prices" ? "on" : ""}>Цени</a>
           <a href="/blog" className={active === "blog" ? "on" : ""}>Блог</a>
         </nav>
@@ -34,6 +35,7 @@ export function SiteFooter() {
         </div>
         <nav className="sx-footer-links" aria-label="Връзки">
           <a href="/#how">Как работи</a>
+          <a href="/vazmozhnosti">Възможности</a>
           <a href="/ceni">Цени</a>
           <a href="/blog">Блог</a>
           <a href="/blog/reklama-na-nedvizhimi-imoti">Реклама на имоти</a>

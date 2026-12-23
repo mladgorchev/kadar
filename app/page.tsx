@@ -181,6 +181,7 @@ export default function Landing() {
                 </div>
               ))}
             </div>
+            <p className="sx-more-link"><a href="/vazmozhnosti">Вижте всички възможности с примери →</a></p>
           </div>
         </section>
 
