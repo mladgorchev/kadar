@@ -86,7 +86,7 @@ Description rules:
 - 3 or 4 short paragraphs, 110-200 words in total, separated by blank lines.
 - Use only facts given in the property details. Never invent features, views, distances, condition, furnishing, renovation, parking, documents or legal status. If the agent's description is given, keep all its facts and rewrite it clearly; do not add to it.
 - Open with the type, place and size. Then the layout and rooms, then the building (floor, construction, year) and anything else given, then the price.
-- Plain, factual, professional tone. No emojis, no hashtags, no capital-letter words, no exclamation marks, no links, no phone numbers (contact details are added after your text).
+- Plain, factual, professional tone. No emojis, no hashtags, no capital-letter words, no exclamation marks, no links, no phone numbers, names, e-mails or website addresses (the portals allow contact details only in their own fields).
 - End with one short sentence inviting the reader to arrange a viewing.
 - Write numbers as digits (this text is read, not spoken).
 - Output only the title and the description.`;
@@ -96,8 +96,9 @@ export async function generatePortalText(
   agency: Agency,
   lang: Lang,
 ): Promise<{ caption: string; source: "claude" | "template"; note?: string }> {
-  const tail = portalContact(agency, lang);
-  const fallback = (note: string) => ({ caption: [templatePortal(p, lang, !tail), tail].filter(Boolean).join("\n\n"), source: "template" as const, note });
+  // No phone, name or links in the text: alo.bg's terms (7.14) allow contact details only in the
+  // listing's own contact fields, and the agent fills those in on the site.
+  const fallback = (note: string) => ({ caption: templatePortal(p, lang, true), source: "template" as const, note });
   if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) return fallback("Няма ключ за AI (ANTHROPIC_API_KEY): използван е шаблонен текст.");
   const client = new Anthropic();
   const language = lang === "bg" ? "Bulgarian" : "English (for foreign buyers)";
@@ -119,19 +120,11 @@ export async function generatePortalText(
       .replace(/\n{3,}/g, "\n\n")
       .trim();
     if (!text) throw new Error("empty response");
-    return { caption: [text, tail].filter(Boolean).join("\n\n"), source: "claude" };
+    return { caption: text, source: "claude" };
   } catch (err) {
     const msg = err instanceof Anthropic.APIError ? `API error ${err.status}` : String(err);
     return fallback(`AI не отговори (${msg}): използван е шаблонен текст.`);
   }
-}
-
-function portalContact(a: Agency, lang: Lang): string {
-  const who = a.name.trim();
-  const phone = a.phone.trim();
-  if (!who && !phone) return "";
-  if (lang === "bg") return `За оглед и повече информация: ${[phone, who].filter(Boolean).join(", ")}.`;
-  return `For viewings and more information: ${[phone, who].filter(Boolean).join(", ")}.`;
 }
 
 /** A plain listing text from the form alone, when the AI isn't available. */

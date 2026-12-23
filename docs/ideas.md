@@ -145,6 +145,28 @@ The square / 4:5 frame with a gentle pan and sliding bands is already on the `vi
   We don't know the room of each photo: either the agent picks it, or an image model suggests it.
 - **End card** held about 5 s: logo, name, phone, website.
 
+## Video for listing sites (alo.bg, imot.bg)
+
+alo.bg's terms (https://www.alo.bg/agreement.html, checked 23 Dec 2026) allow video in a listing, but:
+7.14 no phone, e-mail, website, link or social profile in the title, text, photos or video (contacts only
+in the site's own fields); 7.13 no added labels („Топ оферта“, „Хит“), frames, graphic elements or
+effects that make the listing stand out; 7.8 no photos or video generated or substantially changed by AI
+in a misleading way; 7.16 no logos or addresses of other listing sites. Our video ends with the phone
+and logo, so it can't go there as it is.
+- **What:** a second, clean version of each video for listing sites: the photos, gentle motion and
+  maybe the voice, without the phone, website, price labels or badges. Download it next to the normal one.
+- **Why:** 1 of 90 listings checked on alo.bg had a video; being the one with a video on the portal is
+  the strongest promise we can make. Check imot.bg's own rules before saying it works there.
+- The listing-site text no longer adds the phone (fixed 23 Dec 2026).
+
+## Positioning: the honest agent
+
+Buyers and owners are often harsh about agents (Facebook groups that ban them, angry comments), mostly
+after overpriced listings, fake or misleading photos and pushy calls. Don't argue with that; side with
+it. Огледом makes the honest way the easy way: real photos only, light fixes shown before and after,
+facts only from the listing, no shouting texts. Site and ads can say so, e.g. „Обяви, на които
+купувачите вярват“. Also worth it: a page or post for owners on how to tell a good agent.
+
 ## Market research (23 Dec 2026)
 
 **Market** (cite only primary figures when writing):
@@ -193,11 +215,10 @@ at the bare word „имоти“ (portals own it) or at „продаден и�
 In order:
 1. ~~**Продаден имот: как да го обявите във Facebook и Instagram** → „Продаден“ banner.~~ Written (out 26 Dec).
 2. ~~**Намалена цена на имот: кога и как да я обявите** → „Намалена цена“ banner.~~ Written (out 30 Dec).
-3. **Пазарът се охлажда: как да продавате, когато обявите са повече** (2026: fewer sales, more
-   listings; cite the figures) → video, so the listing stands out.
+3. ~~**Пазарът на имоти се охлажда: как да продавате, когато сделките намаляват** → video.~~ Written (out 23 Dec).
 4. **Как да станете брокер на недвижими имоти** (requirements only from official sources) → brand, video.
 5. ~~**Как да продам апартамента си бързо** (for owners; they pick an agent) → video.~~ Written (out 3 Jan).
-6. **Как да качите видео в обява в imot.bg и alo.bg** (check each site's current steps) → video.
+6. **Как да качите видео в обява в imot.bg и alo.bg** (check each site's current steps) → video. Wait for the „video for listing sites“ version below: our normal video breaks alo.bg's rules.
 
 Later: „Имотът не се продава: 7 причини и какво да промените“, „Евро и имоти: как да пишете цената
 в обявата“, „Как брокерът да намери първите си клиенти“, „Личен бранд за брокер“, „Как да отдадете
