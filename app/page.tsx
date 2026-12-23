@@ -261,12 +261,12 @@ function Visual({ kind }: { kind: "listing" | "team" | "social" }) {
       <div className="vis-listing">
         <div className="vis-row">
           <span className="vis-thumb" />
-          <span className="vis-lines"><b>Тристаен, Лазур</b><i>168 000 €</i></span>
+          <span className="vis-lines"><b>Тристаен, Лазур</b><i>€168 000</i></span>
           <span className="vis-badge">Видео ✓</span>
         </div>
         <div className="vis-row dim">
           <span className="vis-thumb t2" />
-          <span className="vis-lines"><b>Двустаен, Център</b><i>129 000 €</i></span>
+          <span className="vis-lines"><b>Двустаен, Център</b><i>€129 000</i></span>
           <span className="vis-badge">Видео ✓</span>
         </div>
       </div>
@@ -283,9 +283,9 @@ function Visual({ kind }: { kind: "listing" | "team" | "social" }) {
     );
   return (
     <div className="vis-social">
-      <span className="vis-mini"><b>168 000 €</b><i /></span>
-      <span className="vis-mini m2"><b>129 000 €</b><i /></span>
-      <span className="vis-mini m3"><b>245 000 €</b><i /></span>
+      <span className="vis-mini"><b>€168 000</b><i /></span>
+      <span className="vis-mini m2"><b>€129 000</b><i /></span>
+      <span className="vis-mini m3"><b>€245 000</b><i /></span>
     </div>
   );
 }

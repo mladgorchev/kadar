@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { PlannedStep, Route } from "@/lib/assistant";
 import { BANNER_KINDS } from "@/lib/banner";
+import { formatPrice } from "@/lib/format";
 import type { PropertyStatus } from "@/lib/properties";
 import { type Api, json, STATUS_LABEL } from "./shared";
 
 const NET: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok" };
 const TEXT_FOR: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok", portal: "сайтовете за обяви" };
 const bannerName = (k?: string | null) => `банер „${BANNER_KINDS.find((x) => x.key === k)?.label ?? "Нова оферта"}“`;
-const eur = (n: number) => `${new Intl.NumberFormat("bg-BG").format(n)} €`;
+const eur = (n: number) => formatPrice(n);
 const when = (iso: string) =>
   new Intl.DateTimeFormat("bg-BG", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Sofia" }).format(new Date(iso));
 
@@ -111,7 +112,7 @@ export function ideasFor(target: Target | null, recent: RecentProperty | null): 
   else out.push("Банер „Ексклузивно“ и пост във Facebook");
   if (s.videos) out.push("Напиши текстове за Facebook, Instagram и сайтовете за обяви");
   out.push("Продаден е: статус, банер „Продаден“ и пост");
-  if (s.status === "active") out.push("Намали цената на … €");
+  if (s.status === "active") out.push("Намали цената на €…");
   return out.slice(0, 4);
 }
 

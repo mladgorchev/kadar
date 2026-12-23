@@ -109,7 +109,7 @@ export function templateScript(p: Property, agency: Agency, lang: Lang): string 
     if (p.sizeM2) s.push(`${p.sizeM2} square metres${p.rooms ? `, ${p.rooms}` : ""}.`);
     if (p.floor) s.push(`Floor ${p.floor}.`);
     if (p.description) s.push(firstSentences(p.description, 2));
-    if (price) s.push(`Price: ${price.replace("€", "euro")}.`);
+    if (price) s.push(`Price: ${price.replace("€", "")} euros.`);
     s.push(`To arrange a viewing, call ${agency.name || "us"}.`);
   }
   return s.join(" ").replace(/\s+/g, " ").trim();

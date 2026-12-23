@@ -193,7 +193,7 @@ export function ChannelText(props: {
   };
   const price = Number(props.priceEur.replace(/\s/g, "").replace(",", "."));
   const flat = props.value.replace(/[\s\u00a0.]/g, "");
-  const stale = price > 0 && /\d{2,3}[\s\u00a0.]?\d{3}\s?(€|евро|EUR)/i.test(props.value) && !flat.includes(String(Math.round(price)));
+  const stale = price > 0 && /(\d{2,3}[\s\u00a0.]?\d{3}\s?(€|евро|EUR)|€\s?\d{2,3}[\s\u00a0.]?\d{3})/i.test(props.value) && !flat.includes(String(Math.round(price)));
 
   return (
     <section className="card caption">

@@ -20,6 +20,7 @@ Rules:
 - At most 3 emojis in total, only at the start of a line, and only plain ones (🏡 📍 📐 ✨ 🔑).
 - End with a short invitation to book a viewing (no phone number: it is added after your text).
 - No hashtags, no quotation marks, no headings, no links.
+- Write prices with the euro sign first and no space, as given (e.g. €168 000).
 - Output only the caption text.`;
 
 /** Where a post goes: each gets its own length, tone and number of hashtags. */
@@ -88,7 +89,7 @@ Description rules:
 - Open with the type, place and size. Then the layout and rooms, then the building (floor, construction, year) and anything else given, then the price.
 - Plain, factual, professional tone. No emojis, no hashtags, no capital-letter words, no exclamation marks, no links, no phone numbers, names, e-mails or website addresses (the portals allow contact details only in their own fields).
 - End with one short sentence inviting the reader to arrange a viewing.
-- Write numbers as digits (this text is read, not spoken).
+- Write numbers as digits (this text is read, not spoken). Write prices with the euro sign first and no space, as given (e.g. €168 000).
 - Output only the title and the description.`;
 
 export async function generatePortalText(

@@ -1,12 +1,12 @@
 import type { Lang, Property } from "./types";
 
-/** 125000 -> "125 000 €" (Bulgarian style, thin groups with a regular space). */
+/** 125000 -> "€125 000": the euro sign first, no space after it, groups of three with a regular space. */
 export function formatPrice(eur: number | null): string {
   if (!eur || eur <= 0) return "";
   const s = Math.round(eur)
     .toString()
     .replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-  return `${s} €`;
+  return `€${s}`;
 }
 
 /**
@@ -27,8 +27,12 @@ export function spokenPriceBg(eur: number | null, unit = "евро"): string {
   return `${said} ${unit}`;
 }
 
-/** Rewrite amounts of 1000 or more ("168 000 евро", "168000 €") the way spokenPriceBg says them. */
+/** Rewrite amounts of 1000 or more ("168 000 евро", "168000 €", "€168 000") the way spokenPriceBg says them. */
 export function speakableBg(text: string): string {
+  text = text.replace(/€\s?(\d{1,3}(?:[ \u00a0.]\d{3})+|\d{4,})(?![\d])/gu, (whole, num: string) => {
+    const n = Number(num.replace(/[ \u00a0.]/g, ""));
+    return !Number.isFinite(n) || n < 1000 ? whole : spokenPriceBg(n);
+  });
   return text.replace(/(\d{1,3}(?:[ \u00a0.]\d{3})+|\d{4,})\s*(евро|€|EUR|лева|лв\.?)(?![\p{L}])/giu, (whole, num: string, unit: string) => {
     const n = Number(num.replace(/[ \u00a0.]/g, ""));
     if (!Number.isFinite(n) || n < 1000) return whole;
