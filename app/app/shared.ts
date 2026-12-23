@@ -120,6 +120,8 @@ export interface VideoItem {
   download: string | null;
   /** The 4:5 copy for the feed; null for videos made before it existed. */
   feed?: string | null;
+  /** The square copy for listing sites, without contacts; null for videos made before it existed. */
+  listing?: string | null;
 }
 
 /** A property in the list. */
@@ -146,6 +148,7 @@ export interface JobView {
   videoUrl: string | null;
   downloadUrl?: string | null;
   feedUrl?: string | null;
+  listingUrl?: string | null;
 }
 
 /** fetch() to our API with the session; throws NeedsCode when the person must sign in or enter the access code. */

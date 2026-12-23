@@ -279,7 +279,7 @@ async function shareVideo(url: string, fileName: string, text: string, channel: 
 /** The property's latest video in the size a channel needs, with „Сподели“, or a way to make one. */
 export function VideoGet(props: {
   video: VideoItem | null;
-  format: "story" | "feed";
+  format: "story" | "feed" | "listing";
   label: string;
   onMake: () => void;
   channel: Network | "portals";
@@ -289,7 +289,7 @@ export function VideoGet(props: {
   onShared?: () => void;
 }) {
   const v = props.video;
-  const url = v ? (props.format === "feed" ? v.feed : v.download) : null;
+  const url = v ? (props.format === "feed" ? v.feed : props.format === "listing" ? v.listing : v.download) : null;
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const share = async () => {
@@ -310,11 +310,11 @@ export function VideoGet(props: {
     <section className="card">
       <div className="card-head">
         <h2>{props.label}</h2>
-        <span className="muted">{props.format === "feed" ? "4:5, 1080×1350" : "9:16, 1080×1920"}</span>
+        <span className="muted">{props.format === "feed" ? "4:5, 1080×1350" : props.format === "listing" ? "1:1, 1080×1080, без контакти" : "9:16, 1080×1920"}</span>
       </div>
       {v && url ? (
         <div className="video-get">
-          {v.play && <video src={v.play} controls playsInline preload="metadata" className={props.format === "feed" ? "feed" : ""} />}
+          {v.play && <video src={props.format === "listing" ? url : v.play} controls playsInline preload="metadata" className={props.format === "feed" ? "feed" : props.format === "listing" ? "square" : ""} />}
           <div className="stack">
             <p className="muted">Последното видео: {fmtWhen(v.createdAt)}{v.priceEur ? `, с цена ${formatPrice(v.priceEur)}` : ""}.</p>
             {props.channel !== "portals" && (
@@ -328,7 +328,11 @@ export function VideoGet(props: {
           </div>
         </div>
       ) : v ? (
-        <p className="muted">Това видео е направено преди размера 4:5. <button type="button" className="link-btn" onClick={props.onMake}>Направете ново</button> и ще има и 4:5.</p>
+        props.format === "listing" ? (
+          <p className="muted">Това видео е направено преди версията за сайтове за обяви. <button type="button" className="link-btn" onClick={props.onMake}>Направете ново</button> и ще има и версия без контакти и надписи.</p>
+        ) : (
+          <p className="muted">Това видео е направено преди размера 4:5. <button type="button" className="link-btn" onClick={props.onMake}>Направете ново</button> и ще има и 4:5.</p>
+        )
       ) : (
         <div className="stack">
           <p className="muted">Още няма видео за този имот.</p>

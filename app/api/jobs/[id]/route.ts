@@ -30,5 +30,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     videoUrl: urls?.play ?? null,
     downloadUrl: urls?.download ?? null,
     feedUrl: urls?.feed ?? null,
+    listingUrl: urls?.listing ?? null,
   });
 }

@@ -158,6 +158,9 @@ and logo, so it can't go there as it is.
 - **Why:** 1 of 90 listings checked on alo.bg had a video; being the one with a video on the portal is
   the strongest promise we can make. Check imot.bg's own rules before saying it works there.
 - The listing-site text no longer adds the phone (fixed 23 Dec 2026).
+- **Built 23 Dec 2026:** every new video also makes `video-obyava.mp4` (1080×1080, photos, motion and
+  voice; no phone, name card, price band, subtitles or end card). „Сайтове за обяви“ offers it.
+  Still open: check imot.bg's rules, then write blog item 6.
 
 ## Positioning: the honest agent
 

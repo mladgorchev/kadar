@@ -19,5 +19,6 @@ export async function videoView(store: Store, r: JobRow) {
     play: urls?.play ?? null,
     download: urls?.download ?? null,
     feed: urls?.feed ?? null,
+    listing: urls?.listing ?? null,
   };
 }

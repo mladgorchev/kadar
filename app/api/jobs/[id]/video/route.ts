@@ -8,10 +8,14 @@ export const runtime = "nodejs";
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   if (getStore().kind !== "local") return new Response("Not found", { status: 404 });
-  const feed = new URL(req.url).searchParams.get("format") === "feed";
+  const format = new URL(req.url).searchParams.get("format");
+  const feed = format === "feed";
+  const listing = format === "listing";
   let buf: Buffer;
   try {
-    buf = await fs.readFile(feed ? path.join(localJobDir(id), "video-4x5.mp4") : path.join(localJobDir(id), "video.mp4"));
+    buf = await fs.readFile(
+      feed ? path.join(localJobDir(id), "video-4x5.mp4") : listing ? path.join(localJobDir(id), "video-obyava.mp4") : path.join(localJobDir(id), "video.mp4"),
+    );
   } catch {
     return new Response("Not found", { status: 404 });
   }
@@ -22,7 +26,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     "Accept-Ranges": "bytes",
     "Cache-Control": "private, max-age=3600",
   };
-  if (download) base["Content-Disposition"] = `attachment; filename="video-${id.slice(0, 8)}${feed ? "-4x5" : ""}.mp4"`;
+  if (download) base["Content-Disposition"] = `attachment; filename="video-${id.slice(0, 8)}${feed ? "-4x5" : listing ? "-obyava" : ""}.mp4"`;
 
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");
   if (m && (m[1] || m[2]) && !download) {

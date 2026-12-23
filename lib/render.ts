@@ -293,26 +293,11 @@ export async function renderPreview(req: RenderRequest, workDir: string): Promis
   return out;
 }
 
-export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDir: string, outFile: string): Promise<{ duration: number; warnings: string[] }> {
-  const photos = req.photoPaths;
-  if (!photos.length) throw new Error("No photos");
-  const pl = plan(photos.length, voice.duration);
-  const frames = Math.round(pl.perPhoto * FPS);
-  const st = brandStyle(req.agency);
-  const highlight = st.highlight;
-
-  const place = placeLine(req.property);
-  const marginV = 560;
-  await fs.writeFile(
-    path.join(workDir, "subs.ass"),
-    buildAss(voice.words, { offset: VOICE_DELAY, highlight, width: W, height: H, marginV, overlays: overlays(req, pl) }),
-    "utf8",
-  );
-
-  const args: string[] = ["-y", "-hide_banner", "-loglevel", "error"];
-  const filters: string[] = [];
-
-  // ---- Photo clips: blurred backdrop + the full photo with a slow camera move ----
+/**
+ * Photo clips (blurred backdrop + the full photo with a slow camera move), crossfaded into one
+ * slideshow of size w×h. Adds the photo inputs to `args`; returns the slideshow's label.
+ */
+async function slideshow(args: string[], filters: string[], photos: string[], frames: number, perPhoto: number, W: number, H: number): Promise<string> {
   for (let i = 0; i < photos.length; i++) {
     args.push("-i", photos[i]);
     const { w, h } = await probeSize(photos[i]);
@@ -337,11 +322,33 @@ export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDi
   // ---- Crossfade the photos into one slideshow ----
   let last = "p0";
   for (let i = 1; i < photos.length; i++) {
-    const offset = i * (pl.perPhoto - XFADE);
+    const offset = i * (perPhoto - XFADE);
     const out = `x${i}`;
     filters.push(`[${last}][p${i}]xfade=transition=fade:duration=${XFADE}:offset=${offset.toFixed(3)}[${out}]`);
     last = out;
   }
+  return last;
+}
+
+export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDir: string, outFile: string): Promise<{ duration: number; warnings: string[] }> {
+  const photos = req.photoPaths;
+  if (!photos.length) throw new Error("No photos");
+  const pl = plan(photos.length, voice.duration);
+  const frames = Math.round(pl.perPhoto * FPS);
+  const st = brandStyle(req.agency);
+  const highlight = st.highlight;
+
+  const place = placeLine(req.property);
+  const marginV = 560;
+  await fs.writeFile(
+    path.join(workDir, "subs.ass"),
+    buildAss(voice.words, { offset: VOICE_DELAY, highlight, width: W, height: H, marginV, overlays: overlays(req, pl) }),
+    "utf8",
+  );
+
+  const args: string[] = ["-y", "-hide_banner", "-loglevel", "error"];
+  const filters: string[] = [];
+  const last = await slideshow(args, filters, photos, frames, pl.perPhoto, W, H);
 
   // ---- Bands behind the price / facts text (the text itself is in subs.ass) ----
   const showUntil = (pl.slideshow - XFADE).toFixed(2);
@@ -436,4 +443,64 @@ export async function cropToFeed(inFile: string, outFile: string): Promise<void>
     "-movflags", "+faststart",
     outFile,
   ]);
+}
+
+/** Square size for the listing sites' copy: alo.bg shows uploaded video at up to 1080×1080. */
+export const LISTING = { w: 1080, h: 1080 };
+
+/**
+ * The copy for listing sites (alo.bg, imot.bg): the same photos, camera moves and voice, but no
+ * phone, name, price band, subtitles or end card. alo.bg's terms forbid contact details in a
+ * listing's video (7.14) and added labels or graphic elements (7.13). Square, up to 30 s.
+ */
+export async function renderListingVideo(photos: string[], voice: VoiceResult, workDir: string, outFile: string): Promise<void> {
+  if (!photos.length) throw new Error("No photos");
+  const pl = plan(photos.length, voice.duration);
+  const frames = Math.round(pl.perPhoto * FPS);
+  const total = Math.min(MAX_TOTAL, pl.slideshow);
+  const args: string[] = ["-y", "-hide_banner", "-loglevel", "error"];
+  const filters: string[] = [];
+  const last = await slideshow(args, filters, photos, frames, pl.perPhoto, LISTING.w, LISTING.h);
+  filters.push(`[${last}]fade=t=out:st=${Math.max(0, total - 0.8).toFixed(2)}:d=0.8[vout]`);
+
+  let nextInput = photos.length;
+  const voiceEnd = VOICE_DELAY + voice.duration;
+  const music = await pickMusic();
+  let musicLabel: string;
+  if (music) {
+    args.push("-stream_loop", "-1", "-i", music);
+    musicLabel = `[${nextInput++}:a]`;
+  } else {
+    filters.push(`${synthMusicFilter(total + 1)}[synth]`);
+    musicLabel = "[synth]";
+  }
+  const bed = voice.audioPath ? 0.12 : 0.35;
+  filters.push(
+    `${musicLabel}atrim=0:${total.toFixed(2)},asetpts=N/SR/TB,aformat=sample_rates=44100:channel_layouts=stereo,` +
+      `volume='if(lt(t,${voiceEnd.toFixed(2)}),${bed},0.3)':eval=frame,` +
+      `afade=t=in:d=0.6,afade=t=out:st=${Math.max(0, total - 1.2).toFixed(2)}:d=1.2[music]`,
+  );
+  if (voice.audioPath) {
+    args.push("-i", voice.audioPath);
+    const vIdx = nextInput++;
+    const delayMs = Math.round(VOICE_DELAY * 1000);
+    filters.push(
+      `[${vIdx}:a]aformat=sample_rates=44100:channel_layouts=stereo,adelay=${delayMs}|${delayMs},volume=1.0[voice]`,
+      `[voice][music]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95[aout]`,
+    );
+  } else {
+    filters.push(`[music]anull[aout]`);
+  }
+  await fs.writeFile(path.join(workDir, "graph-listing.txt"), filters.join(";\n"), "utf8");
+  args.push(
+    "-filter_complex_script", "graph-listing.txt",
+    "-map", "[vout]", "-map", "[aout]",
+    "-t", total.toFixed(2),
+    "-r", String(FPS),
+    "-c:v", "libx264", "-preset", process.env.X264_PRESET || "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "128k",
+    "-movflags", "+faststart",
+    outFile,
+  );
+  await run(FFMPEG, args, { cwd: workDir });
 }

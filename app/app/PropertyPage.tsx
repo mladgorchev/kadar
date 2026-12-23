@@ -1257,6 +1257,11 @@ export function PropertyPage(props: {
                                         Изтегли 4:5
                                       </a>
                                     )}
+                                    {v.listing && (
+                                      <a className="btn" href={v.listing} title="Квадратно, без телефон, сайт и надписи: условията на alo.bg не позволяват контакти и рекламни надписи във видеото на обявата">
+                                        За alo.bg
+                                      </a>
+                                    )}
                                   </div>
                                 )}
                               </td>
@@ -1366,6 +1371,11 @@ export function PropertyPage(props: {
                               Изтегли 4:5 (публикация във Facebook, Instagram)
                             </a>
                           )}
+                          {job.listingUrl && (
+                            <a className="btn big" href={job.listingUrl} title="Квадратно, без телефон, сайт и надписи: условията на alo.bg не позволяват контакти и рекламни надписи във видеото на обявата">
+                              Изтегли за alo.bg (без контакти и надписи)
+                            </a>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1423,14 +1433,14 @@ export function PropertyPage(props: {
             {channel === "portals" && (
               <div className="stack-l">
                 <ChannelText key="portal" kind="portal" value={texts.portal ?? ""} priceEur={form.priceEur} canWrite={canWrite} onChange={(v) => setText("portal", v)} write={() => writeText("portal")} onCopied={() => logEvent("text", "обява за сайт, копиран")} />
-                <VideoGet channel="portals" text={texts.portal ?? ""} fileName={`${fileBase}-9x16.mp4`} onShared={() => logEvent("share", "видео в сайт за обяви")} video={latest} format="story" label="Видео към обявата" onMake={() => go("promo", "video")} />
+                <VideoGet channel="portals" text={texts.portal ?? ""} fileName={`${fileBase}-obyava.mp4`} onShared={() => logEvent("share", "видео в сайт за обяви")} video={latest} format="listing" label="Видео към обявата" onMake={() => go("promo", "video")} />
                 {doneVideos.length > 0 && (
                   <details className="card howto">
                     <summary>Как да го добавите към обявата</summary>
                     <ol>
                       <li>
                         <strong>alo.bg:</strong> редактирайте обявата и качете файла като видео (до 30 сек.), или го качете в YouTube и поставете линка – показва се
-                        в галерията със снимки.
+                        в галерията със снимки. Това видео е без телефон, сайт и надписи: условията на alo.bg не ги позволяват във видеото, контактите са в полетата на обявата.
                       </li>
                       <li>
                         <strong>imot.bg:</strong> добавете видеото към обявата. imot.bg избира най-добрите обяви с видео и ги публикува в своите Facebook, TikTok,

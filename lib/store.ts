@@ -5,6 +5,8 @@ import type { Agency, Lang, Property, VoiceGender } from "./types";
 
 /** The 4:5 copy of a finished video, for the Facebook and Instagram feed (cut in lib/render.ts). */
 export const FEED_FILE = "video-4x5.mp4";
+/** The square copy for listing sites, without contacts or labels (cut in lib/render.ts). */
+export const LISTING_FILE = "video-obyava.mp4";
 
 /**
  * Where jobs and files live.
@@ -66,7 +68,7 @@ export interface Store {
   /** Saves the finished video (video.mp4, or another name such as the 4:5 copy). */
   uploadVideo(id: string, file: string, name?: string): Promise<void>;
   /** Links to watch and download the video; `feed` downloads the 4:5 copy, null for videos made before it existed. */
-  videoUrls(id: string): Promise<{ play: string; download: string; feed: string | null }>;
+  videoUrls(id: string): Promise<{ play: string; download: string; feed: string | null; listing: string | null }>;
   removeInputs(id: string, names: string[]): Promise<void>;
   /** Newest videos made for one saved agency. */
   listJobs(agencyId: string, limit: number): Promise<JobRow[]>;
@@ -175,14 +177,15 @@ class SupabaseStore implements Store {
   async videoUrls(id: string) {
     const p = objectPath(id, "video.mp4");
     const week = 7 * 24 * 3600;
-    const [play, dl, feed] = await Promise.all([
+    const [play, dl, feed, listing] = await Promise.all([
       this.files().createSignedUrl(p, week),
       this.files().createSignedUrl(p, week, { download: `video-${id.slice(0, 8)}.mp4` }),
       // Older videos have no 4:5 copy: then there's an error here, and no link.
       this.files().createSignedUrl(objectPath(id, FEED_FILE), week, { download: `video-${id.slice(0, 8)}-4x5.mp4` }),
+      this.files().createSignedUrl(objectPath(id, LISTING_FILE), week, { download: `video-${id.slice(0, 8)}-obyava.mp4` }),
     ]);
     if (play.error || dl.error) throw new Error(`Storage: ${(play.error ?? dl.error)!.message}`);
-    return { play: play.data.signedUrl, download: dl.data.signedUrl, feed: feed.error ? null : feed.data.signedUrl };
+    return { play: play.data.signedUrl, download: dl.data.signedUrl, feed: feed.error ? null : feed.data.signedUrl, listing: listing.error ? null : listing.data.signedUrl };
   }
 
   async removeInputs(id: string, names: string[]) {
@@ -287,13 +290,17 @@ class LocalStore implements Store {
 
   async uploadVideo(id: string, file: string, name = "video.mp4") {
     // Literal names only: a variable in the path makes the build trace the whole project into the server bundle.
-    const dest = name === FEED_FILE ? path.join(localJobDir(id), "video-4x5.mp4") : path.join(localJobDir(id), "video.mp4");
+    const dest =
+      name === FEED_FILE ? path.join(localJobDir(id), "video-4x5.mp4")
+      : name === LISTING_FILE ? path.join(localJobDir(id), "video-obyava.mp4")
+      : path.join(localJobDir(id), "video.mp4");
     await fs.copyFile(file, dest);
   }
 
   async videoUrls(id: string) {
     const feed = existsSync(path.join(localJobDir(id), "video-4x5.mp4")) ? `/api/jobs/${id}/video?download=1&format=feed` : null;
-    return { play: `/api/jobs/${id}/video`, download: `/api/jobs/${id}/video?download=1`, feed };
+    const listing = existsSync(path.join(localJobDir(id), "video-obyava.mp4")) ? `/api/jobs/${id}/video?download=1&format=listing` : null;
+    return { play: `/api/jobs/${id}/video`, download: `/api/jobs/${id}/video?download=1`, feed, listing };
   }
 
   async removeInputs(id: string) {

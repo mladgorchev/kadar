@@ -764,6 +764,7 @@ details.howto[open] summary { margin-bottom: 4px; }
 @media (min-width: 640px) { .adm .video-get { grid-template-columns: 200px 1fr; } }
 .adm .video-get video { width: 100%; max-width: 200px; aspect-ratio: 9 / 16; background: #000; border-radius: 12px; object-fit: cover; }
 .adm .video-get video.feed { aspect-ratio: 4 / 5; }
+.adm .video-get video.square { aspect-ratio: 1 / 1; max-width: 260px; }
 .adm .text-wait { display: grid; gap: 8px; }
 
 /* History and the list. */
