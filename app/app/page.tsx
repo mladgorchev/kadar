@@ -13,6 +13,7 @@ import { PropertyPage } from "./PropertyPage";
 import { ColorChoice, Select, VideoPreview } from "./controls";
 import { autoColors, type StyleColor, type VideoStyle } from "@/lib/style";
 import { Team } from "./Team";
+import Marketing from "./Marketing";
 import { Profile } from "./Profile";
 import { JobWatcher, revealVideos } from "./JobWatcher";
 import { Plan, type BillingView } from "./Plan";
@@ -29,7 +30,7 @@ interface WorkspaceView {
   billing?: BillingView;
 }
 
-type View = "home" | "properties" | "new" | "property" | "leads" | "brand" | "social" | "team" | "plan" | "profile";
+type View = "home" | "properties" | "new" | "property" | "leads" | "brand" | "social" | "team" | "marketing" | "plan" | "profile";
 
 /** Logos are kept small (max 800 px wide, PNG keeps transparency) so they save quickly with the agency. */
 async function shrinkLogo(file: Blob): Promise<string> {
@@ -51,7 +52,7 @@ function fromUrl(): { view: View; propId: string | null } {
   const v = q.get("view");
   // "videos" was the old Всички видеа page: its links open Имоти.
   if (v === "videos") return { view: "properties", propId: null };
-  if (v === "properties" || v === "new" || v === "leads" || v === "brand" || v === "social" || v === "team" || v === "plan" || v === "profile") return { view: v, propId: null };
+  if (v === "properties" || v === "new" || v === "leads" || v === "brand" || v === "social" || v === "team" || v === "marketing" || v === "plan" || v === "profile") return { view: v, propId: null };
   return { view: "home", propId: null };
 }
 
@@ -626,6 +627,7 @@ export default function Home() {
     );
   else if (view === "social") body = <Social api={api} canConnect={ws?.role !== "member"} onPlan={() => go("plan")} />;
   else if (view === "profile") body = <Profile info={ws} onSaved={loadWorkspace} />;
+  else if (view === "marketing") body = <Marketing />;
   else if (view === "plan") body = <Plan info={ws} onRefresh={loadWorkspace} />;
   else if (view === "brand") body = brandView;
   else if (view === "leads")
@@ -733,7 +735,7 @@ export default function Home() {
       </>
     );
 
-  const active: NavKey = view === "home" || view === "brand" || view === "leads" || view === "social" || view === "team" || view === "plan" || view === "profile" ? view : "properties";
+  const active: NavKey = view === "home" || view === "brand" || view === "leads" || view === "social" || view === "team" || view === "marketing" || view === "plan" || view === "profile" ? view : "properties";
 
   return (
     <AdminShell

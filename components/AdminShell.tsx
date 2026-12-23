@@ -19,7 +19,7 @@ export interface ShellWorkspace {
   usage: { kind: "start" | "month"; used: number; limit: number; resetsAt: string | null } | null;
 }
 
-export type NavKey = "home" | "properties" | "leads" | "brand" | "social" | "team" | "plan" | "profile";
+export type NavKey = "home" | "properties" | "leads" | "brand" | "social" | "team" | "marketing" | "plan" | "profile";
 
 interface Props {
   app: string;
@@ -61,6 +61,7 @@ function Icon({ name }: { name: NavKey | "create" | "plus" | "menu" | "out" | "p
     leads: <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v6a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 3v-3h0A1.5 1.5 0 0 1 4 11.5zM7 7.5h6M7 10h4" />,
     brand: <path d="M10 3.5a6.5 6.5 0 1 0 0 13c1 0 1.5-.6 1.5-1.4 0-.9-.7-1.2-.7-2 0-.8.6-1.3 1.5-1.3h1.4c1.6 0 2.8-1.2 2.8-2.9 0-3-2.9-5.4-6.5-5.4zM6.8 9.2h.01M8.8 6.6h.01M12 6.6h.01" />,
     social: <path d="M13.5 6.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6.5 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM13.5 17.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8.3 11l3.4 2M11.7 7 8.3 9" />,
+    marketing: <path d="M4 8.5v3l2 .5 1.5 4h2L8 12.5l7 2.5V5L6 8H4.5a.5.5 0 0 0-.5.5zM15 8.5a2 2 0 0 1 0 3" />,
     team: <path d="M7.5 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM3 16c0-2.5 2-4.5 4.5-4.5S12 13.5 12 16M13 4.3a2.5 2.5 0 0 1 0 4.4M14.5 11.8c1.5.6 2.5 2.2 2.5 4.2" />,
     plus: <path d="M10 4.5v11M4.5 10h11" />,
     plan: <path d="M3.5 6A1.5 1.5 0 0 1 5 4.5h10A1.5 1.5 0 0 1 16.5 6v8a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 14zM3.5 8.5h13M6.5 12.5h3" />,
@@ -161,6 +162,7 @@ export function AdminShell(props: Props) {
           {item("brand", clients && multi ? "Марка на клиента" : "Марка")}
           {ws && item("social", "Социални мрежи")}
           {ws && item("team", "Екип")}
+          {ws?.workspace.plan === "unlimited" && item("marketing", "Маркетинг")}
         </nav>
 
         {clients && multi && (

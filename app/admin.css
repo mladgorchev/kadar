@@ -1002,3 +1002,14 @@ details.howto[open] summary { margin-bottom: 4px; }
 .adm .lb .lb-prev { left: 14px; }
 .adm .lb .lb-next { right: 14px; }
 @media (max-width: 640px) { .adm .lb .lb-prev, .adm .lb .lb-next, .adm .lb .pc-nav { display: none; } }
+
+/* „Маркетинг“: the owner's posting plan */
+.adm .mk-h { font-size: 15px; margin: 8px 0 -4px; }
+.adm .mk-post { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
+.adm .mk-post.big { grid-template-columns: 300px minmax(0, 1fr); }
+.adm .mk-media img, .adm .mk-media video { width: 100%; border-radius: 12px; display: block; background: #000; }
+.adm .mk-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.adm .mk-head strong::first-letter { text-transform: uppercase; }
+.adm .mk-body textarea { width: 100%; font-size: 13px; line-height: 1.45; }
+.adm .mk-done { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; margin-left: auto; }
+@media (max-width: 700px) { .adm .mk-post, .adm .mk-post.big { grid-template-columns: 1fr; } .adm .mk-media { max-width: 320px; } }
