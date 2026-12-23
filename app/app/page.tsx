@@ -2,7 +2,7 @@
 
 import { Social } from "./Social";
 import { isBrandFont, BRAND_FONTS, type BrandFont } from "@/lib/fonts";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AdminShell, PageHeader, type NavKey } from "@/components/AdminShell";
 import { LeadItem, type LeadView } from "./PageCard";
 import { Dashboard } from "./Dashboard";
@@ -17,7 +17,7 @@ import Marketing from "./Marketing";
 import { Profile } from "./Profile";
 import { JobWatcher, revealVideos } from "./JobWatcher";
 import { Plan, type BillingView } from "./Plan";
-import { agencyPayload, APP, BLANK_AGENCY, json, NeedsCode, toAgencyState, type AgencyState, type PropertySummary, type SavedAgency, type PlanUsage } from "./shared";
+import { agencyPayload, APP, BLANK_AGENCY, json, NeedsCode, titleOf, toAgencyState, type AgencyState, type PropertySummary, type SavedAgency, type PlanUsage } from "./shared";
 
 /** The signed-in person's workspace, from /api/workspace. */
 interface WorkspaceView {
@@ -107,7 +107,8 @@ export default function Home() {
   const registerAssist = useCallback((t: (Target & { run: Runner }) | null, id?: string) => {
     if (t) {
       runners.current.set(t.id, t.run);
-      setTarget((cur) => (cur?.id === t.id && cur.label === t.label ? cur : { id: t.id, label: t.label }));
+      const next = { id: t.id, label: t.label, state: t.state };
+      setTarget((cur) => (cur && JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
     } else if (id) {
       runners.current.delete(id);
       setTarget((cur) => (cur?.id === id ? null : cur));
@@ -124,6 +125,14 @@ export default function Home() {
   const [agencyId, setAgencyId] = useState<string | null>(null);
   const [agencyNote, setAgencyNote] = useState("");
   const [properties, setProperties] = useState<PropertySummary[] | null>(null);
+  // The property worked on last, for a suggestion in „Помощник“ (number and title, never the address).
+  const recent = useMemo(() => {
+    const p = [...(properties ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+    if (!p) return null;
+    const d = p.data as Record<string, string>;
+    const label = [p.ref ? `№ ${p.ref}` : "", (typeof d.title === "string" && d.title.trim()) || titleOf(d)].filter(Boolean).join(" ");
+    return label ? { label, videos: p.videos } : null;
+  }, [properties]);
   const [propertiesNote, setPropertiesNote] = useState("");
   const skipSave = useRef(true);
   const [ws, setWs] = useState<WorkspaceView | null>(null);
@@ -769,6 +778,7 @@ export default function Home() {
             pending={pending}
             onPendingTaken={() => setPending(null)}
             onOpenProperty={(id) => go("property", id)}
+            recent={recent}
             onRoute={(r) => {
               if (r.action === "new") {
                 setPending({ propertyId: "new", ask: r.rest });

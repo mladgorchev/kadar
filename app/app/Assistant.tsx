@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PlannedStep, Route } from "@/lib/assistant";
 import { BANNER_KINDS } from "@/lib/banner";
+import type { PropertyStatus } from "@/lib/properties";
 import { type Api, json, STATUS_LABEL } from "./shared";
 
 const NET: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok" };
@@ -38,6 +39,22 @@ export type Runner = (s: PlannedStep, all: PlannedStep[]) => Promise<string>;
 export interface Target {
   id: string;
   label: string;
+  /** What the property has so far, for the suggestions. */
+  state?: TargetState;
+}
+export interface TargetState {
+  status: PropertyStatus;
+  price: number | null;
+  oldPrice: number | null;
+  photos: number;
+  videos: number;
+  /** A video is published or scheduled on a network. */
+  videoPosted: boolean;
+}
+/** The latest property, suggested on other pages. */
+export interface RecentProperty {
+  label: string;
+  videos: number;
 }
 type Run = "wait" | "busy" | "done" | "error" | "skip";
 interface Turn {
@@ -62,9 +79,56 @@ const recentsGet = (): string[] => {
   }
 };
 
-/** Ideas to start from: sent as they are, or (ending in "…") put in the field to finish. */
-const IDEAS_PROPERTY = ["Подобри снимките", "Направи видео и банер „Нова оферта“", "Напиши текстове за Facebook и Instagram", "Банер „Намалена цена“ с цена …"];
-const IDEAS_HOME = ["Банер „Продаден“ за № …", "Видео и банер „Нова оферта“ за …", "https://www.alo.bg/… направи видео"];
+/**
+ * Ideas to start from, picked from where the property is: sent as they are, or (ending in "…") put in the field to
+ * finish. At most four, the likeliest next step first.
+ */
+const SHARE = "във Facebook и Instagram";
+const DONE_BANNER: Partial<Record<PropertyStatus, string>> = { sold: "Продаден", rented: "Отдаден", reserved: "Резервиран" };
+export function ideasFor(target: Target | null, recent: RecentProperty | null): string[] {
+  if (!target) {
+    const out: string[] = [];
+    if (recent) out.push(recent.videos ? `Пусни видеото за ${recent.label} ${SHARE}` : `Видео и банер „Нова оферта“ за ${recent.label}`);
+    out.push("https://www.alo.bg/… направи видео", "Банер „Продаден“ за № …");
+    if (!recent) out.push("Видео и банер „Нова оферта“ за № …");
+    return out;
+  }
+  const s = target.state;
+  if (!s) return ["Направи видео и банер „Нова оферта“", "Напиши текстове за Facebook и Instagram", "Банер „Намалена цена“ с цена …"];
+  const out: string[] = [];
+  const done = DONE_BANNER[s.status];
+  if (done) {
+    out.push(`Банер „${done}“ и пост ${SHARE}`);
+    if (s.videos && !s.videoPosted && s.status === "reserved") out.push(`Пусни видеото ${SHARE}`);
+    return out;
+  }
+  if (s.status === "reduced" && s.price) {
+    out.push(`Банер „Намалена цена“${s.oldPrice ? ` от ${eur(s.oldPrice)}` : ""} на ${eur(s.price)} и пост ${SHARE}`);
+  }
+  if (!s.videos) {
+    if (s.photos) out.push("Подобри снимките и направи видео с банер „Нова оферта“", "Направи видео и банер „Нова оферта“");
+  } else if (!s.videoPosted) out.push(`Пусни видеото ${SHARE}`);
+  else out.push("Банер „Ексклузивно“ и пост във Facebook");
+  if (s.videos) out.push("Напиши текстове за Facebook, Instagram и сайтовете за обяви");
+  out.push("Продаден е: статус, банер „Продаден“ и пост");
+  if (s.status === "active") out.push("Намали цената на … €");
+  return out.slice(0, 4);
+}
+
+/** After a plan has run: the next step, if the plan left one out (e.g. a video made but not posted). */
+export function nextFor(steps: PlannedStep[], ran: boolean[]): string[] {
+  const did = (d: PlannedStep["do"]) => steps.some((s, i) => ran[i] && s.do === d);
+  const has = (f: (s: PlannedStep) => boolean) => steps.some((s, i) => ran[i] && f(s));
+  const out: string[] = [];
+  const sold = steps.find((s, i) => ran[i] && s.do === "status" && DONE_BANNER[s.status]);
+  if (sold && sold.do === "status" && !did("banner")) out.push(`Банер „${DONE_BANNER[sold.status]}“ и пост ${SHARE}`);
+  if (did("photos") && !did("video")) out.push("Направи видео с подобрените снимки");
+  if (did("video") && !has((s) => s.do === "publish" && s.what === "video")) out.push(`Пусни видеото ${SHARE}`);
+  const banner = steps.find((s, i) => ran[i] && s.do === "banner");
+  if (banner && banner.do === "banner" && !has((s) => s.do === "publish" && s.what === "banner")) out.push(`Публикувай ${bannerName(banner.kind)} ${SHARE}`);
+  if (did("video") && !did("text")) out.push("Напиши текст за сайтовете за обяви");
+  return out.slice(0, 2);
+}
 
 /**
  * „Помощник“: the side panel. On a property, a request becomes steps for that property (lib/assistant.ts); elsewhere
@@ -83,6 +147,8 @@ export function AssistantPanel(props: {
   pending: { propertyId: string; ask: string } | null;
   onPendingTaken: () => void;
   onOpenProperty: (id: string) => void;
+  /** The latest property, for a suggestion on other pages. */
+  recent?: RecentProperty | null;
 }) {
   const { api, target } = props;
   const [message, setMessage] = useState("");
@@ -190,10 +256,10 @@ export function AssistantPanel(props: {
   };
 
   const busy = turns.some((t) => t.status === "thinking" || t.status === "running");
-  const ideas = target ? IDEAS_PROPERTY : IDEAS_HOME;
+  const ideas = ideasFor(target, props.recent ?? null);
   const useIdea = (x: string) => {
     if (x.includes("…")) {
-      setMessage(x.startsWith("https://") ? "" : x.replace("…", ""));
+      setMessage(x.startsWith("https://") ? "" : x.slice(0, x.indexOf("…")));
       input.current?.focus();
     } else send(x);
   };
@@ -302,6 +368,19 @@ export function AssistantPanel(props: {
                     </div>
                   )}
                   {t.status === "running" && <p className="field-hint">Оставете страницата отворена, докато стъпките свършат.</p>}
+                  {t.status === "ran" && t.target && t === turns[turns.length - 1] && (() => {
+                    const next = nextFor(t.steps, t.state.map((s) => s.run === "done"));
+                    return next.length > 0 ? (
+                      <div className="ap-next">
+                        <span className="ap-label">Следва</span>
+                        {next.map((x) => (
+                          <button key={x} type="button" className="chip-btn" disabled={busy} onClick={() => { remember(x); planFor(t.target!, x); }}>
+                            {x}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null;
+                  })()}
                 </div>
               </div>
             );

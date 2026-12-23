@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { TargetState } from "./Assistant";
 import { PageHeader } from "@/components/AdminShell";
 import { BannerCard, renderBanner } from "./BannerCard";
 import type { PlannedStep } from "@/lib/assistant";
@@ -114,7 +115,7 @@ export function PropertyPage(props: {
   onChanged: () => void; // list and usage need reloading
   onOpenBrand: (agencyId: string | null) => void;
   /** „Помощник“: this page hands over the runner for its steps, and its name, while it's open. */
-  onAssistant?: (t: { id: string; label: string; run: (s: PlannedStep, all: PlannedStep[]) => Promise<string> } | null, id?: string) => void;
+  onAssistant?: (t: { id: string; label: string; state?: TargetState; run: (s: PlannedStep, all: PlannedStep[]) => Promise<string> } | null, id?: string) => void;
 }) {
   const { id, api } = props;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -704,10 +705,17 @@ export function PropertyPage(props: {
   runRef.current = runStep;
   const assistLabel = [loaded?.ref ? `№ ${loaded.ref}` : "", form.title.trim() || titleOf({ ...form })].filter(Boolean).join(" · ") || "имота";
   const onAssistant = props.onAssistant;
+  const doneCount = videos.filter((v) => v.status === "done").length;
+  const videoPosted = posts.some((p) => (p.kind ?? "video") === "video" && !p.removedAt && (p.status === "published" || p.status === "scheduled"));
+  const priceNow = Number(form.priceEur) || null;
+  const assistState = useMemo(
+    () => ({ status: life.status, price: priceNow, oldPrice: life.oldPrice, photos: photos.length, videos: doneCount, videoPosted }),
+    [life.status, priceNow, life.oldPrice, photos.length, doneCount, videoPosted],
+  );
   useEffect(() => {
     if (!onAssistant || !loaded) return;
-    onAssistant({ id, label: assistLabel, run: (s, all) => runRef.current(s, all) });
-  }, [onAssistant, id, assistLabel, loaded]);
+    onAssistant({ id, label: assistLabel, state: assistState, run: (s, all) => runRef.current(s, all) });
+  }, [onAssistant, id, assistLabel, loaded, assistState]);
   useEffect(() => () => onAssistant?.(null, id), [onAssistant, id]);
 
   if (loadError) {
