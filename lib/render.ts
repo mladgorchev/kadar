@@ -4,6 +4,7 @@ import { factsLine, formatPrice, placeLine } from "./format";
 import { FFMPEG, probeMedia, run } from "./proc";
 import { buildAss, type Overlay } from "./subtitles";
 import { BRAND_FONTS } from "./fonts";
+import type { VideoLayout } from "./style";
 import type { Agency, RenderRequest, VoiceResult } from "./types";
 
 export const W = 1080;
@@ -58,13 +59,19 @@ function brandStyle(agency: Agency) {
   const accent = agency.accentColor && /^#[0-9a-f]{6}$/i.test(agency.accentColor) ? agency.accentColor : "";
   const font = BRAND_FONTS[agency.font ?? "default"] ?? BRAND_FONTS.default;
   const s = agency.style ?? {};
+  const layout: VideoLayout = s.layout ?? "classic";
   const body = s.bodyFont ? BRAND_FONTS[s.bodyFont] ?? null : null;
   const priceBg = s.priceBg || brand;
   const band = s.factsBg || accent || ""; // "" = a dark see-through band
-  const endBg = s.endBg || brand;
+  // Premium: a near-black end card and background; its one colour is the brand's, if it shows on dark.
+  const premiumAccent = [accent, brand].find((c) => c && luminance(c) > 0.12) ?? "#c9a96e";
+  const endBg = layout === "premium" ? s.endBg || DARK : s.endBg || brand;
   // Words light up in a brand colour that stands out from white text; else a warm yellow.
-  const highlight = s.subHighlight || ([brand, accent].find((c) => c && luminance(c) > 0.2 && luminance(c) < 0.7) ?? "#ffd54a");
+  const highlight =
+    s.subHighlight || (layout === "premium" ? premiumAccent : ([brand, accent].find((c) => c && luminance(c) > 0.2 && luminance(c) < 0.7) ?? "#ffd54a"));
   return {
+    layout,
+    premiumAccent,
     brand,
     accent,
     font,
@@ -77,9 +84,24 @@ function brandStyle(agency: Agency) {
     endBg,
     onEnd: s.endText || textOn(endBg),
     // End card: "За оглед:" and a short rule in the second colour, when it shows on the end card's colour.
-    endAccent: accent && contrast(accent, endBg) >= 1.8 ? accent : "",
+    endAccent: layout === "premium" ? (contrast(premiumAccent, endBg) >= 1.8 ? premiumAccent : "") : accent && contrast(accent, endBg) >= 1.8 ? accent : "",
     highlight,
   };
+}
+
+/** Premium's background. */
+const DARK = "#121315";
+
+/**
+ * Where the photo sits in each layout. "full": the whole photo at the frame's width over a blurred copy (classic).
+ * A window: the photo fills that rectangle, panning across it when the photo is much wider; the rest of the frame
+ * is the blurred photo or a solid colour. All of it sits in the 4:5 feed cut (FEED, y 160–1510).
+ */
+type Geo = { kind: "full"; transition: string } | { kind: "window"; x: number; y: number; w: number; h: number; bg: "blur" | string; transition: string };
+function geoFor(layout: VideoLayout): Geo {
+  if (layout === "minimal") return { kind: "window", x: 0, y: 160, w: 1080, h: 1350, bg: "blur", transition: "slidedown" };
+  if (layout === "premium") return { kind: "window", x: 60, y: 530, w: 960, h: 660, bg: DARK, transition: "fade" };
+  return { kind: "full", transition: "smoothleft" };
 }
 
 async function probeSize(file: string): Promise<{ w: number; h: number }> {
@@ -129,6 +151,18 @@ export function plan(photoCount: number, voiceDuration: number): Plan {
 }
 
 const MAX_ZOOM = 1.1;
+
+/** Pan across a photo wider than its window (window aspect fw:fh), alternating direction, with a gentle zoom. */
+const PAN_SHARE = 0.6;
+function panMotion(i: number, frames: number, fw: number, fh: number): { x: string; y: string; w: string; h: string } {
+  const p = `(on/${Math.max(1, frames - 1)})`;
+  const dir = i % 2 === 0 ? p : `(1-${p})`;
+  const z = `pow(1.05,${p})`;
+  const h = `(H/${z})`;
+  const w = `(${h}*${fw}/${fh})`;
+  const spare = `(W-${w})`;
+  return { w, h, x: `(${spare}*(${(1 - PAN_SHARE) / 2}+${PAN_SHARE}*${dir}))`, y: `((H-${h})/2)` };
+}
 // The photo is scaled to this much larger than the frame before the camera moves over it,
 // so at full zoom it is still downscaled (sharp), never upscaled.
 const OVERSCAN = 1.12;
@@ -193,8 +227,12 @@ async function pickMusic(): Promise<string | null> {
 
 const END_NAME_Y = { logo: 900, noLogo: 720 };
 
-/** All fixed text: price band during the slideshow, agency details on the end card. */
-function overlays(req: RenderRequest, pl: Plan): Overlay[] {
+/**
+ * All fixed text and shapes: price and facts during the slideshow, agency details on the end card. They come in
+ * one after another (about 0.12 s apart), each fading in while it rises or slides into place, and leave together
+ * just before the end card. Timings measured from polished property Reels; see docs/ideas.md.
+ */
+function overlays(req: RenderRequest, pl: Plan, still = false): Overlay[] {
   const showFrom = 0.3;
   const showUntil = pl.slideshow - XFADE;
   const endFrom = pl.slideshow - XFADE;
@@ -206,87 +244,112 @@ function overlays(req: RenderRequest, pl: Plan): Overlay[] {
   const hs = (size: number) => Math.round(size * st.font.scale);
   const body = { font: st.body.font, bold: false };
   const bs = (size: number) => Math.round(size * st.body.scale);
-  // Lines are placed by the middle of their letters (cy), so every font sits the same way: the price in the
-  // middle of its band (200–370), the facts and place in theirs, the end card lines where DejaVu Sans puts them.
+  // Lines are placed by the middle of their letters (cy), so every font sits the same way.
   const top = (cy: number, size: number, mid: number) => cy - size * mid;
   const hy = (cy: number, size: number) => top(cy, size, st.font.mid);
   const by = (cy: number, size: number) => top(cy, size, st.body.mid);
-  const o: Overlay[] = [
-    { start: showFrom, end: showUntil, text: price || req.property.type, y: hy(285, hs(92)), size: hs(92), ...head, color: st.onPrice },
-    { start: showFrom, end: showUntil, text: factsLine(req.property, req.lang), y: by(413, bs(48)), size: bs(48), ...body, color: st.onBand },
-    { start: showFrom, end: showUntil, text: placeLine(req.property), y: by(481, bs(44)), size: bs(44), ...body, opacity: 0.9, color: st.onBand },
-    { start: endFrom, end: endUntil, text: req.agency.name, y: hy(nameY + 34, hs(72)), size: hs(72), ...head, color: st.onEnd },
-    { start: endFrom, end: endUntil, text: req.lang === "bg" ? "За оглед:" : "Viewings:", y: by(nameY + 164, bs(50)), size: bs(50), ...body, opacity: st.endAccent ? 1 : 0.85, color: st.endAccent || st.onEnd },
-    { start: endFrom, end: endUntil, text: req.agency.phone, y: hy(nameY + 255, hs(96)), size: hs(96), ...head, color: st.onEnd },
-  ];
+  const place = placeLine(req.property);
+  const facts = factsLine(req.property, req.lang);
+  // One part of the opening: starts `k` steps after the first, leaves with the rest before the end card.
+  const at = (k: number) => ({ start: showFrom + k * 0.12, end: showUntil, fadeIn: 350, fadeOut: 300 });
+  const grow = still ? undefined : 1500;
+  const o: Overlay[] = [];
+
+  if (st.layout === "minimal") {
+    // A brand-colour panel slides in from the left over the photo; the text sits on it, left-aligned.
+    const panelH = place ? 262 : 210;
+    const tx = 64;
+    const onPanel = st.onPrice;
+    o.push(
+      { ...at(0), text: "", y: 240, x: 0, size: 0, slideX: -120, color: st.priceBg, opacity: 0.9, box: { w: 780, h: panelH } },
+      { ...at(1), text: price || req.property.type, y: hy(304, hs(86)), x: tx, size: hs(86), ...head, color: onPanel, rise: 26 },
+      { ...at(2), text: "", y: 360, x: tx, size: 0, color: st.accent && contrast(st.accent, st.priceBg) >= 1.8 ? st.accent : onPanel, box: { w: 150, h: 5, grow } },
+      { ...at(3), text: facts, y: by(404, bs(42)), x: tx, size: bs(42), ...body, color: onPanel, rise: 22 },
+      { ...at(4), text: place, y: by(456, bs(38)), x: tx, size: bs(38), ...body, opacity: 0.9, color: onPanel, rise: 22 },
+    );
+  } else if (st.layout === "premium") {
+    // Spaced capitals, the price, a thin line that draws itself, then the facts: centred above the framed photo.
+    const acc = st.premiumAccent;
+    o.push(
+      { ...at(0), text: (req.property.type || "").toUpperCase(), y: by(240, bs(32)), size: bs(32), ...body, color: acc, spacing: 6, rise: 18 },
+      { ...at(1), text: price, y: hy(330, hs(100)), size: hs(100), ...head, color: "#ffffff", rise: 26 },
+      { ...at(2), text: "", y: 402, x: (W - 160) / 2, size: 0, color: acc, box: { w: 160, h: 3, grow } },
+      { ...at(3), text: facts, y: by(450, bs(40)), size: bs(40), ...body, color: "#ffffff", opacity: 0.9, rise: 20 },
+      { ...at(4), text: place, y: by(500, bs(36)), size: bs(36), ...body, color: "#ffffff", opacity: 0.7, rise: 20 },
+    );
+  } else {
+    // Classic: the price band, then the facts band, slide in from the left; the text rises into them line by line.
+    const factsH = place ? 170 : 96;
+    o.push(
+      { ...at(0), text: "", y: 200, x: 0, size: 0, slideX: -W, color: st.priceBg, opacity: 0.92, box: { w: W, h: 170 } },
+      { ...at(1), text: "", y: 370, x: 0, size: 0, slideX: -W, color: st.band || "#000000", opacity: st.band ? 0.94 : 0.55, box: { w: W, h: factsH } },
+      { ...at(2), text: price || req.property.type, y: hy(280, hs(92)), size: hs(92), ...head, color: st.onPrice, rise: 26 },
+      { ...at(3), text: "", y: 352, x: (W - 180) / 2, size: 0, color: st.accent && contrast(st.accent, st.priceBg) >= 1.8 ? st.accent : st.onPrice, opacity: st.accent ? 1 : 0.6, box: { w: 180, h: 6, grow } },
+      { ...at(4), text: facts, y: by(413, bs(48)), size: bs(48), ...body, color: st.onBand, rise: 22 },
+      { ...at(5), text: place, y: by(481, bs(44)), size: bs(44), ...body, opacity: 0.9, color: st.onBand, rise: 22 },
+    );
+  }
+
+  // The end card: name, „За оглед:“ and the phone come in one after another.
+  const end = (k: number) => ({ start: endFrom + 0.25 + k * 0.15, end: endUntil, fadeIn: 400 });
+  o.push(
+    { ...end(0), text: req.agency.name, y: hy(nameY + 34, hs(72)), size: hs(72), ...head, color: st.onEnd, rise: 24 },
+    { ...end(1), text: req.lang === "bg" ? "За оглед:" : "Viewings:", y: by(nameY + 164, bs(50)), size: bs(50), ...body, opacity: st.endAccent ? 1 : 0.85, color: st.endAccent || st.onEnd, rise: 20 },
+    { ...end(2), text: req.agency.phone, y: hy(nameY + 255, hs(96)), size: hs(96), ...head, color: st.onEnd, rise: 24 },
+  );
+  if (st.endAccent) o.push({ ...end(0.5), text: "", y: nameY + 112, x: (W - 140) / 2, size: 0, color: st.endAccent, box: { w: 140, h: 6, grow } });
   if (req.showTag) {
     // Inside the 4:5 cut (FEED), and above the apps' buttons at the bottom of Reels and Stories.
-    o.push({ start: endFrom, end: endUntil, text: madeWith(req.lang), y: 1420, size: 36, opacity: 0.75, color: st.onEnd });
+    o.push({ ...end(3), text: madeWith(req.lang), y: 1420, size: 36, opacity: 0.75, color: st.onEnd });
   }
   return o;
 }
 
-/** The coloured bands behind the price and the facts (their text is in the .ass file). */
-function bandBoxes(st: ReturnType<typeof brandStyle>, hasPlace: boolean, enable?: string): string {
-  const on = enable ? `:${enable}` : "";
-  return (
-    `drawbox=x=0:y=200:w=iw:h=170:color=${ffColor(st.priceBg)}@0.92:t=fill${on},` +
-    `drawbox=x=0:y=370:w=iw:h=${hasPlace ? 170 : 96}:color=${st.band ? `${ffColor(st.band)}@0.94` : "black@0.55"}:t=fill${on}`
-  );
-}
-
 /**
- * Two still frames drawn exactly like the video: one during the slideshow (price and facts bands with a
- * subtitle line on the first photo) and the end card. For the brand page's preview; about a second of CPU.
+ * Two still frames drawn exactly like the video: one during the slideshow (the layout's text and shapes, with a
+ * subtitle line on the first photo) and the end card. For the brand page's preview; a second or two of CPU.
+ * The slideshow frame is made by the video's own photo code, so the preview always matches the layout.
  * Without a photo, a neutral backdrop stands in for it. Outputs JPEGs at half size (540×960).
  */
 export async function renderPreview(req: RenderRequest, workDir: string): Promise<{ show: string; end: string }> {
   const st = brandStyle(req.agency);
   const pl = plan(Math.max(1, req.photoPaths.length), 8);
-  const all = overlays(req, pl);
+  const all = overlays(req, pl, true);
   const cut = pl.slideshow - XFADE;
-  // Show each part's text from 0 s; the frame is drawn at 0.9 s, after the text has faded in.
-  const at = 0.9;
+  // Show each part's text from 0 s; the frame is drawn at 1 s, after everything has come in.
+  const at = 1.0;
   const retime = (o: Overlay) => ({ ...o, start: 0, end: 30 });
   const showText = all.filter((o) => o.start < cut).map(retime);
   const endText = all.filter((o) => o.start >= cut).map(retime);
   const sample = (req.lang === "bg" ? "Светъл апартамент с гледка" : "Bright flat with a view").split(" ");
   // The first words already lit up, as if being spoken.
-  const words = sample.map((word, i) => ({ word, start: i * 0.4, end: i * 0.4 + 0.4 }));
+  const words = sample.map((word, i) => ({ word, start: 0.2 + i * 0.25, end: 0.45 + i * 0.25 }));
   const assOpts = { offset: 0, highlight: st.highlight, width: W, height: H, marginV: 560 };
   await fs.writeFile(path.join(workDir, "show.ass"), buildAss(words, { ...assOpts, overlays: showText }), "utf8");
   await fs.writeFile(path.join(workDir, "end.ass"), buildAss([], { ...assOpts, overlays: endText }), "utf8");
-  const subs = (f: string) => `setpts=PTS+${at}/TB,subtitles=${f}:fontsdir='${FONTS_DIR}',scale=${W / 2}:${H / 2}`;
+  const subs = (f: string) => `subtitles=${f}:fontsdir='${FONTS_DIR}',scale=${W / 2}:${H / 2}`;
   const out = { show: path.join(workDir, "show.jpg"), end: path.join(workDir, "end.jpg") };
 
-  // During the video
-  const showArgs = ["-y", "-hide_banner", "-loglevel", "error"];
-  let showGraph: string;
-  if (req.photoPaths[0]) {
-    const { w, h } = await probeSize(req.photoPaths[0]);
-    const fgH = Math.min(H, even((W * h) / w));
-    showArgs.push("-i", req.photoPaths[0]);
-    showGraph =
-      `[0:v]format=yuv420p,split[a][b];` +
-      `[a]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=40:2,eq=brightness=-0.12:saturation=0.8[bg];` +
-      `[b]scale=${W}:${fgH}:force_original_aspect_ratio=increase,crop=${W}:${fgH}[fg];` +
-      `[bg][fg]overlay=x=0:y=(H-h)/2,${bandBoxes(st, !!placeLine(req.property))},${subs("show.ass")}[v]`;
-  } else {
-    showArgs.push("-f", "lavfi", "-i", `color=c=0x6b6f6c:s=${W}x${H}:d=1`);
-    showGraph = `[0:v]format=yuv420p,${bandBoxes(st, !!placeLine(req.property))},${subs("show.ass")}[v]`;
+  // During the video: the first photo as a 1.2 s clip, the frame at 1 s.
+  let photo = req.photoPaths[0];
+  if (!photo) {
+    photo = path.join(workDir, "backdrop.jpg");
+    await run(FFMPEG, ["-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x6b6f6c:s=1600x1200:d=1", "-frames:v", "1", photo]);
   }
-  showArgs.push("-filter_complex", showGraph, "-map", "[v]", "-frames:v", "1", "-q:v", "3", out.show);
+  const showArgs = ["-y", "-hide_banner", "-loglevel", "error"];
+  const showFilters: string[] = [];
+  const clip = await slideshow(showArgs, showFilters, [photo], Math.round(1.2 * FPS), 1.2, W, H, geoFor(st.layout));
+  showFilters.push(`[${clip}]select='eq(n\,${Math.round(at * FPS)})',${subs("show.ass")}[v]`);
+  showArgs.push("-filter_complex", showFilters.join(";"), "-map", "[v]", "-frames:v", "1", "-q:v", "3", out.show);
 
   // The end card
   const endArgs = ["-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", `color=c=${ffColor(st.endBg)}:s=${W}x${H}:d=1`];
-  const nameY = req.logoPath ? END_NAME_Y.logo : END_NAME_Y.noLogo;
   let endGraph = `[0:v]format=yuv420p`;
-  if (st.endAccent) endGraph += `,drawbox=x=${(W - 140) / 2}:y=${nameY + 112}:w=140:h=6:color=${ffColor(st.endAccent)}:t=fill`;
   if (req.logoPath) {
     endArgs.push("-i", req.logoPath);
     endGraph += `[base];[1:v]scale=640:420:force_original_aspect_ratio=decrease,format=rgba[logo];[base][logo]overlay=x=(W-w)/2:y=${END_NAME_Y.logo - 480},format=yuv420p`;
   }
-  endGraph += `,${subs("end.ass")}[v]`;
+  endGraph += `,setpts=PTS+${at}/TB,${subs("end.ass")}[v]`;
   endArgs.push("-filter_complex", endGraph, "-map", "[v]", "-frames:v", "1", "-q:v", "3", out.end);
 
   await Promise.all([run(FFMPEG, showArgs, { cwd: workDir }), run(FFMPEG, endArgs, { cwd: workDir })]);
@@ -294,37 +357,66 @@ export async function renderPreview(req: RenderRequest, workDir: string): Promis
 }
 
 /**
- * Photo clips (blurred backdrop + the full photo with a slow camera move), crossfaded into one
- * slideshow of size w×h. Adds the photo inputs to `args`; returns the slideshow's label.
+ * Photo clips with a slow camera move, joined into one slideshow of size w×h by the layout's transition. In
+ * "full" (classic) the whole photo sits at the frame's width over a blurred copy; in a window it fills that
+ * rectangle (panning across a much wider photo) over a blurred copy or a solid colour.
+ * Adds the photo inputs to `args`; returns the slideshow's label.
  */
-async function slideshow(args: string[], filters: string[], photos: string[], frames: number, perPhoto: number, W: number, H: number): Promise<string> {
+async function slideshow(
+  args: string[],
+  filters: string[],
+  photos: string[],
+  frames: number,
+  perPhoto: number,
+  W: number,
+  H: number,
+  geo: Geo = { kind: "full", transition: "fade" },
+): Promise<string> {
+  const loop = `loop=loop=${frames - 1}:size=1:start=0,settb=AVTB,setpts=N/${FPS}/TB`;
   for (let i = 0; i < photos.length; i++) {
     args.push("-i", photos[i]);
     const { w, h } = await probeSize(photos[i]);
-    const fgW = W;
-    let fgH = even((W * h) / w);
-    if (fgH > H) fgH = H; // tall photo: crop to the frame
-    const m = motion(i, frames);
+    let fw = W;
+    let fh = Math.min(H, even((W * h) / w)); // full: the photo at the frame's width; a tall photo is cropped
+    let srcW = even(fw * OVERSCAN);
+    let srcH = even(fh * OVERSCAN);
+    let m = motion(i, frames);
+    let at = "x=0:y=(H-h)/2";
+    if (geo.kind === "window") {
+      fw = geo.w;
+      fh = geo.h;
+      at = `x=${geo.x}:y=${geo.y}`;
+      if (w / h > (fw / fh) * 1.15) {
+        // Much wider than the window: keep the whole width and pan across it.
+        srcH = even(fh * OVERSCAN);
+        srcW = even((srcH * w) / h);
+        m = panMotion(i, frames, fw, fh);
+      } else {
+        srcW = even(fw * OVERSCAN);
+        srcH = even(fh * OVERSCAN);
+      }
+    }
+    const back =
+      geo.kind === "window" && geo.bg !== "blur"
+        ? `scale=${W}:${H},drawbox=x=0:y=0:w=iw:h=ih:color=${ffColor(geo.bg)}:t=fill`
+        : `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=40:2,eq=brightness=-0.12:saturation=0.8`;
     filters.push(
       `[${i}:v]format=yuv420p,split[a${i}][b${i}]`,
-      `[a${i}]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=40:2,eq=brightness=-0.12:saturation=0.8,` +
-        `loop=loop=${frames - 1}:size=1:start=0,settb=AVTB,setpts=N/${FPS}/TB[bg${i}]`,
-      `[b${i}]scale=${even(fgW * OVERSCAN)}:${even(fgH * OVERSCAN)}:force_original_aspect_ratio=increase:flags=lanczos,` +
-        `crop=${even(fgW * OVERSCAN)}:${even(fgH * OVERSCAN)},` +
-        `loop=loop=${frames - 1}:size=1:start=0,settb=AVTB,setpts=N/${FPS}/TB,` +
+      `[a${i}]${back},${loop}[bg${i}]`,
+      `[b${i}]scale=${srcW}:${srcH}:force_original_aspect_ratio=increase:flags=lanczos,crop=${srcW}:${srcH},${loop},` +
         `perspective=eval=frame:interpolation=cubic:sense=source:` +
         `x0='${m.x}':y0='${m.y}':x1='${m.x}+${m.w}':y1='${m.y}':x2='${m.x}':y2='${m.y}+${m.h}':x3='${m.x}+${m.w}':y3='${m.y}+${m.h}',` +
-        `scale=${fgW}:${fgH}:flags=bicubic[fg${i}]`,
-      `[bg${i}][fg${i}]overlay=x=0:y=(H-h)/2:shortest=1,fps=${FPS},settb=AVTB,format=yuv420p,setsar=1[p${i}]`,
+        `scale=${fw}:${fh}:flags=bicubic[fg${i}]`,
+      `[bg${i}][fg${i}]overlay=${at}:shortest=1,fps=${FPS},settb=AVTB,format=yuv420p,setsar=1[p${i}]`,
     );
   }
 
-  // ---- Crossfade the photos into one slideshow ----
+  // ---- Join the photos: a 0.5 s transition with movement (or a crossfade) ----
   let last = "p0";
   for (let i = 1; i < photos.length; i++) {
     const offset = i * (perPhoto - XFADE);
     const out = `x${i}`;
-    filters.push(`[${last}][p${i}]xfade=transition=fade:duration=${XFADE}:offset=${offset.toFixed(3)}[${out}]`);
+    filters.push(`[${last}][p${i}]xfade=transition=${geo.transition}:duration=${XFADE}:offset=${offset.toFixed(3)}[${out}]`);
     last = out;
   }
   return last;
@@ -348,12 +440,9 @@ export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDi
 
   const args: string[] = ["-y", "-hide_banner", "-loglevel", "error"];
   const filters: string[] = [];
-  const last = await slideshow(args, filters, photos, frames, pl.perPhoto, W, H);
-
-  // ---- Bands behind the price / facts text (the text itself is in subs.ass) ----
-  const showUntil = (pl.slideshow - XFADE).toFixed(2);
-  const on = `enable='between(t,0.3,${showUntil})'`;
-  filters.push(`[${last}]${bandBoxes(st, !!place, on)}[show]`);
+  const last = await slideshow(args, filters, photos, frames, pl.perPhoto, W, H, geoFor(st.layout));
+  // The bands, panels and lines are drawn with the text, in subs.ass, so they can move.
+  filters.push(`[${last}]null[show]`);
 
   // ---- Branded end card ----
   const endIdx = photos.length;
@@ -369,11 +458,7 @@ export async function renderVideo(req: RenderRequest, voice: VoiceResult, workDi
     );
   }
   endChain += `,fps=${FPS},settb=AVTB,setsar=1`;
-  // A short rule in the second colour between the agency name and "За оглед:".
-  if (st.endAccent) {
-    const nameY = req.logoPath ? END_NAME_Y.logo : END_NAME_Y.noLogo;
-    endChain += `,drawbox=x=${(W - 140) / 2}:y=${nameY + 112}:w=140:h=6:color=${ffColor(st.endAccent)}:t=fill`;
-  }
+  // The short rule between the agency name and "За оглед:" is in subs.ass, drawn as it comes in.
   if (req.logoPath) {
     filters.push(`${endChain}[endbase]`, `[endbase][logo]overlay=x=(W-w)/2:y=${END_NAME_Y.logo - 480}:shortest=1,format=yuv420p[end]`);
   } else {

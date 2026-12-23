@@ -125,6 +125,11 @@ can come later from agents' own property pages and agency feeds sent with their 
 
 ## Video layout, next pass
 
+**Built 23 Dec 2026:** three layouts chosen in „Марка“ (Класически, Минимален, Премиум), with the
+staggered text, sliding bands, self-drawing accent line and moving transitions below. Still open: room
+labels, the same three looks for banners and the carousel, a per-property choice, and „в премиум стил“
+in Помощник.
+
 Measured from a stock "real estate reels" template preview (frames at 0.1 s). Take the timing and
 the principles, never its look: Огледом keeps its own design. Waits until agents use the product.
 The square / 4:5 frame with a gentle pan and sliding bands is already on the `video-layout` branch.

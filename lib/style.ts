@@ -13,7 +13,17 @@ export interface VideoStyle {
   endBg?: string; // the end card
   endText?: string;
   bodyFont?: BrandFont; // facts, place and "За оглед:"; default DejaVu Sans
+  /** The design: "classic" (bands at the top, default), "minimal" (tall photo, text on a panel), "premium" (dark, framed photo). */
+  layout?: VideoLayout;
 }
+
+export type VideoLayout = "classic" | "minimal" | "premium";
+export const VIDEO_LAYOUTS: { key: VideoLayout; label: string; hint: string }[] = [
+  { key: "classic", label: "Класически", hint: "Цена и данни в цветни ленти, снимката в цял ръст" },
+  { key: "minimal", label: "Минимален", hint: "Голяма снимка с бавно движение, текстът на панел" },
+  { key: "premium", label: "Премиум", hint: "Тъмен фон, снимката в рамка, изчистен текст" },
+];
+export const isLayout = (v: unknown): v is VideoLayout => VIDEO_LAYOUTS.some((l) => l.key === v);
 
 export const STYLE_COLORS = ["priceBg", "priceText", "factsBg", "factsText", "subHighlight", "endBg", "endText"] as const;
 export type StyleColor = (typeof STYLE_COLORS)[number];
@@ -29,6 +39,7 @@ export function parseStyle(v: unknown): VideoStyle {
     if (HEX.test(c)) out[k] = c.toLowerCase();
   }
   if (isBrandFont(o.bodyFont) && o.bodyFont !== "default") out.bodyFont = o.bodyFont;
+  if (isLayout(o.layout) && o.layout !== "classic") out.layout = o.layout;
   return out;
 }
 

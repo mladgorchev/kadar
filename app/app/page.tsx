@@ -11,7 +11,7 @@ import { accountsOn, apiFetch, browserSupabase, loginUrl, WS_KEY } from "@/lib/c
 import { NewProperty, PropertiesList } from "./Properties";
 import { PropertyPage } from "./PropertyPage";
 import { ColorChoice, Select, VideoPreview } from "./controls";
-import { autoColors, type StyleColor, type VideoStyle } from "@/lib/style";
+import { autoColors, VIDEO_LAYOUTS, type StyleColor, type VideoLayout, type VideoStyle } from "@/lib/style";
 import { Team } from "./Team";
 import Marketing from "./Marketing";
 import { Profile } from "./Profile";
@@ -54,6 +54,51 @@ function fromUrl(): { view: View; propId: string | null } {
   if (v === "videos") return { view: "properties", propId: null };
   if (v === "properties" || v === "new" || v === "leads" || v === "brand" || v === "social" || v === "team" || v === "marketing" || v === "plan" || v === "profile") return { view: v, propId: null };
   return { view: "home", propId: null };
+}
+
+/** A small drawing of each video layout in the agency's colours, for the picker in „Марка“. */
+function LayoutThumb({ layout, brand, accent }: { layout: VideoLayout; brand: string; accent: string }) {
+  const acc = accent || "#f2a541";
+  const photo = (x: number, y: number, w: number, h: number) => (
+    <g>
+      <rect x={x} y={y} width={w} height={h} fill="#c9b8a4" />
+      <path d={`M${x} ${y + h} l${w * 0.35} ${-h * 0.45} l${w * 0.2} ${h * 0.25} l${w * 0.2} ${-h * 0.15} l${w * 0.25} ${h * 0.35}z`} fill="#8f7a64" />
+      <circle cx={x + w * 0.78} cy={y + h * 0.25} r={Math.min(w, h) * 0.08} fill="#f4ead9" />
+    </g>
+  );
+  return (
+    <svg viewBox="0 0 54 96" width="54" height="96" aria-hidden="true">
+      {layout === "premium" ? (
+        <>
+          <rect width="54" height="96" rx="4" fill="#121315" />
+          <rect x="17" y="13" width="20" height="2" rx="1" fill={acc} />
+          <rect x="12" y="18" width="30" height="5" rx="1" fill="#fff" />
+          <rect x="21" y="26" width="12" height="1" fill={acc} />
+          {photo(4, 32, 46, 31)}
+          <rect x="14" y="68" width="26" height="3" rx="1" fill="#fff" opacity="0.8" />
+        </>
+      ) : layout === "minimal" ? (
+        <>
+          <rect width="54" height="96" rx="4" fill="#8a8178" />
+          {photo(0, 8, 54, 68)}
+          <rect x="0" y="13" width="38" height="14" fill={brand} opacity="0.92" />
+          <rect x="4" y="16" width="20" height="4" rx="1" fill="#fff" />
+          <rect x="4" y="22" width="26" height="2" rx="1" fill="#fff" opacity="0.8" />
+          <rect x="12" y="66" width="30" height="3" rx="1" fill="#fff" />
+        </>
+      ) : (
+        <>
+          <rect width="54" height="96" rx="4" fill="#8a8178" />
+          <rect x="0" y="10" width="54" height="9" fill={brand} />
+          <rect x="15" y="12.5" width="24" height="4" rx="1" fill="#fff" />
+          <rect x="0" y="19" width="54" height="8" fill={accent || "#333"} opacity={accent ? 1 : 0.6} />
+          <rect x="12" y="22" width="30" height="2" rx="1" fill="#fff" opacity="0.9" />
+          {photo(0, 32, 54, 36)}
+          <rect x="12" y="66" width="30" height="3" rx="1" fill="#fff" />
+        </>
+      )}
+    </svg>
+  );
 }
 
 const fontStyle = (k: BrandFont, bold = true): React.CSSProperties => ({
@@ -549,6 +594,22 @@ export default function Home() {
             </div>
           </section>
           <section className="card">
+            <div className="card-head"><h2>Изглед на видеото</h2></div>
+            <p className="muted" style={{ marginBottom: 12 }}>С цветовете, шрифтовете и логото на марката. Важи за всички нови видеа на {agency.name || "агенцията"}.</p>
+            <div className="layout-pick" role="radiogroup" aria-label="Изглед на видеото">
+              {VIDEO_LAYOUTS.map((l) => {
+                const on = (agency.style.layout ?? "classic") === l.key;
+                return (
+                  <button key={l.key} type="button" role="radio" aria-checked={on} className={`layout-tile${on ? " on" : ""}`} onClick={() => setStyle({ layout: l.key === "classic" ? undefined : l.key })}>
+                    <LayoutThumb layout={l.key} brand={agency.brandColor} accent={agency.accentColor} />
+                    <strong>{l.label}</strong>
+                    <span className="muted">{l.hint}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+          <section className="card">
             <div className="card-head"><h2>Шрифтове</h2></div>
             <FontFaces />
             <div className="grid">
@@ -571,8 +632,8 @@ export default function Home() {
           <section className="card">
             <div className="card-head">
               <h2>Цветове във видеото</h2>
-              {Object.keys(agency.style).some((k) => k !== "bodyFont") && (
-                <button type="button" className="link-btn" onClick={() => setAgency({ ...agency, style: agency.style.bodyFont ? { bodyFont: agency.style.bodyFont } : {} })}>Всички автоматично</button>
+              {Object.keys(agency.style).some((k) => k !== "bodyFont" && k !== "layout") && (
+                <button type="button" className="link-btn" onClick={() => setAgency({ ...agency, style: { ...(agency.style.bodyFont ? { bodyFont: agency.style.bodyFont } : {}), ...(agency.style.layout ? { layout: agency.style.layout } : {}) } })}>Всички автоматично</button>
               )}
             </div>
             <p className="muted" style={{ marginBottom: 12 }}>Автоматично = от цветовете на марката, а текстът става тъмен или бял, за да се чете.</p>

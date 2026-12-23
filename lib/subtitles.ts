@@ -62,17 +62,46 @@ export interface Overlay {
   opacity?: number; // 0..1
   font?: string; // font family; default DejaVu Sans
   color?: string; // #rrggbb; default white
+  /** Left edge in pixels; without it the line is centred. */
+  x?: number;
+  /** Rises this many pixels into place while it fades in (0.35 s). */
+  rise?: number;
+  /** Slides in from this many pixels to the left (negative) or right while it fades in. */
+  slideX?: number;
+  /** Fade-in and fade-out in milliseconds (default 400 and 0). */
+  fadeIn?: number;
+  fadeOut?: number;
+  /** Extra space between letters, in pixels (for spaced capitals). */
+  spacing?: number;
+  /**
+   * A filled rectangle instead of text, w×h from (x, y). `grow`: it widens from its left edge over this many
+   * milliseconds (a line that draws itself). Drawn under the text (layer 1).
+   */
+  box?: { w: number; h: number; grow?: number };
 }
 
-function overlayLine(o: Overlay, width: number): string {
-  const alpha = Math.round((1 - (o.opacity ?? 1)) * 255)
+const alphaHex = (opacity: number | undefined) =>
+  Math.round((1 - (opacity ?? 1)) * 255)
     .toString(16)
     .padStart(2, "0")
     .toUpperCase();
-  const font = o.font ? `\\fn${o.font.replace(/[\\{}]/g, "")}` : "";
+
+function overlayLine(o: Overlay, width: number): string {
+  const x = o.x ?? Math.round(width / 2);
+  const y = Math.round(o.y);
+  const inMs = o.fadeIn ?? 400;
+  const move = o.rise || o.slideX ? `\\move(${x + (o.slideX ?? 0)},${y + (o.rise ?? 0)},${x},${y},0,${Math.max(inMs, 350)})` : `\\pos(${x},${y})`;
   const color = o.color ? `\\1c${assColor(o.color).replace(/^&H00/, "&H")}&` : "";
-  const tags = `{\\an8\\pos(${Math.round(width / 2)},${Math.round(o.y)})${font}\\fs${o.size}\\b${o.bold ? 1 : 0}${color}\\1a&H${alpha}&\\fad(400,0)}`;
-  return `Dialogue: 1,${ts(o.start)},${ts(o.end)},Overlay,,0,0,0,,${tags}${assText(o.text)}`;
+  const fade = `\\fad(${inMs},${o.fadeOut ?? 0})`;
+  if (o.box) {
+    const grow = o.box.grow ? `\\fscx0\\t(0,${o.box.grow},0.5,\\fscx100)` : "";
+    const tags = `{\\an7${move}\\p1\\bord0\\shad0${color}\\1a&H${alphaHex(o.opacity)}&${fade}${grow}}`;
+    return `Dialogue: 1,${ts(o.start)},${ts(o.end)},Overlay,,0,0,0,,${tags}m 0 0 l ${o.box.w} 0 ${o.box.w} ${o.box.h} 0 ${o.box.h}{\\p0}`;
+  }
+  const font = o.font ? `\\fn${o.font.replace(/[\\{}]/g, "")}` : "";
+  const sp = o.spacing ? `\\fsp${o.spacing}` : "";
+  const tags = `{${o.x !== undefined ? "\\an7" : "\\an8"}${move}${font}\\fs${o.size}\\b${o.bold ? 1 : 0}${sp}${color}\\1a&H${alphaHex(o.opacity)}&${fade}}`;
+  return `Dialogue: 2,${ts(o.start)},${ts(o.end)},Overlay,,0,0,0,,${tags}${assText(o.text)}`;
 }
 /**
  * Karaoke-style ASS subtitles: each phrase appears when its first word is spoken,
@@ -117,6 +146,6 @@ Style: Sub,DejaVu Sans,70,${assColor(opts.highlight)},&H00FFFFFF,&H00000000,&H80
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-${[...(opts.overlays ?? []).filter((o) => o.text.trim()).map((o) => overlayLine(o, opts.width)), ...lines].join("\n")}
+${[...(opts.overlays ?? []).filter((o) => o.box || o.text.trim()).map((o) => overlayLine(o, opts.width)), ...lines].join("\n")}
 `;
 }
