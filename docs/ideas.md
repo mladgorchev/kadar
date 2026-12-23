@@ -145,6 +145,36 @@ The square / 4:5 frame with a gentle pan and sliding bands is already on the `vi
   We don't know the room of each photo: either the agent picks it, or an image model suggests it.
 - **End card** held about 5 s: logo, name, phone, website.
 
+## Market research (23 Dec 2026)
+
+**Market** (cite only primary figures when writing):
+- Deals: 129 431 in Jan–Sep 2026 against 159 338 a year earlier (−18.8%, Registry Agency data via
+  fakti.bg); Q3 alone −22.1%.
+- Prices still rising: НСИ house price index Q2 2026 +15.5% a year, +4.5% on the quarter. Q3 is due
+  from НСИ on 23 Dec 2026: check nsi.bg before quoting.
+- Agents' own commentary (investor.bg, plovdiv24, primoplus, dbr.bg): selling takes longer (one says
+  90–100 days instead of ~30), overpriced listings sit, buyers ask more and negotiate more.
+
+**Listings** (90 apartment-for-sale listings, first results page on alo.bg in София, Пловдив, Варна
+and Бургас; imot.bg refuses automated visits; Facebook and Instagram need a login, so not checked):
+- Video: 1 of 90 has one, although alo.bg lets agents upload video. One builder offers a 3D tour.
+- Texts are long (median 230 words), but 65 of 90 have 3+ words in capitals, 24 several „!“, 17 emoji.
+- Only 1 mentions Facebook or Instagram; none mentions a price cut in the text.
+- 10 sellers have 43 of the 90 visible listings; 14 are builders selling „без комисиона“.
+- Limits: one portal, apartments only, first page (promoted listings weigh more).
+
+**What it suggests:**
+1. Lead with video for the listing: almost nobody has it, and in a slower market standing out matters.
+   Make sure our MP4 can be uploaded to alo.bg (and imot.bg) and say so; write blog item 6.
+2. The real pain is overpriced listings and owners who won't lower the price. The weekly owner report
+   (see „AI agent for real estate“) and the „Намалена цена“ banner answer that; sell them that way.
+3. Articles: market cooling (item 3, with the figures above), „Имотът не се продава: 7 причини“, how
+   to talk to the owner about price.
+4. Builders selling new flats directly are a segment worth a look (many units, ad budgets), but their
+   photos are often renders: our rule is real photos only, so decide first.
+5. Ask agents directly (5 calls): how long listings sit now, how they convince owners on price, why
+   they don't post video, what they'd pay for.
+
 ## Blog: next articles
 
 Every article leads to a tool that helps with what it's about; give each post its own closing box
