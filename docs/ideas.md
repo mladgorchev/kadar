@@ -30,6 +30,9 @@ with a cloned voice. Two ways for Огледом:
    - Every person in an Агенция team makes their own avatar; each video uses the avatar of the property's agent
      (as „Видео интро“ does), else the recorded intro, else none. Only the person themself can make or delete it,
      never the owner for them. Leaving the team or deleting it removes it here and in HeyGen.
+   - Asked 24 Dec: the whole voice-over in the agent's own cloned voice, as a choice („Глас: стандартен / моят“).
+     Same consent and deletion rules; label „Гласът е създаден с AI“. Check the clone's Bulgarian over a full
+     20–30 s text before offering it (a strange stress is more noticeable than in an 8 s intro).
 
 Rules either way: only the broker themself, with their written consent kept on file, deletable at any time; never a
 made-up „broker“. An AI avatar or cloned voice is a deepfake under the EU AI Act (Art. 50, in force since 2 Aug 2026):
