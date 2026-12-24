@@ -65,11 +65,11 @@ export async function startDemo(f: { url: string; email: string; ip: string }): 
   const a = db();
   const since = (days: number) => new Date(Date.now() - days * DAY).toISOString();
 
-  const mine = await count(a.from("demo_requests").select("id", { count: "exact", head: true }).eq("email", email).gte("created_at", since(30)));
+  const mine = await count(a.from("demo_requests").select("id", { count: "exact" }).eq("email", email).gte("created_at", since(30)).limit(1));
   if (mine > 0) throw new DemoError("С този имейл вече е направено пробно видео. Регистрирайте се: първите имоти са безплатни.", 429, "used");
-  const fromIp = await count(a.from("demo_requests").select("id", { count: "exact", head: true }).eq("ip_hash", ip).gte("created_at", since(1)));
+  const fromIp = await count(a.from("demo_requests").select("id", { count: "exact" }).eq("ip_hash", ip).gte("created_at", since(1)).limit(1));
   if (fromIp >= 2) throw new DemoError("Днес от тази връзка вече бяха направени две пробни видеа. Регистрирайте се, за да продължите.", 429, "used");
-  const today = await count(a.from("demo_requests").select("id", { count: "exact", head: true }).gte("created_at", since(1)));
+  const today = await count(a.from("demo_requests").select("id", { count: "exact" }).gte("created_at", since(1)).limit(1));
   if (today >= DAILY_CAP) throw new DemoError("Днешните пробни видеа свършиха. Опитайте утре или се регистрирайте: първите имоти са безплатни.", 429, "cap");
 
   const listing = await importListing(f.url);
