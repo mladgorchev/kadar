@@ -589,3 +589,76 @@ export async function renderListingVideo(photos: string[], voice: VoiceResult, w
   );
   await run(FFMPEG, args, { cwd: workDir });
 }
+
+/** Longest intro the agent can put before their videos. */
+export const INTRO_MAX_SEC = 10;
+
+/**
+ * „Видео интро“: the agent's own short recording before the property video. The recording is cut to the 9:16 frame,
+ * its sound evened out, and a name plate (name, agency, in the brand colour) shown along the bottom; then it fades
+ * into the property video. Recordings without sound get silence. The listing sites' copy never gets it.
+ */
+export async function prependIntro(
+  introFile: string,
+  mainFile: string,
+  workDir: string,
+  outFile: string,
+  plate: { name: string; agency: string; brandColor: string },
+): Promise<void> {
+  // 1. The intro alone, as 1080×1920 at 30 fps with stereo sound, at most INTRO_MAX_SEC long.
+  const info = await run(FFMPEG, ["-hide_banner", "-i", introFile], { allowFail: true });
+  const hasAudio = /Stream #[^\n]*Audio:/.test(info);
+  const norm = path.join(workDir, "intro-norm.mp4");
+  const a: string[] = ["-y", "-hide_banner", "-loglevel", "error", "-i", introFile];
+  if (!hasAudio) a.push("-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo");
+  a.push(
+    "-t", String(INTRO_MAX_SEC),
+    "-vf", `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},fps=${FPS},setsar=1,format=yuv420p`,
+    "-af", "aformat=sample_rates=44100:channel_layouts=stereo,loudnorm=I=-16:TP=-1.5:LRA=11",
+    "-map", "0:v:0", "-map", hasAudio ? "0:a:0" : "1:a:0",
+    "-shortest",
+    "-c:v", "libx264", "-preset", process.env.X264_PRESET || "veryfast", "-crf", "21",
+    "-c:a", "aac", "-b:a", "160k",
+    norm,
+  );
+  await run(FFMPEG, a, { cwd: workDir });
+  const d = Math.min(INTRO_MAX_SEC, (await probeMedia(norm)).duration ?? INTRO_MAX_SEC);
+
+  // 2. The name plate, drawn with libass like the rest of the text.
+  const plateY = H - 660; // inside the 4:5 feed crop too
+  const plates: Overlay[] = [];
+  // Without a name in Профил the agency's name is the main line.
+  const main = plate.name.trim() || plate.agency.trim();
+  const sub = plate.name.trim() ? plate.agency.trim() : "";
+  if (main) {
+    plates.push(
+      { start: 0.35, end: d - 0.2, text: "", x: 50, y: plateY - 26, size: 0, color: "#000000", opacity: 0.42, box: { w: 780, h: sub ? 202 : 148 }, fadeIn: 300 },
+      { start: 0.4, end: d - 0.2, text: "", x: 70, y: plateY, size: 0, color: plate.brandColor, opacity: 0.94, box: { w: 12, h: sub ? 150 : 96 }, fadeIn: 300 },
+      { start: 0.45, end: d - 0.2, text: main.slice(0, 40), x: 104, y: plateY - 6, size: 64, bold: true, slideX: -30, fadeIn: 350 },
+    );
+    if (sub) plates.push({ start: 0.6, end: d - 0.2, text: sub.slice(0, 40), x: 106, y: plateY + 80, size: 44, opacity: 0.92, slideX: -30, fadeIn: 350 });
+  }
+  await fs.writeFile(path.join(workDir, "intro.ass"), buildAss([], { offset: 0, highlight: "#ffffff", width: W, height: H, marginV: 0, overlays: plates }), "utf8");
+
+  // 3. Intro → property video, with a short crossfade of picture and sound.
+  const fade = 0.35;
+  await run(
+    FFMPEG,
+    [
+      "-y", "-hide_banner", "-loglevel", "error",
+      "-i", norm, "-i", mainFile,
+      "-filter_complex",
+      `[0:v]subtitles=intro.ass:fontsdir='${FONTS_DIR}',settb=AVTB[iv];[1:v]fps=${FPS},setsar=1,format=yuv420p,settb=AVTB[mv];` +
+        `[iv][mv]xfade=transition=fade:duration=${fade}:offset=${(d - fade).toFixed(3)}[v];` +
+        `[0:a]aformat=sample_rates=44100:channel_layouts=stereo[ia];[1:a]aformat=sample_rates=44100:channel_layouts=stereo[ma];` +
+        `[ia][ma]acrossfade=d=${fade}[a]`,
+      "-map", "[v]", "-map", "[a]",
+      "-r", String(FPS),
+      "-c:v", "libx264", "-preset", process.env.X264_PRESET || "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
+      "-c:a", "aac", "-b:a", "160k",
+      "-movflags", "+faststart",
+      outFile,
+    ],
+    { cwd: workDir },
+  );
+}

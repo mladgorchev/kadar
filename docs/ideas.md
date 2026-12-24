@@ -3,12 +3,12 @@
 Features for later, newest first. Each has what it is, why, and the rules it must keep.
 Not built until the owner says so.
 
-## The broker at the start of the video (asked 24 Dec 2026, not decided)
+## The broker at the start of the video (asked 24 Dec 2026; step 1 built the same day)
 
 AgentReels (Poland) and HeyGen start listing videos with the agent talking: an AI avatar made from a short recording,
 with a cloned voice. Two ways for Огледом:
 
-1. **A real intro, recorded once (recommended first).** In Профил the broker records 5–8 seconds on the phone
+1. **A real intro, recorded once (built: „Видео интро“ in Профил, lib/intro.ts).** In Профил the broker records 5–8 seconds on the phone
    („Здравейте, аз съм Мария от Морски Имоти. Вижте този апартамент.“). It plays before every video of their
    properties (with „телефон на агента“, the agent on the property). Real person: no AI label, no extra cost per video,
    works in Bulgarian today. Can't say the property's name or price, so the words stay general.

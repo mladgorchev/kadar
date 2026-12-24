@@ -36,6 +36,8 @@ export interface JobInput {
   photoHashes?: (string | null)[];
   /** A free try from the website („Пробно видео“, lib/demo.ts): no workspace, and only its own page shows it. */
   demo?: boolean;
+  /** „Видео интро“ (lib/intro.ts): the agent's own recording, copied into the inputs, and the name plate over it. */
+  intro?: { file: string; name: string; agency: string };
 }
 
 export interface JobRow {

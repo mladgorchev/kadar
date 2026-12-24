@@ -1,6 +1,8 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
-import { requireCtx } from "@/lib/auth";
+import { personName, requireCtx } from "@/lib/auth";
+import { copyIntroToJob } from "@/lib/intro";
+import { getAdmin } from "@/lib/supabase-admin";
 import { allowance } from "@/lib/billing";
 import { capMessage, limitMessage, RECOUNT_NOTE, showTagFor } from "@/lib/plans";
 import { type CountDecision, decideCount } from "@/lib/property-count";
@@ -85,9 +87,31 @@ export async function POST(req: Request) {
     }
   }
 
+  // „Видео интро“: the recording of the agent on the property (else the person making the video), if they have one on.
+  const agency = parseAgency(body.data.agency);
+  let intro: { file: string; name: string; agency: string } | undefined;
+  if (ctx.userId && store.kind === "supabase") {
+    try {
+      const agentId = typeof prop?.data?.agentId === "string" && isId(prop.data.agentId) ? prop.data.agentId : "";
+      const db = getAdmin()!;
+      let who = ctx.userId;
+      if (agentId && agentId !== ctx.userId) {
+        const { data: m } = await db.from("workspace_members").select("user_id").eq("workspace_id", ctx.workspaceId).eq("user_id", agentId).maybeSingle();
+        if (m) who = agentId;
+      }
+      const file = await copyIntroToJob(who, id);
+      if (file) {
+        const { data: u } = await db.auth.admin.getUserById(who);
+        intro = { file, name: personName(u.user?.user_metadata) ?? "", agency: agency.name };
+      }
+    } catch (e) {
+      console.error("[jobs] intro", e);
+    }
+  }
+
   await store.createJob(id, {
     property,
-    agency: parseAgency(body.data.agency),
+    agency,
     script,
     lang: parseLang(body.data.lang),
     voice: parseVoice(body.data.voice),
@@ -98,6 +122,7 @@ export async function POST(req: Request) {
     agencyId,
     workspaceId: ctx.userId ? ctx.workspaceId : undefined,
     propertyId: prop?.id,
+    ...(intro ? { intro } : {}),
     ...(count ? { countKey: count.key, sourcePhotos: count.sourcePhotos, photoHashes: count.photoHashes } : {}),
   });
   if (prop) {

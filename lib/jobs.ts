@@ -1,8 +1,9 @@
 import { promises as fs } from "fs";
 import os from "os";
 import path from "path";
-import { cropToFeed, renderListingVideo, renderVideo } from "./render";
+import { cropToFeed, prependIntro, renderListingVideo, renderVideo } from "./render";
 import { FEED_FILE, LISTING_FILE, getStore, type JobRow } from "./store";
+import { probeMedia } from "./proc";
 import { synthesize } from "./tts";
 
 /** A render that hasn't finished after this long was cut off (Vercel stops functions at maxDuration). */
@@ -39,7 +40,7 @@ export async function processJob(id: string): Promise<void> {
     else if (!voice.exactTimings) warnings.push("Времето на субтитрите е приблизително за този доставчик на глас.");
 
     await store.updateJob(id, { status: "rendering", voice_provider: voice.provider });
-    const out = path.join(work, "video.mp4");
+    let out = path.join(work, "video.mp4");
     const res = await renderVideo(
       { property: input.property, agency: input.agency, script: input.script, lang: input.lang, photoPaths, logoPath, showTag: input.showTag },
       voice,
@@ -47,6 +48,19 @@ export async function processJob(id: string): Promise<void> {
       out,
     );
     warnings.push(...res.warnings);
+    // „Видео интро“: the agent's own recording first. If it can't be used, the video is still done without it.
+    if (input.intro) {
+      try {
+        const rec = path.join(work, input.intro.file);
+        await store.download(id, input.intro.file, rec);
+        const joined = path.join(work, "video-intro.mp4");
+        await prependIntro(rec, out, work, joined, { name: input.intro.name, agency: input.intro.agency, brandColor: input.agency.brandColor });
+        out = joined;
+      } catch (e) {
+        console.error(`[job ${id}] intro`, e);
+        warnings.push("Интрото не можа да се използва и видеото е без него. Запишете го отново в Профил.");
+      }
+    }
     await store.uploadVideo(id, out);
     // The 4:5 feed copy: a few seconds more. If it fails, the 9:16 video is still done.
     try {
@@ -64,8 +78,9 @@ export async function processJob(id: string): Promise<void> {
     } catch (e) {
       console.error(`[job ${id}] listing copy`, e);
     }
-    await store.updateJob(id, { status: "done", duration_sec: res.duration, warnings });
-    await store.removeInputs(id, [...input.photos, ...(input.logo ? [input.logo] : [])]).catch(() => {});
+    const duration = out === path.join(work, "video.mp4") ? res.duration : ((await probeMedia(out)).duration ?? res.duration);
+    await store.updateJob(id, { status: "done", duration_sec: duration, warnings });
+    await store.removeInputs(id, [...input.photos, ...(input.logo ? [input.logo] : []), ...(input.intro ? [input.intro.file] : [])]).catch(() => {});
   } catch (err) {
     console.error(`[job ${id}]`, err);
     const msg = err instanceof Error ? err.message : String(err);
