@@ -26,6 +26,8 @@ export interface Agency {
   font?: BrandFont;
   /** Colours of each part of the video and the font for the facts; empty = automatic. */
   style?: VideoStyle;
+  /** The agent handling the property, when the agency shows the agent's contact: their name, and `phone` is theirs. */
+  agent?: string;
 }
 
 /** One spoken word with its start/end time in seconds, from the TTS (exact or estimated). */

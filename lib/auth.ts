@@ -28,6 +28,10 @@ export interface Ctx {
 
 export const LOCAL_WORKSPACE = "local";
 
+/** A person's work phone as they entered it in Профил (user metadata work_phone), or "". */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const personPhone = (meta: any): string => (typeof meta?.work_phone === "string" ? meta.work_phone.trim().slice(0, 30) : "");
+
 /** A person's name as they entered it in Профил, or null. */
 export const personName = (meta: Record<string, unknown> | null | undefined): string | null =>
   typeof meta?.full_name === "string" && meta.full_name.trim() ? meta.full_name.trim().slice(0, 80) : null;

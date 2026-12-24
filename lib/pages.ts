@@ -1,5 +1,6 @@
 import { randomBytes } from "crypto";
 import { type AgencyRecord } from "./agencies";
+import { personName, personPhone } from "./auth";
 import { type PropertyData, parsePropertyData } from "./properties";
 import { getAdmin } from "./supabase-admin";
 
@@ -44,7 +45,8 @@ export interface PublicPage {
   data: PropertyData;
   photos: string[];
   settings: PageSettings;
-  agency: Pick<AgencyRecord, "name" | "phone" | "brandColor" | "accentColor" | "font" | "logo"> | null;
+  /** `agent` is set (and `phone` is theirs) when the agency shows the agent's contact and the property has one. */
+  agency: (Pick<AgencyRecord, "name" | "phone" | "brandColor" | "accentColor" | "font" | "logo"> & { agent?: string }) | null;
   videoJobId: string | null;
   free: boolean;
   /** Номер на имота, shown on the page so a buyer can quote it. */
@@ -177,24 +179,33 @@ export async function getPublicPage(code: string): Promise<PublicPage | null> {
   const r = data as { id: string; workspace_id: string | null; agency_id: string | null; data: unknown; photos: unknown; page: unknown; page_code: string; ref?: string | null };
   const [agency, job, ws] = await Promise.all([
     r.agency_id
-      ? a.from("agencies").select("name, phone, brand_color, accent_color, font, logo").eq("id", r.agency_id).maybeSingle()
+      ? a.from("agencies").select("name, phone, brand_color, accent_color, font, logo, style").eq("id", r.agency_id).maybeSingle()
       : Promise.resolve({ data: null }),
     a.from("jobs").select("id").eq("property_id", r.id).eq("status", "done").order("created_at", { ascending: false }).limit(1).maybeSingle(),
     r.workspace_id ? a.from("workspaces").select("plan").eq("id", r.workspace_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
-  const ag = agency.data as { name: string; phone: string; brand_color: string; accent_color: string | null; font: string | null; logo: string | null } | null;
+  const ag = agency.data as { name: string; phone: string; brand_color: string; accent_color: string | null; font: string | null; logo: string | null; style?: { contact?: string } | null } | null;
+  const details = parsePropertyData(r.data);
+  // „Телефон на агента“: the agent's name and work phone from their profile, when they gave one.
+  let agent: { name: string; phone: string } | null = null;
+  if (ag?.style?.contact === "agent" && details.agentId) {
+    const { data: u } = await a.auth.admin.getUserById(details.agentId).catch(() => ({ data: null }));
+    const phone = personPhone(u?.user?.user_metadata);
+    if (phone) agent = { name: personName(u?.user?.user_metadata) ?? "", phone };
+  }
   return {
     code: r.page_code,
     propertyId: r.id,
     ref: r.ref ?? null,
     workspaceId: r.workspace_id,
-    data: parsePropertyData(r.data),
+    data: details,
     photos: Array.isArray(r.photos) ? (r.photos as unknown[]).filter((n): n is string => typeof n === "string") : [],
     settings: { ...DEFAULT_PAGE, ...parsePageSettings(r.page) },
     agency: ag
       ? {
           name: ag.name ?? "",
-          phone: ag.phone ?? "",
+          phone: agent?.phone ?? ag.phone ?? "",
+          ...(agent?.name ? { agent: agent.name } : {}),
           brandColor: ag.brand_color || "#1e5aa8",
           accentColor: ag.accent_color ?? "",
           font: (ag.font ?? "default") as AgencyRecord["font"],

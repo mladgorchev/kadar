@@ -294,7 +294,7 @@ function overlays(req: RenderRequest, pl: Plan, still = false): Overlay[] {
   const end = (k: number) => ({ start: endFrom + 0.25 + k * 0.15, end: endUntil, fadeIn: 400 });
   o.push(
     { ...end(0), text: req.agency.name, y: hy(nameY + 34, hs(72)), size: hs(72), ...head, color: st.onEnd, rise: 24 },
-    { ...end(1), text: req.lang === "bg" ? "За оглед:" : "Viewings:", y: by(nameY + 164, bs(50)), size: bs(50), ...body, opacity: st.endAccent ? 1 : 0.85, color: st.endAccent || st.onEnd, rise: 20 },
+    { ...end(1), text: `${req.lang === "bg" ? "За оглед:" : "Viewings:"}${req.agency.agent ? ` ${req.agency.agent.slice(0, 28)}` : ""}`, y: by(nameY + 164, bs(50)), size: bs(50), ...body, opacity: st.endAccent ? 1 : 0.85, color: st.endAccent || st.onEnd, rise: 20 },
     { ...end(2), text: req.agency.phone, y: hy(nameY + 255, hs(96)), size: hs(96), ...head, color: st.onEnd, rise: 24 },
   );
   if (st.endAccent) o.push({ ...end(0.5), text: "", y: nameY + 112, x: (W - 140) / 2, size: 0, color: st.endAccent, box: { w: 140, h: 6, grow } });

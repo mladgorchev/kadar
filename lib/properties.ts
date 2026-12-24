@@ -47,6 +47,8 @@ export interface PropertyData extends Property {
   counted: CountMark[];
   /** Improved photos („Подобри снимките“): the improved photo's name → the original's, kept for „Върни оригинала“. */
   originals: Record<string, string>;
+  /** The team member handling the property (user id), whose name and phone show when the agency picks „на агента“. */
+  agentId: string;
 }
 
 export interface CountMark {
@@ -120,6 +122,7 @@ export function parsePropertyData(v: unknown): PropertyData {
     lang: parseLang(o.lang),
     voice: parseVoice(o.voice),
     address: typeof o.address === "string" ? o.address.replace(/\s+/g, " ").trim().slice(0, 160) : "",
+    agentId: typeof o.agentId === "string" && /^[0-9a-f-]{36}$/.test(o.agentId) ? o.agentId : "",
     status: STATUSES.includes(o.status as PropertyStatus) ? (o.status as PropertyStatus) : "active",
     oldPrice: typeof o.oldPrice === "number" && Number.isFinite(o.oldPrice) && o.oldPrice > 0 ? o.oldPrice : null,
     texts: parseTexts(o.texts),

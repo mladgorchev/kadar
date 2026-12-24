@@ -97,6 +97,7 @@ export function CarouselCard(props: {
           logo: images.logo,
           agencyName: brand.name,
           phone: brand.phone,
+          agent: brand.agent,
           brandColor: brand.brandColor,
           accentColor: brand.accentColor,
           headFont: head,
@@ -118,7 +119,7 @@ export function CarouselCard(props: {
     return () => {
       live = false;
     };
-  }, [images, n, title, place, facts.join("|"), price, brand.name, brand.phone, brand.brandColor, brand.accentColor, brand.font, brand.style.layout, props.tag]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [images, n, title, place, facts.join("|"), price, brand.name, brand.phone, brand.agent, brand.brandColor, brand.accentColor, brand.font, brand.style.layout, props.tag]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const base = bannerFileName("new", title).replace(/^nova-oferta-?/, "").replace(/\.jpg$/, "") || "imot";
   const fileName = (i: number) => `${base}-${String(i + 1).padStart(2, "0")}.jpg`;

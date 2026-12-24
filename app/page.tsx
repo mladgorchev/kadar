@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./landing.css";
+import { DemoForm } from "@/components/DemoForm";
 import { APP_NAME } from "@/lib/brand";
 import { PLAN_CARDS } from "@/lib/plan-cards";
 import { FREE_START, PROPERTY_VIDEOS_CAP, PROPERTY_VIDEOS_DAYS } from "@/lib/plans";
@@ -97,7 +98,9 @@ export default function Landing() {
                 <a className="btn cta sx-big" href={SIGNUP_URL}>Започнете безплатно</a>
                 <a className="btn sx-big sx-ghost" href="/ceni">Вижте цените</a>
               </div>
-              <p className="sx-note">{FREE_START} имота безплатно. Без карта.</p>
+              <p className="sx-note">
+                {FREE_START} имота безплатно. Без карта. Или <a href="#proba">направете видео от Ваша обява без регистрация ↓</a>
+              </p>
             </div>
             <div className="sx-hero-media" id="example">
               <Phone />
@@ -117,6 +120,26 @@ export default function Landing() {
                 <li key={w}>{w}</li>
               ))}
             </ul>
+          </div>
+        </section>
+
+        {/* Free try: a video from the visitor's own listing, without an account */}
+        <section className="sx-section demo-sec" id="proba">
+          <div className="sx-wrap demo-grid">
+            <div>
+              <p className="sx-eyebrow dark">Пробвайте без регистрация</p>
+              <h2 className="sx-h2">Видео от Ваша обява за една минута</h2>
+              <p className="sx-lead">
+                Поставете линка към Ваша обява в alo.bg. Огледом взима снимките и данните, пише текста, записва глас на български и прави
+                вертикално видео за Reels, TikTok и Facebook.
+              </p>
+              <ul className="demo-points">
+                <li>Само истинските снимки и факти от обявата</li>
+                <li>Глас и субтитри на български</li>
+                <li>В приложението: с Вашето лого, цветове и телефон</li>
+              </ul>
+            </div>
+            <DemoForm signupUrl={SIGNUP_URL} />
           </div>
         </section>
 

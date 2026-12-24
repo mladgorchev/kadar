@@ -22,6 +22,8 @@ export interface CarouselInput {
   logo: HTMLImageElement | null;
   agencyName: string;
   phone: string;
+  /** The agent's name when the agency shows the agent's contact (then `phone` is theirs). */
+  agent?: string;
   brandColor: string;
   accentColor: string;
   headFont: string;
@@ -50,9 +52,10 @@ const M = 64;
 const accent = (c: CarouselInput) => c.accentColor || c.brandColor;
 
 function words(c: CarouselInput) {
+  const agent = c.agent?.trim().slice(0, 28);
   return c.lang === "bg"
-    ? { more: "Още снимки", viewing: "За оглед", like: "Харесва ли Ви?", call: "Обадете се за оглед" }
-    : { more: "More photos", viewing: "Viewings", like: "Like it?", call: "Call to book a viewing" };
+    ? { more: "Още снимки", viewing: "За оглед", like: "Харесва ли Ви?", call: agent ? `За оглед: ${agent}` : "Обадете се за оглед" }
+    : { more: "More photos", viewing: "Viewings", like: "Like it?", call: agent ? `Viewings: ${agent}` : "Call to book a viewing" };
 }
 
 /** A small "→" swipe hint at the bottom right of the cover. */

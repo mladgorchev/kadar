@@ -51,6 +51,7 @@
 .pp-error { color: #b42318; font-size: 14px; margin: 0; }
 .pp-sent { background: #e8f6ee; color: #0e5c35; border-radius: 12px; padding: 14px; font-weight: 600; margin: 0; }
 .pp-contact { display: grid; gap: 10px; text-align: center; }
+.pp-contact-agent { margin: 2px 0 0 !important; color: var(--pp-ink-2, #5b6660); font-size: 15px; }
 .pp-contact-name { font-family: var(--pp-head); font-weight: var(--pp-head-weight); font-size: 20px; margin: 0 !important; }
 
 .pp-foot { text-align: center; padding: 28px 16px 8px; font-size: 13px; }

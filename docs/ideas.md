@@ -3,6 +3,13 @@
 Features for later, newest first. Each has what it is, why, and the rules it must keep.
 Not built until the owner says so.
 
+## From the Polish competitor (AgentReels) and Otodom (built 24 Dec 2026)
+
+Compared on 24 Dec 2026. Built: the free trial video from a listing link (/proba and #proba on the home page), the photo
+check with a cover suggestion, the agent's own name and phone, and the posting calendar with „Следващ свободен ден“.
+Not taken: AI avatars with a cloned voice, prepaid video packs, links to agencies' CRMs (only when customers ask),
+LinkedIn and YouTube.
+
 ## Languages (asked 2026-12-22, not decided)
 
 - **Recommended first: the buyer-facing side.** Voice, texts, the property page and its request form in

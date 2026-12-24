@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { bestCover, checkPhoto, type PhotoCheck } from "@/lib/photo-check";
 import type { TargetState } from "./Assistant";
 import { PageHeader } from "@/components/AdminShell";
 import { BannerCard, renderBanner } from "./BannerCard";
@@ -50,6 +51,8 @@ import {
   type PlanUsage,
   type LogEntry,
   type PropertyStatus,
+  type TeamPerson,
+  withAgent,
 } from "./shared";
 
 /** The banner that goes with each status, chosen first on the Банери tab. */
@@ -97,6 +100,8 @@ interface Loaded {
   ref: string | null;
   /** A banner or carousel has counted the property toward the plan. */
   marked: boolean;
+  /** The team member handling the property, or "". */
+  agentId: string;
 }
 
 export function PropertyPage(props: {
@@ -282,7 +287,7 @@ export function PropertyPage(props: {
     setLang(p.data.lang === "en" ? "en" : "bg");
     setVoice(p.data.voice === "male" ? "male" : "female");
     setTexts(p.data.texts && typeof p.data.texts === "object" ? p.data.texts : {});
-    setLoaded({ agencyId: p.agencyId, place, sourceUrl: p.sourceUrl, photosRemovedAt: p.photosRemovedAt, createdAt: p.createdAt, ref: p.ref ?? null, marked: Array.isArray(p.data.counted) && p.data.counted.length > 0 });
+    setLoaded({ agencyId: p.agencyId, place, sourceUrl: p.sourceUrl, photosRemovedAt: p.photosRemovedAt, createdAt: p.createdAt, ref: p.ref ?? null, marked: Array.isArray(p.data.counted) && p.data.counted.length > 0, agentId: typeof p.data.agentId === "string" ? p.data.agentId : "" });
     setRefInput(p.ref ?? "");
   }, []);
 
@@ -360,6 +365,31 @@ export function PropertyPage(props: {
     reorder(next);
   };
   const makeCover = (i: number) => reorder([photos[i], ...photos.filter((_, k) => k !== i)]);
+
+  // ---- Photo check: dark and blurry photos, and a better cover (measured in the browser) ----
+  const [checks, setChecks] = useState<Record<string, PhotoCheck | null>>({});
+  const [coverSkip, setCoverSkip] = useState<string | null>(null);
+  const photoKey = photos.map((p) => `${p.name}:${p.url ? 1 : 0}`).join("|");
+  useEffect(() => {
+    let off = false;
+    (async () => {
+      for (const p of photos) {
+        if (off) return;
+        if (!p.url || p.name in checks) continue;
+        const c = await checkPhoto(p.name, p.url);
+        if (!off) setChecks((x) => ({ ...x, [p.name]: c }));
+      }
+    })();
+    return () => {
+      off = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photoKey]);
+  const checked = photos.length > 0 && photos.every((p) => !p.url || p.name in checks);
+  const darkOnes = photos.map((p, i) => (checks[p.name]?.dark && !originals[p.name] ? i : -1)).filter((i) => i >= 0);
+  const blurryOnes = photos.map((p, i) => (checks[p.name]?.blurry ? i : -1)).filter((i) => i >= 0);
+  const coverIdx = checked ? bestCover(photos.map((p) => checks[p.name] ?? null)) : -1;
+  const coverTip = coverIdx > 0 && photos[coverIdx].name !== coverSkip ? coverIdx : -1;
   const removePhoto = (i: number) => {
     if (!confirm("Да изтрием ли снимката от имота?")) return;
     reorder(photos.filter((_, k) => k !== i));
@@ -452,8 +482,27 @@ export function PropertyPage(props: {
     }
   };
 
+  // ---- The agent on the property ----
+  const [team, setTeam] = useState<TeamPerson[]>([]);
+  useEffect(() => {
+    api("/api/workspace/members")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => j && Array.isArray(j.members) && setTeam(j.members))
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [agentNote, setAgentNote] = useState("");
+  const setAgent = async (agentId: string) => {
+    setAgentNote("");
+    const res = await api(`/api/properties/${id}`, putJson({ agentId }));
+    if (res.ok) setLoaded((l) => (l ? { ...l, agentId } : l));
+    else setAgentNote((await res.json().catch(() => null))?.error || "Не успяхме да запазим агента.");
+  };
+  const agent = team.find((m) => m.userId === loaded?.agentId) ?? null;
+
   // ---- Voice text, video, post text ----
-  const brand = props.brandFor(loaded?.agencyId ?? null);
+  // With „телефон на агента“ in the brand, the agent's name and phone take the office's place everywhere below.
+  const brand = withAgent(props.brandFor(loaded?.agencyId ?? null), agent);
   const words = script.trim() ? script.trim().split(/\s+/).length : 0;
   const estSec = words ? Math.round(words / 2.1 + 3.7) : 0;
   const rendering = !!job && job.status !== "done" && job.status !== "error";
@@ -918,6 +967,37 @@ export function PropertyPage(props: {
                   </span>
                 </div>
               )}
+              {checked && (darkOnes.length > 0 || blurryOnes.length > 0 || coverTip > 0) && (
+                <div className="photo-check">
+                  {darkOnes.length > 0 && (
+                    <p>
+                      <strong>{darkOnes.length === 1 ? `Снимка ${darkOnes[0] + 1} е тъмна.` : `${darkOnes.length} снимки са тъмни (${darkOnes.map((i) => i + 1).join(", ")}).`}</strong>{" "}
+                      Подобряването {darkOnes.length === 1 ? "я" : "ги"} изсветлява, без да добавя нищо.{" "}
+                      <button type="button" className="link-btn" onClick={() => openCompare(darkOnes[0])} disabled={!!photoBusy}>
+                        Подобри {darkOnes.length === 1 ? "я" : "ги"}
+                      </button>
+                    </p>
+                  )}
+                  {blurryOnes.length > 0 && (
+                    <p>
+                      <strong>{blurryOnes.length === 1 ? `Снимка ${blurryOnes[0] + 1} е неясна.` : `${blurryOnes.length} снимки са неясни (${blurryOnes.map((i) => i + 1).join(", ")}).`}</strong>{" "}
+                      На телефон изглежда размазана: по-добре я заменете с друга или я махнете.
+                    </p>
+                  )}
+                  {coverTip > 0 && (
+                    <p>
+                      <strong>Предложение за корица: снимка {coverTip + 1}.</strong> По-светла и по-ясна е, а корицата е първото, което се вижда във
+                      видеото, банерите и страницата.{" "}
+                      <button type="button" className="link-btn" onClick={() => makeCover(coverTip)}>
+                        Сложи я за корица
+                      </button>{" "}
+                      <button type="button" className="link-btn muted" onClick={() => setCoverSkip(photos[coverTip].name)}>
+                        Не, благодаря
+                      </button>
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="thumbs">
                 {photos.map((p, i) => (
                   <div
@@ -942,6 +1022,13 @@ export function PropertyPage(props: {
                     )}
                     {i === 0 && <span className="badge">Корица</span>}
                     {originals[p.name] && <span className="badge enh" title="Подобрена: светлина, цветове и острота">✦</span>}
+                    {(checks[p.name]?.dark && !originals[p.name]) || checks[p.name]?.blurry ? (
+                      <span className="badge qc" title={checks[p.name]?.blurry ? "Неясна: на телефон изглежда размазана" : "Тъмна: подобряването ще я изсветли"}>
+                        {checks[p.name]?.blurry ? "Неясна" : "Тъмна"}
+                      </span>
+                    ) : i === coverTip ? (
+                      <span className="badge tip" title="Предложение за корица">★ Корица?</span>
+                    ) : null}
                     <span className="num">{i + 1}</span>
                     <div className="tools">
                       <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Наляво">
@@ -1108,6 +1195,25 @@ export function PropertyPage(props: {
                       autoComplete="off"
                     />
                     <p className={refNote && !/Запаз/.test(refNote) ? "err" : "field-hint"}>{refNote || "Даден автоматично. Сменете го, ако агенцията има свой номер."}</p>
+                  </label>
+                )}
+                {team.length > 1 && (
+                  <label>
+                    <span>Агент по имота</span>
+                    <select value={loaded?.agentId ?? ""} onChange={(e) => setAgent(e.target.value)}>
+                      <option value="">Не е избран</option>
+                      {team.map((m) => (
+                        <option key={m.userId} value={m.userId}>{m.name || m.email}</option>
+                      ))}
+                    </select>
+                    <p className={agentNote ? "err" : "field-hint"}>
+                      {agentNote ||
+                        (agent && !agent.phone.trim()
+                          ? "Няма телефон в профила си: излиза телефонът на офиса."
+                          : props.brandFor(loaded?.agencyId ?? null).style.contact === "agent"
+                            ? "Във видеото, банерите и карусела излизат неговите име и телефон."
+                            : "За екипа. Телефонът на агента вместо на офиса се включва в Марка.")}
+                    </p>
                   </label>
                 )}
                 <label className="full">

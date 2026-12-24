@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { removeOldDemos } from "@/lib/demo";
 import { getProperties } from "@/lib/properties";
 
 export const runtime = "nodejs";
@@ -43,6 +44,12 @@ export async function GET(req: Request) {
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });
   }
+  // „Пробно видео“ from the website: the videos after 7 days, the tries (emails) after 12 months.
+  const demos = await removeOldDemos().catch((e) => {
+    failed.push(`demos: ${(e as Error).message}`);
+    return 0;
+  });
+  console.log(`[cleanup] ${demos} trial videos removed`);
   console.log(`[cleanup] ${removed} properties, ${photos} photos older than ${DAYS} days removed`, failed);
-  return NextResponse.json({ days: DAYS, properties: removed, photos, failed });
+  return NextResponse.json({ days: DAYS, properties: removed, photos, demos, failed });
 }

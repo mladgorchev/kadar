@@ -35,6 +35,7 @@ export function parseAgency(v: unknown): Agency {
     accentColor: /^#[0-9a-f]{6}$/i.test(accent) ? accent : "",
     font: isBrandFont(o.font) ? o.font : "default",
     style: parseStyle(o.style),
+    ...(str(o.agent, 40) ? { agent: str(o.agent, 40) } : {}),
   };
 }
 

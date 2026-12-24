@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { canManage, personName, requireCtx } from "@/lib/auth";
+import { canManage, personName, personPhone, requireCtx } from "@/lib/auth";
 import { getAdmin } from "@/lib/supabase-admin";
 
 export const runtime = "nodejs";
@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   const members = await Promise.all(
     (data ?? []).map(async (m) => {
       const { data: u } = await db.auth.admin.getUserById(m.user_id);
-      return { userId: m.user_id, email: u?.user?.email ?? "", name: personName(u?.user?.user_metadata), role: m.role, joinedAt: m.created_at, you: m.user_id === ctx.userId };
+      return { userId: m.user_id, email: u?.user?.email ?? "", name: personName(u?.user?.user_metadata), phone: personPhone(u?.user?.user_metadata), role: m.role, joinedAt: m.created_at, you: m.user_id === ctx.userId };
     }),
   );
   let invites: { id: string; role: string; createdAt: string; expiresAt: string }[] = [];

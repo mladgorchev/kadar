@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { fmtWhen } from "./PageCard";
+import { nextFreeSlot, postTime } from "./post-time";
 import { json, type Api } from "./shared";
 
 export type Platform = "facebook" | "instagram" | "tiktok";
@@ -116,6 +117,22 @@ export function PublishCard(props: {
     }
   };
 
+  // „Следващ свободен ден“: the first day with nothing posted or scheduled by the agency, at its posting time.
+  const freeDay = async () => {
+    setError("");
+    setNote("");
+    try {
+      const r = await props.api("/api/posts");
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || "Календарът не се зареди.");
+      const slot = nextFreeSlot((j.posts ?? []).map((p: { when: string }) => p.when));
+      if (slot) setWhen(slot);
+      else setNote("Следващите 6 дни вече имат публикации: изберете ден и час.");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
   const publish = async () => {
     setBusy(true);
     setError("");
@@ -193,6 +210,12 @@ export function PublishCard(props: {
             <label>
               <span>Дата и час</span>
               <input type="datetime-local" value={when} min={localIn(10)} max={localIn(6 * 24 * 60)} onChange={(e) => setWhen(e.target.value)} />
+              <span className="row">
+                <button type="button" className="link-btn" onClick={freeDay} disabled={busy}>
+                  Следващ свободен ден ({postTime()})
+                </button>
+                <span className="field-hint">Денят без друга публикация на агенцията. Часът се сменя в Календар.</span>
+              </span>
             </label>
           )}
           <button type="button" className="cta" onClick={publish} disabled={busy || !text.trim()}>

@@ -77,6 +77,25 @@ export interface AgencyState {
   font: BrandFont;
   style: VideoStyle; // colours of each part of the video; {} = automatic
   logoDataUrl: string | null;
+  /** The agent's name, set by withAgent when the agency shows the agent's contact (then `phone` is theirs). */
+  agent?: string;
+}
+
+/** Someone in the team, with the name and work phone from their Профил. */
+export interface TeamPerson {
+  userId: string;
+  name: string | null;
+  email: string;
+  phone: string;
+}
+
+/**
+ * The brand as the property's videos, banners and carousel show it: with the agency's choice „телефон на агента“
+ * and an agent with a phone on the property, the agent's name and phone take the office's place.
+ */
+export function withAgent(brand: AgencyState, agent: TeamPerson | null | undefined): AgencyState {
+  if (brand.style.contact !== "agent" || !agent?.phone.trim()) return brand;
+  return { ...brand, phone: agent.phone.trim(), agent: (agent.name ?? "").trim() || undefined };
 }
 
 /** An agency saved on the server (a client), with its branding. */
@@ -102,7 +121,7 @@ export const toAgencyState = (a: SavedAgency): AgencyState => ({
   style: a.style ?? {},
   logoDataUrl: a.logo,
 });
-export const agencyPayload = (a: AgencyState) => ({ name: a.name, phone: a.phone, brandColor: a.brandColor, accentColor: a.accentColor, font: a.font, style: a.style });
+export const agencyPayload = (a: AgencyState) => ({ name: a.name, phone: a.phone, brandColor: a.brandColor, accentColor: a.accentColor, font: a.font, style: a.style, ...(a.agent ? { agent: a.agent } : {}) });
 
 /** A video as the API lists it. */
 export interface VideoItem {

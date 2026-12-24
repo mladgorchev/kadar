@@ -63,6 +63,8 @@ export interface BannerInput {
   logo: HTMLImageElement | null;
   agencyName: string;
   phone: string;
+  /** The agent's name when the agency shows the agent's contact (then `phone` is theirs). */
+  agent?: string;
   brandColor: string;
   accentColor: string; // "" = a colour for the status
   headFont: string; // CSS family of the agency's heading font
@@ -87,7 +89,18 @@ export function statusWord(kind: BannerKind, type: string): string {
 }
 
 /** The small line above the title and the contact call at the bottom. */
-export function bannerLines(kind: BannerKind): { kicker: string; call: string; pillLabel: string } {
+export function bannerLines(kind: BannerKind, agent?: string): { kicker: string; call: string; pillLabel: string } {
+  const l = linesOf(kind);
+  return agent?.trim() ? { ...l, call: callWith(l.call, agent) } : l;
+}
+
+/** „За оглед: Мария Иванова“, „Продавате имот? Обадете се на Мария Иванова“. */
+export function callWith(call: string, agent: string): string {
+  const name = agent.trim().slice(0, 28);
+  return /Обадете се$/.test(call) ? `${call} на ${name}` : `${call}: ${name}`;
+}
+
+function linesOf(kind: BannerKind): { kicker: string; call: string; pillLabel: string } {
   switch (kind) {
     case "sold":
       return { kicker: "Благодарим за доверието!", call: "Продавате имот? Обадете се", pillLabel: "" };
@@ -325,7 +338,7 @@ function drawPhoto(ctx: Ctx, b: BannerInput, W: number, H: number) {
   }
 
   // Bottom up: contact bar, then prices, title, place and facts.
-  const { kicker, call } = bannerLines(b.kind);
+  const { kicker, call } = bannerLines(b.kind, b.agent);
   const hasBar = !!(b.phone.trim() || b.agencyName.trim());
   const barH = hasBar ? 150 : 0;
   const barY = H - barH - (story ? 230 : hasBar ? 0 : 40);
@@ -476,7 +489,7 @@ function drawCollage(ctx: Ctx, b: BannerInput, W: number, H: number) {
     priceW = ctx.measureText(pill).width + 48;
   }
   const textW = reduced ? innerW - pad * 2 - priceW - 36 : datePill ? innerW - pad * 2 : innerW - pad * 2 - 170;
-  const { kicker, call, pillLabel } = bannerLines(b.kind);
+  const { kicker, call, pillLabel } = bannerLines(b.kind, b.agent);
   let titleTop = y + 100;
   if (datePill) {
     const ds = fit(ctx, pill, b.headWeight, b.headFont, textW - 48, 46, 28);
@@ -600,7 +613,7 @@ export function drawBanner(canvas: HTMLCanvasElement, b: BannerInput) {
 
 /** A banner's input for the minimal and premium looks. */
 function sheetOf(b: BannerInput): Sheet {
-  const { kicker, call } = bannerLines(b.kind);
+  const { kicker, call } = bannerLines(b.kind, b.agent);
   const pill = bannerPill(b.kind);
   return {
     label: statusWord(b.kind, b.type),
@@ -654,10 +667,11 @@ export function bannerFileName(kind: BannerKind, title: string): string {
 }
 
 /** A ready text for the post. */
-export function bannerCaption(kind: BannerKind, b: { title: string; place: string; facts: string[]; oldPrice: number | null; newPrice: number | null; when?: string; phone: string; agencyName: string }): string {
+export function bannerCaption(kind: BannerKind, b: { title: string; place: string; facts: string[]; oldPrice: number | null; newPrice: number | null; when?: string; phone: string; agencyName: string; agent?: string }): string {
   const what = [b.title, b.place].filter(Boolean).join(", ");
   const facts = b.facts.join(" · ");
-  const phone = b.phone.trim();
+  // With the agent's contact: „За оглед: Мария Иванова, 0888 123 456“.
+  const phone = b.phone.trim() && b.agent?.trim() ? `${b.agent.trim()}, ${b.phone.trim()}` : b.phone.trim();
   const tags = ["#имоти", b.place.split(",").pop()?.trim() ? `#имоти${b.place.split(",").pop()!.trim().replace(/\s+/g, "")}` : ""].filter(Boolean).join(" ");
   const price = b.newPrice ? `Цена: ${formatPrice(b.newPrice)}.` : "";
   if (kind === "new") return [`Нова оферта! ${what}.`, facts, price, phone ? `За оглед: ${phone}` : "", tags].filter(Boolean).join("\n");

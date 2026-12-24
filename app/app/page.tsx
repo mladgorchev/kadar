@@ -1,5 +1,6 @@
 "use client";
 
+import { Calendar } from "./Calendar";
 import { Social } from "./Social";
 import { isBrandFont, BRAND_FONTS, type BrandFont } from "@/lib/fonts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -30,7 +31,7 @@ interface WorkspaceView {
   billing?: BillingView;
 }
 
-type View = "home" | "properties" | "new" | "property" | "leads" | "brand" | "social" | "team" | "marketing" | "plan" | "profile";
+type View = "home" | "properties" | "new" | "property" | "leads" | "brand" | "social" | "calendar" | "team" | "marketing" | "plan" | "profile";
 
 /** Logos are kept small (max 800 px wide, PNG keeps transparency) so they save quickly with the agency. */
 async function shrinkLogo(file: Blob): Promise<string> {
@@ -52,7 +53,7 @@ function fromUrl(): { view: View; propId: string | null } {
   const v = q.get("view");
   // "videos" was the old Всички видеа page: its links open Имоти.
   if (v === "videos") return { view: "properties", propId: null };
-  if (v === "properties" || v === "new" || v === "leads" || v === "brand" || v === "social" || v === "team" || v === "marketing" || v === "plan" || v === "profile") return { view: v, propId: null };
+  if (v === "properties" || v === "new" || v === "leads" || v === "brand" || v === "social" || v === "calendar" || v === "team" || v === "marketing" || v === "plan" || v === "profile") return { view: v, propId: null };
   return { view: "home", propId: null };
 }
 
@@ -544,6 +545,21 @@ export default function Home() {
                 <input value={agency.phone} onChange={(e) => setAgency({ ...agency, phone: e.target.value })} inputMode="tel" placeholder="0888 123 456" />
               </label>
             </div>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={agency.style.contact === "agent"}
+                onChange={(e) => {
+                  const { contact: _c, ...rest } = agency.style; // eslint-disable-line @typescript-eslint/no-unused-vars
+                  setAgency({ ...agency, style: e.target.checked ? { ...rest, contact: "agent" } : rest });
+                }}
+              />
+              <span>Телефон на агента по имота вместо на офиса</span>
+            </label>
+            <p className="field-hint">
+              Във видеото, банерите и карусела излизат името и телефонът на агента, избран в данните на имота (от неговия Профил). Без
+              избран агент или телефон остава телефонът на офиса.
+            </p>
           </section>
           <section className="card">
             <div className="card-head"><h2>Марка</h2></div>
@@ -695,6 +711,8 @@ export default function Home() {
         onLeft={() => switchWorkspace("")}
       />
     );
+  else if (view === "calendar")
+    body = <Calendar api={api} canPublish={ws?.workspace.plan !== "free"} onOpen={(pid) => go("property", pid, [], "t=promo")} onPlan={() => go("plan")} />;
   else if (view === "social") body = <Social api={api} canConnect={ws?.role !== "member"} onPlan={() => go("plan")} />;
   else if (view === "profile") body = <Profile info={ws} onSaved={loadWorkspace} />;
   else if (view === "marketing") body = <Marketing />;
@@ -805,7 +823,7 @@ export default function Home() {
       </>
     );
 
-  const active: NavKey = view === "home" || view === "brand" || view === "leads" || view === "social" || view === "team" || view === "marketing" || view === "plan" || view === "profile" ? view : "properties";
+  const active: NavKey = view === "home" || view === "brand" || view === "leads" || view === "social" || view === "calendar" || view === "team" || view === "marketing" || view === "plan" || view === "profile" ? view : "properties";
 
   return (
     <AdminShell

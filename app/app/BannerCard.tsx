@@ -170,6 +170,7 @@ export function BannerCard(props: {
           logo: images.logo,
           agencyName: brand.name,
           phone: brand.phone,
+    agent: brand.agent,
           brandColor: brand.brandColor,
           accentColor: brand.accentColor,
           headFont: head,
@@ -199,6 +200,7 @@ export function BannerCard(props: {
     when,
     brand.name,
     brand.phone,
+    brand.agent,
     brand.brandColor,
     brand.accentColor,
     brand.font,
@@ -238,6 +240,7 @@ export function BannerCard(props: {
     newPrice: newP,
     when,
     phone: brand.phone,
+    agent: brand.agent,
     agencyName: brand.name,
   });
   // What „Публикувай“ below can post: a 4:5 banner; a Story banner is posted by hand from the phone.
@@ -427,6 +430,7 @@ export async function renderBanner(o: {
     logo,
     agencyName: brand.name,
     phone: brand.phone,
+    agent: brand.agent,
     brandColor: brand.brandColor,
     accentColor: brand.accentColor,
     headFont: head,
@@ -436,6 +440,6 @@ export async function renderBanner(o: {
   });
   const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.92));
   if (!blob) throw new Error("Банерът не можа да се запази. Опитайте отново.");
-  const caption = bannerCaption(kind, { title, place, facts, oldPrice: oldP, newPrice: newP, when, phone: brand.phone, agencyName: brand.name });
+  const caption = bannerCaption(kind, { title, place, facts, oldPrice: oldP, newPrice: newP, when, phone: brand.phone, agent: brand.agent, agencyName: brand.name });
   return { blob, caption, label: BANNER_KINDS.find((k) => k.key === kind)?.label ?? "Банер" };
 }

@@ -1024,3 +1024,51 @@ details.howto[open] summary { margin-bottom: 4px; }
 .adm .layout-tile .muted { font-size: 12.5px; font-weight: 400; }
 .adm .layout-tile.on { border-color: var(--brand, #0e3b2c); box-shadow: 0 0 0 2px var(--brand, #0e3b2c) inset; }
 @media (max-width: 560px) { .adm .layout-pick { grid-template-columns: 1fr; } .adm .layout-tile { grid-template-columns: 54px 1fr; justify-items: start; text-align: left; } .adm .layout-tile svg { grid-row: span 2; } }
+
+/* Photo check: dark or blurry photos, and a better cover (lib/photo-check.ts) */
+.adm .photo-check { background: #fff8eb; border: 1px solid #f3dcae; border-radius: 12px; padding: 10px 14px; margin: 0 0 12px; display: grid; gap: 6px; }
+.adm .photo-check p { margin: 0; font-size: 14px; color: var(--ink-2); }
+.adm .photo-check strong { color: var(--ink); font-weight: 600; }
+.adm .photo-check .link-btn { font-weight: 600; }
+.adm .thumb .badge.qc { top: auto; bottom: 40px; background: #b45309; }
+.adm .thumb .badge.tip { top: auto; bottom: 40px; background: #fff; color: var(--brand); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); }
+
+/* Календар: every post of the agency by day (app/app/Calendar.tsx) */
+.adm .cal-top { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.adm .cal-top .card { margin: 0; }
+.adm .cal-time { display: flex; align-items: center; gap: 12px; }
+.adm .cal-time input { width: auto; }
+.adm .cal-next { margin: 8px 0 0; font-size: 14px; }
+.adm .cal-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.adm .cal-list button { width: 100%; display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; text-align: left; border: 0; box-shadow: none; background: transparent; padding: 6px 8px; border-radius: 8px; font-weight: 450; min-height: 0; }
+.adm .cal-list button:hover { background: var(--hover); }
+.adm .cal-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm .cal-net { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; padding: 1px 5px; border-radius: 4px; color: #fff; background: #555; }
+.adm .cal-net.facebook, .adm .cal-post.facebook .cal-net { background: #1877f2; }
+.adm .cal-net.instagram, .adm .cal-post.instagram .cal-net { background: #c13584; }
+.adm .cal-net.tiktok, .adm .cal-post.tiktok .cal-net { background: #111; }
+.adm .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.adm .cal-head h2 { margin: 0; text-transform: capitalize; }
+.adm .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--border-2); border-left: 1px solid var(--border-2); }
+.adm .cal-wd { padding: 6px 8px; font-size: 12px; font-weight: 600; color: var(--ink-2); border-right: 1px solid var(--border-2); border-bottom: 1px solid var(--border-2); background: var(--hover); }
+.adm .cal-day { min-height: 96px; padding: 6px; border-right: 1px solid var(--border-2); border-bottom: 1px solid var(--border-2); display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.adm .cal-day.out { background: #fafaf8; }
+.adm .cal-day.out .cal-n { opacity: 0.45; }
+.adm .cal-day.today .cal-n { background: var(--brand); color: #fff; border-radius: 999px; padding: 0 7px; align-self: flex-start; }
+.adm .cal-n { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.adm .cal-wd-m { display: none; }
+.adm .cal-post { display: block; width: 100%; text-align: left; font-size: 11.5px; font-weight: 450; line-height: 1.3; padding: 3px 5px; border-radius: 6px; border: 1px solid var(--border-2); background: #fff; box-shadow: none; min-height: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.adm .cal-post.soon { border-style: dashed; border-color: var(--brand); background: #f3faf6; }
+.adm .cal-post.failed { border-color: #d92d20; background: #fef3f2; }
+.adm .cal-legend { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.adm .cal-dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--border-2); background: #fff; }
+.adm .cal-dot.soon { border: 1px dashed var(--brand); background: #f3faf6; }
+@media (max-width: 860px) {
+  .adm .cal-top { grid-template-columns: 1fr; }
+  /* On a phone the month becomes a list of the days that have posts. */
+  .adm .cal-grid { display: block; border: 0; }
+  .adm .cal-wd, .adm .cal-day:not(.has) { display: none; }
+  .adm .cal-day { min-height: 0; border: 0; border-bottom: 1px solid var(--border-2); padding: 10px 0; }
+  .adm .cal-wd-m { display: inline; }
+  .adm .cal-post { white-space: normal; font-size: 13px; padding: 6px 8px; }
+}

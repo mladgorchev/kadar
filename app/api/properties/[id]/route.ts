@@ -1,3 +1,4 @@
+import { getAdmin } from "@/lib/supabase-admin";
 import { NextResponse } from "next/server";
 import { getAgencies, isId } from "@/lib/agencies";
 import { requireCtx } from "@/lib/auth";
@@ -5,6 +6,11 @@ import { getProperties, MAX_PROPERTY_PHOTOS, parsePropertyData, PHOTO_NAME, REF_
 import { formatPrice } from "@/lib/format";
 import { getStore } from "@/lib/store";
 import { videoView } from "@/lib/videos";
+
+async function isMember(ws: string, userId: string): Promise<boolean> {
+  const { data } = await getAdmin()!.from("workspace_members").select("user_id").eq("workspace_id", ws).eq("user_id", userId).maybeSingle();
+  return !!data;
+}
 
 export const runtime = "nodejs";
 
@@ -63,7 +69,7 @@ export async function PUT(req: Request, { params }: Params) {
     const cur = await props.get(ctx.workspaceId, id);
     if (!cur) return NextResponse.json({ error: "Имотът не е намерен." }, { status: 404 });
     const patch: PropertyPatch = {};
-    const own = { status: cur.data.status, oldPrice: cur.data.oldPrice, log: cur.data.log, posts: cur.data.posts, counted: cur.data.counted, originals: cur.data.originals };
+    const own = { status: cur.data.status, oldPrice: cur.data.oldPrice, log: cur.data.log, posts: cur.data.posts, counted: cur.data.counted, originals: cur.data.originals, agentId: cur.data.agentId };
     if (body.data) {
       patch.data = { ...parsePropertyData(body.data), ...own };
       // Saves that don't send the channel texts (older pages, other screens) keep them.
@@ -74,6 +80,14 @@ export async function PUT(req: Request, { params }: Params) {
         const made = (await getStore().listByProperty(id, 50)).some((r) => r.status !== "error");
         if (made) return NextResponse.json({ error: LOCKED_PLACE, code: "place" }, { status: 400 });
       }
+    }
+    // The agent on the property: someone in this workspace, or "" for none.
+    if (typeof body.agentId === "string") {
+      const agentId = body.agentId;
+      if (agentId && !(ctx.userId && isId(agentId) && (await isMember(ctx.workspaceId, agentId)))) {
+        return NextResponse.json({ error: "Този човек не е в екипа." }, { status: 400 });
+      }
+      patch.data = { ...(patch.data ?? cur.data), agentId };
     }
     if (body.agencyId === null) patch.agencyId = null;
     else if (isId(body.agencyId)) {

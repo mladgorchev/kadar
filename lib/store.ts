@@ -34,6 +34,8 @@ export interface JobInput {
   /** The property's photo files the video was made from, and their fingerprints (null: unreadable). */
   sourcePhotos?: string[];
   photoHashes?: (string | null)[];
+  /** A free try from the website („Пробно видео“, lib/demo.ts): no workspace, and only its own page shows it. */
+  demo?: boolean;
 }
 
 export interface JobRow {
@@ -58,6 +60,8 @@ export interface UploadTarget {
 }
 
 export interface Store {
+  /** Save one input file from the server (the website's free try fetches the listing's photos itself). */
+  putFile(id: string, name: string, data: Buffer, contentType: string): Promise<void>;
   kind: "supabase" | "local";
   createJob(id: string, input: JobInput): Promise<void>;
   getJob(id: string): Promise<JobRow | null>;
@@ -154,6 +158,11 @@ class SupabaseStore implements Store {
         };
       }),
     );
+  }
+
+  async putFile(id: string, name: string, data: Buffer, contentType: string) {
+    const { error } = await this.files().upload(objectPath(id, name), data, { contentType, upsert: true });
+    if (error) throw new Error(`Storage: could not save ${name}: ${error.message}`);
   }
 
   async listFiles(id: string) {
@@ -278,6 +287,11 @@ class LocalStore implements Store {
       method: "PUT" as const,
       headers: { "content-type": f.contentType },
     }));
+  }
+
+  async putFile(id: string, name: string, data: Buffer) {
+    await fs.mkdir(path.join(localJobDir(id), "in"), { recursive: true });
+    await fs.writeFile(path.join(localJobDir(id), "in", name), data);
   }
 
   async listFiles(id: string) {

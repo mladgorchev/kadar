@@ -164,6 +164,7 @@ export default async function PropertyPublicPage({ params }: Props) {
             {(phone || a?.name) && (
               <section className="pp-card pp-contact">
                 {a?.name && <p className="pp-contact-name">{a.name}</p>}
+                {a?.agent && <p className="pp-contact-agent">{a.agent}</p>}
                 {tel && (
                   <a className="pp-btn" href={`tel:${tel}`}>
                     Обадете се: {phone}

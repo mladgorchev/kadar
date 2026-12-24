@@ -15,6 +15,8 @@ export interface VideoStyle {
   bodyFont?: BrandFont; // facts, place and "За оглед:"; default DejaVu Sans
   /** The design: "classic" (bands at the top, default), "minimal" (tall photo, text on a panel), "premium" (dark, framed photo). */
   layout?: VideoLayout;
+  /** Whose phone the videos, banners and carousel show: the office's (default) or the agent's on the property. */
+  contact?: "agent";
 }
 
 export type VideoLayout = "classic" | "minimal" | "premium";
@@ -40,6 +42,7 @@ export function parseStyle(v: unknown): VideoStyle {
   }
   if (isBrandFont(o.bodyFont) && o.bodyFont !== "default") out.bodyFont = o.bodyFont;
   if (isLayout(o.layout) && o.layout !== "classic") out.layout = o.layout;
+  if (o.contact === "agent") out.contact = "agent";
   return out;
 }
 
