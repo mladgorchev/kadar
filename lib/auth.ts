@@ -24,6 +24,8 @@ export interface Ctx {
   workspaceName: string;
   role: Role;
   plan: Plan;
+  /** When the workspace was made: its 7-day trial counts from it (lib/plans.ts). */
+  createdAt?: string | null;
 }
 
 export const LOCAL_WORKSPACE = "local";
@@ -63,13 +65,13 @@ export async function requireUser(req: Request): Promise<{ id: string; email: st
 interface MemberRow {
   workspace_id: string;
   role: Role;
-  workspaces: { name: string; plan: Plan } | null;
+  workspaces: { name: string; plan: Plan; created_at?: string | null } | null;
 }
 
-export async function listMemberships(userId: string): Promise<{ id: string; name: string; plan: Plan; role: Role }[]> {
+export async function listMemberships(userId: string): Promise<{ id: string; name: string; plan: Plan; role: Role; createdAt: string | null }[]> {
   const { data, error } = await getAdmin()!
     .from("workspace_members")
-    .select("workspace_id, role, workspaces(name, plan)")
+    .select("workspace_id, role, workspaces(name, plan, created_at)")
     .eq("user_id", userId)
     .order("created_at", { ascending: true });
   if (error) throw dbError(error.message);
@@ -78,6 +80,7 @@ export async function listMemberships(userId: string): Promise<{ id: string; nam
     name: m.workspaces?.name ?? "",
     plan: m.workspaces?.plan ?? "free",
     role: m.role,
+    createdAt: m.workspaces?.created_at ?? null,
   }));
 }
 
@@ -116,7 +119,7 @@ export async function requireCtx(req: Request): Promise<Ctx | NextResponse> {
     const wanted = req.headers.get("x-workspace-id");
     const ws = list.find((w) => w.id === wanted) ?? list[0];
     if (!ws) return fail(500, "Няма работно пространство.");
-    return { userId: user.id, email: user.email, name: personName(user.meta), workspaceId: ws.id, workspaceName: ws.name, role: ws.role, plan: ws.plan };
+    return { userId: user.id, email: user.email, name: personName(user.meta), workspaceId: ws.id, workspaceName: ws.name, role: ws.role, plan: ws.plan, createdAt: ws.createdAt };
   } catch (e) {
     return fail(500, (e as Error).message);
   }

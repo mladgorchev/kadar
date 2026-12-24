@@ -1,13 +1,14 @@
 /**
- * Creates (or brings up to date) what Ogledom needs in a Stripe account: the Агент and Агенция monthly prices,
- * the founders' coupon (€12 instead of €19 for the first 20 agencies, code OSNOVATEL) and the customer portal.
- * Safe to run again. Run once per account and mode (test, then live):
- *   STRIPE_SECRET_KEY=sk_test_… npx tsx scripts/stripe-setup.ts
+ * Creates (or brings up to date) what Ogledom needs in a Stripe account: the Старт, Агент and Агенция prices (monthly
+ * and yearly, the year at 10 months' price), the extra-property packs (1 for €5, 5 for €15), the founders' discount
+ * (30% off any plan for as long as they stay, first 20 agencies, code OSNOVATEL) and the customer portal.
+ * Old prices of our products that no longer match are archived. Safe to run again. Once per account and mode:
+ *   STRIPE_SECRET_KEY=sk_… npx tsx scripts/stripe-setup.ts
  */
-import { PAID_PLANS } from "../lib/plans";
+import { CREDIT_PACKS, PAID_PLANS } from "../lib/plans";
 import { stripe, StripeError } from "../lib/stripe";
 
-const FOUNDER = { coupon: "ogledom_founder", code: "OSNOVATEL", offEur: 7, max: 20 };
+const FOUNDER = { coupon: "ogledom_founder_30", old: "ogledom_founder", code: "OSNOVATEL", percent: 30, max: 20 };
 
 async function getOrNull<T>(path: string): Promise<T | null> {
   try {
@@ -18,59 +19,91 @@ async function getOrNull<T>(path: string): Promise<T | null> {
   }
 }
 
-interface Price { id: string; unit_amount: number; currency: string; product: string }
+interface Price { id: string; unit_amount: number; currency: string; product: string; lookup_key: string | null; recurring: { interval: string } | null }
+
+async function product(id: string, fields: Record<string, unknown>) {
+  if (!(await getOrNull(`products/${id}`))) await stripe("POST", "products", { id, ...fields });
+  else await stripe("POST", `products/${id}`, fields);
+}
+
+/** The active price under a lookup key, made anew (and the key moved) when the amount or interval changed. */
+async function price(productId: string, key: string, eur: number, interval: "month" | "year" | null, metadata: Record<string, string>): Promise<string> {
+  const found = await stripe<{ data: Price[] }>("GET", "prices", { lookup_keys: [key], active: true, limit: 1 });
+  const p = found.data[0];
+  if (p && p.unit_amount === eur * 100 && p.currency === "eur" && p.product === productId && (p.recurring?.interval ?? null) === interval) {
+    console.log(`price ${key}: ${p.id} (€${eur})`);
+    return p.id;
+  }
+  const made = await stripe<Price>("POST", "prices", {
+    product: productId,
+    currency: "eur",
+    unit_amount: eur * 100,
+    ...(interval ? { recurring: { interval } } : {}),
+    lookup_key: key,
+    transfer_lookup_key: true,
+    tax_behavior: "exclusive",
+    metadata,
+  });
+  console.log(`price ${key}: created ${made.id} (€${eur}${interval ? `/${interval}` : ""})`);
+  return made.id;
+}
+
+/** Archives a product's other active prices, so the portal and old links can't use them. */
+async function archiveOthers(productId: string, keep: string[]) {
+  const list = await stripe<{ data: Price[] }>("GET", "prices", { product: productId, active: true, limit: 100 });
+  for (const p of list.data) {
+    if (keep.includes(p.id)) continue;
+    await stripe("POST", `prices/${p.id}`, { active: false });
+    console.log(`price ${p.id} (${p.lookup_key ?? "no key"}): archived`);
+  }
+}
 
 async function main() {
-  const prices: Record<string, string> = {};
+  const prices: Record<string, string[]> = {};
   for (const [plan, p] of Object.entries(PAID_PLANS)) {
     const productId = `ogledom_${plan}`;
-    const product = await getOrNull<{ id: string }>(`products/${productId}`);
-    const productFields = {
+    await product(productId, {
       name: `Огледом ${p.label}`,
-      description: `До ${p.limit} имота на месец, видеа без надпис „Създадено с Огледом“.`,
+      description: `До ${p.limit} нови имота на месец, ${p.people === 1 ? "1 човек" : `до ${p.people} души`}.`,
       metadata: { plan, limit: String(p.limit) },
-    };
-    if (!product) await stripe("POST", "products", { id: productId, ...productFields });
-    else await stripe("POST", `products/${productId}`, productFields);
-
-    const found = await stripe<{ data: Price[] }>("GET", "prices", { lookup_keys: [p.lookupKey], active: true, limit: 1 });
-    let price = found.data[0];
-    if (!price || price.unit_amount !== p.priceEur * 100 || price.currency !== "eur" || price.product !== productId) {
-      // Prices can't change: make a new one and move the lookup key to it.
-      price = await stripe<Price>("POST", "prices", {
-        product: productId,
-        currency: "eur",
-        unit_amount: p.priceEur * 100,
-        recurring: { interval: "month" },
-        lookup_key: p.lookupKey,
-        transfer_lookup_key: true,
-        tax_behavior: "exclusive",
-        metadata: { plan },
-      });
-      console.log(`price ${plan}: created ${price.id} (€${p.priceEur}/month)`);
-    } else console.log(`price ${plan}: ${price.id} (€${p.priceEur}/month)`);
-    prices[plan] = price.id;
+    });
+    const month = await price(productId, p.lookupKey, p.priceEur, "month", { plan });
+    const year = await price(productId, p.yearKey, p.yearEur, "year", { plan });
+    await archiveOthers(productId, [month, year]);
+    prices[plan] = [month, year];
+  }
+  for (const [pack, c] of Object.entries(CREDIT_PACKS)) {
+    const productId = `ogledom_credit_${c.credits}`;
+    await product(productId, { name: `Огледом: ${c.label} допълнително`, description: "Без срок. Важи за всеки имот, след като планът за месеца свърши.", metadata: { credits: String(c.credits), pack } });
+    const id = await price(productId, c.lookupKey, c.eur, null, { credits: String(c.credits) });
+    await archiveOthers(productId, [id]);
   }
 
-  // Founders: €7 off the Агент plan for as long as they stay, first 20 agencies.
+  // Founders: 30% off any plan for as long as they stay, first 20 agencies, code OSNOVATEL.
   if (!(await getOrNull(`coupons/${FOUNDER.coupon}`))) {
     await stripe("POST", "coupons", {
       id: FOUNDER.coupon,
       name: "Основателска цена",
-      amount_off: FOUNDER.offEur * 100,
-      currency: "eur",
+      percent_off: FOUNDER.percent,
       duration: "forever",
       max_redemptions: FOUNDER.max,
-      applies_to: { products: ["ogledom_agent"] },
+      applies_to: { products: Object.keys(PAID_PLANS).map((p) => `ogledom_${p}`) },
     });
     console.log(`coupon: created ${FOUNDER.coupon}`);
   } else console.log(`coupon: ${FOUNDER.coupon}`);
-  const codes = await stripe<{ data: { id: string }[] }>("GET", "promotion_codes", { code: FOUNDER.code, limit: 1 });
-  if (!codes.data.length) {
+  // The code moves from the old coupon (€7 off the old €19 plan) to the new one.
+  const codes = await stripe<{ data: { id: string; coupon?: { id: string }; promotion?: { coupon?: string | { id: string } } }[] }>("GET", "promotion_codes", { code: FOUNDER.code, active: true, limit: 5 });
+  const couponOf = (c: (typeof codes.data)[number]) => c.coupon?.id ?? (typeof c.promotion?.coupon === "string" ? c.promotion.coupon : c.promotion?.coupon?.id);
+  for (const c of codes.data) {
+    if (couponOf(c) !== FOUNDER.coupon) {
+      await stripe("POST", `promotion_codes/${c.id}`, { active: false });
+      console.log(`promotion code ${c.id}: deactivated (old coupon)`);
+    }
+  }
+  if (!codes.data.some((c) => couponOf(c) === FOUNDER.coupon)) {
     try {
       await stripe("POST", "promotion_codes", { coupon: FOUNDER.coupon, code: FOUNDER.code });
     } catch (e) {
-      // Newer API versions name the coupon this way.
       if (!(e instanceof StripeError && e.status === 400)) throw e;
       await stripe("POST", "promotion_codes", { promotion: { type: "coupon", coupon: FOUNDER.coupon }, code: FOUNDER.code });
     }
@@ -89,7 +122,7 @@ async function main() {
         enabled: true,
         default_allowed_updates: ["price"],
         proration_behavior: "create_prorations",
-        products: Object.keys(PAID_PLANS).map((plan) => ({ product: `ogledom_${plan}`, prices: [prices[plan]] })),
+        products: Object.keys(PAID_PLANS).map((plan) => ({ product: `ogledom_${plan}`, prices: prices[plan] })),
       },
     },
     metadata: { app: "ogledom" },

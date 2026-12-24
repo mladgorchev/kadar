@@ -18,16 +18,18 @@ import Marketing from "./Marketing";
 import { Profile } from "./Profile";
 import { JobWatcher, revealVideos } from "./JobWatcher";
 import { Plan, type BillingView } from "./Plan";
-import { agencyPayload, APP, BLANK_AGENCY, json, NeedsCode, titleOf, toAgencyState, type AgencyState, type PropertySummary, type SavedAgency, type PlanUsage } from "./shared";
+import { agencyPayload, APP, BLANK_AGENCY, json, NeedsCode, titleOf, toAgencyState, type AgencyState, type PropertySummary, type SavedAgency, type PlanUsage, type PlanFeatures } from "./shared";
 
 /** The signed-in person's workspace, from /api/workspace. */
 interface WorkspaceView {
   email: string | null;
   name?: string | null;
-  workspace: { id: string; name: string; plan: "free" | "agent" | "agency" | "unlimited" };
+  workspace: { id: string; name: string; plan: "free" | "start" | "agent" | "agency" | "unlimited" };
   role: "owner" | "admin" | "member";
   workspaces: { id: string; name: string; role: string }[];
   usage: PlanUsage | null;
+  features?: PlanFeatures;
+  trialEndsAt?: string | null;
   billing?: BillingView;
 }
 
@@ -433,6 +435,21 @@ export default function Home() {
     }
   };
 
+  // Back from paying for extra properties (?bought=N) on any screen: Stripe's webhook adds them within seconds.
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    if (!(Number(q.get("bought")) > 0) || q.get("view") === "plan") return;
+    q.delete("bought");
+    history.replaceState(null, "", `${location.pathname}?${q.toString()}`);
+    let n = 0;
+    const t = setInterval(() => {
+      n++;
+      loadWorkspace();
+      if (n >= 6) clearInterval(t);
+    }, 2500);
+    return () => clearInterval(t);
+  }, []);
+
   // Changes to a saved agency are saved automatically, a moment after the last edit.
   useEffect(() => {
     if (!agencyId) return;
@@ -556,6 +573,11 @@ export default function Home() {
               />
               <span>Телефон на агента по имота вместо на офиса</span>
             </label>
+            {ws?.features && !ws.features.agentContact && (
+              <p className="field-hint warn-text">
+                В плановете „Агент“ и „Агенция“. Сега във видеата излиза телефонът на офиса. <a href="/app?view=plan">Виж плановете</a>
+              </p>
+            )}
             <p className="field-hint">
               Във видеото, банерите и карусела излизат името и телефонът на агента, избран в данните на имота (от неговия Профил). Без
               избран агент или телефон остава телефонът на офиса.
@@ -712,7 +734,7 @@ export default function Home() {
       />
     );
   else if (view === "calendar")
-    body = <Calendar api={api} canPublish={ws?.workspace.plan !== "free"} onOpen={(pid) => go("property", pid, [], "t=promo")} onPlan={() => go("plan")} />;
+    body = <Calendar api={api} canPublish={ws?.features?.publish ?? ws?.workspace.plan !== "free"} onOpen={(pid) => go("property", pid, [], "t=promo")} onPlan={() => go("plan")} />;
   else if (view === "social") body = <Social api={api} canConnect={ws?.role !== "member"} onPlan={() => go("plan")} />;
   else if (view === "profile") body = <Profile info={ws} onSaved={loadWorkspace} />;
   else if (view === "marketing") body = <Marketing />;
@@ -803,6 +825,10 @@ export default function Home() {
         multi={multi}
         brandFor={brandFor}
         usage={ws?.usage ?? null}
+        plan={ws?.workspace.plan ?? "free"}
+        billing={ws?.billing}
+        agentContact={ws?.features?.agentContact ?? true}
+        onBought={refresh}
         onSocial={() => go("social")}
         notes={propNotes}
         onPlan={() => go("plan")}
@@ -819,7 +845,7 @@ export default function Home() {
     body = (
       <>
         {codeCard && <div className="list-wrap">{codeCard}</div>}
-        <PropertiesList list={properties} note={propertiesNote} agencies={agencies} multi={multi} onOpen={(id) => go("property", id)} onNew={() => go("new")} usage={ws?.usage ?? null} onPlan={() => go("plan")} />
+        <PropertiesList list={properties} note={propertiesNote} agencies={agencies} multi={multi} onOpen={(id) => go("property", id)} onNew={() => go("new")} usage={ws?.usage ?? null} plan={ws?.workspace.plan ?? "free"} billing={ws?.billing} onBought={refresh} onPlan={() => go("plan")} />
       </>
     );
 

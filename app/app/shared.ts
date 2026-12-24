@@ -249,30 +249,45 @@ export async function uploadPhotos(api: Api, propertyId: string, blobs: Blob[], 
 export const fmtDate = (iso: string) => new Date(iso).toLocaleString("bg-BG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 export const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("bg-BG", { day: "numeric", month: "short", year: "numeric" });
 
-/** The plan's usage, from /api/workspace: "start" = the free properties to begin with, "month" = this month's. */
+/** The plan's usage, from /api/workspace: "trial" = the 7 days to try, "month" = this month's, "none" = no plan. */
 export interface PlanUsage {
-  kind: "start" | "month";
+  kind: "trial" | "month" | "none";
   free: boolean;
   used: number;
   limit: number;
   resetsAt: string | null;
+  /** Extra properties bought and not used yet. */
+  credits: number;
 }
 
-export const atLimit = (u: PlanUsage | null | undefined) => !!u && u.used >= u.limit;
+/** What the plan includes beyond the number of properties (lib/plans.ts featuresOf). */
+export interface PlanFeatures {
+  people: number;
+  publish: boolean;
+  agentContact: boolean;
+  teamLeads: boolean;
+}
+
+/** No room left for a new property: the plan's month (or trial) is used and nothing bought is left. */
+export const atLimit = (u: PlanUsage | null | undefined) => !!u && u.used >= u.limit && !(u.credits > 0);
+/** The next new property will take one of the bought ones. */
+export const onCredit = (u: PlanUsage | null | undefined) => !!u && u.used >= u.limit && u.credits > 0;
 
 export const dayBg = (iso: string) => new Date(iso).toLocaleDateString("bg-BG", { day: "numeric", month: "long", timeZone: "Europe/Sofia" });
 
 /** Why no new property can get a video now, and when it can. */
 export function limitText(u: PlanUsage): string {
-  const when = u.resetsAt ? dayBg(u.resetsAt) : "";
-  return u.free
-    ? `Използвахте безплатните имоти.${when ? ` Следващият безплатен имот е от ${when}.` : ""}`
-    : `Използвахте имотите за този месец (${u.used} от ${u.limit}).${when ? ` Нови имоти отново от ${when}.` : ""}`;
+  if (u.kind === "none") return "Пробният период свърши. Изберете план или купете имот.";
+  if (u.kind === "trial") return `Използвахте ${u.limit}-те имота от пробния период.`;
+  const when = u.resetsAt ? ` Нови имоти по плана отново от ${dayBg(u.resetsAt)}.` : "";
+  return `Използвахте имотите за този месец (${u.used} от ${u.limit}).${when}`;
 }
 
-/** One line for the sidebar and banners, e.g. "Този месец: 5 от 20 имота". */
+/** One line for the sidebar and banners, e.g. "Този месец: 5 от 15 имота". */
 export function usageLine(u: PlanUsage): string {
+  const extra = u.credits > 0 ? ` + ${u.credits} купени` : "";
+  if (u.kind === "none") return u.credits > 0 ? `Купени имоти: ${u.credits}` : "Без план";
   const n = Math.min(u.used, u.limit);
   const word = u.limit === 1 ? "имот" : "имота";
-  return u.kind === "start" ? `Безплатни имоти: ${n} от ${u.limit}` : `Този месец: ${n} от ${u.limit} ${word}`;
+  return u.kind === "trial" ? `Пробен период: ${n} от ${u.limit} ${word}${extra}` : `Този месец: ${n} от ${u.limit} ${word}${extra}`;
 }

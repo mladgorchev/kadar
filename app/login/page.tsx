@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { AuthFrame } from "@/components/AuthFrame";
 import { accountsOn, authMessage, browserSupabase, safeNext } from "@/lib/client-auth";
 import { APP_NAME } from "@/lib/brand";
-import { FREE_START } from "@/lib/plans";
+import { TRIAL_DAYS } from "@/lib/plans";
 
 const APP = APP_NAME;
 // Sign-in with a code sent by email. Needs working email sending in Supabase (custom SMTP), so it is off until
@@ -196,7 +196,7 @@ function LoginForm() {
   return (
     <>
       <h1>{mode === "in" ? "Вход" : "Създайте акаунт"}</h1>
-      <p className="sub">{mode === "in" ? `за да продължите към ${APP}` : `Първите ${FREE_START} имота са безплатни. Не е нужна карта.`}</p>
+      <p className="sub">{mode === "in" ? `за да продължите към ${APP}` : `${TRIAL_DAYS} дни безплатно, с всичко. Не е нужна карта.`}</p>
       <form onSubmit={submit} className="auth-form">
         <label>
           <span>Имейл</span>

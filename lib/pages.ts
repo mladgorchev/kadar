@@ -298,11 +298,11 @@ export async function markLeadsSeen(ws: string, ids: string[]): Promise<void> {
   if (error) throw dbError(error.message);
 }
 
-/** The emails of a workspace's members, to tell them about a request. */
-export async function memberEmails(ws: string): Promise<string[]> {
+/** The emails of a workspace's members, to tell them about a request: everyone, or (`all` false) the owner and admins. */
+export async function memberEmails(ws: string, all = true): Promise<string[]> {
   const a = db();
-  const { data } = await a.from("workspace_members").select("user_id").eq("workspace_id", ws).limit(20);
-  const ids = ((data ?? []) as { user_id: string }[]).map((r) => r.user_id);
+  const { data } = await a.from("workspace_members").select("user_id, role").eq("workspace_id", ws).limit(20);
+  const ids = ((data ?? []) as { user_id: string; role: string }[]).filter((r) => all || r.role !== "member").map((r) => r.user_id);
   const users = await Promise.all(ids.map((id) => a.auth.admin.getUserById(id).then((r) => r.data.user?.email ?? null, () => null)));
   return users.filter((e): e is string => !!e);
 }

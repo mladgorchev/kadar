@@ -32,7 +32,7 @@ export async function POST(req: Request, { params }: Params) {
   if (ctx instanceof Response) return ctx;
   const { id } = await params;
   if (!isId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (!publishOn() || !allowed(ctx)) return NextResponse.json({ error: "Публикуването е в платените планове." }, { status: 403 });
+  if (!publishOn() || !allowed(ctx)) return NextResponse.json({ error: "Публикуването е в платените планове. Изберете план в „План и плащане“." }, { status: 403 });
   const body = await req.json().catch(() => null);
   const platform = body?.platform as Platform;
   if (!PLATFORMS.includes(platform)) return NextResponse.json({ error: "Invalid platform" }, { status: 400 });
@@ -72,7 +72,7 @@ export async function DELETE(req: Request, { params }: Params) {
   if (ctx instanceof Response) return ctx;
   const { id } = await params;
   if (!isId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (!publishOn() || !allowed(ctx)) return NextResponse.json({ error: "Публикуването е в платените планове." }, { status: 403 });
+  if (!publishOn() || !allowed(ctx)) return NextResponse.json({ error: "Публикуването е в платените планове. Изберете план в „План и плащане“." }, { status: 403 });
   const post = new URL(req.url).searchParams.get("post") ?? "";
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(post)) return NextResponse.json({ error: "Invalid post" }, { status: 400 });
   try {

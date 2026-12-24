@@ -1090,3 +1090,10 @@ details.howto[open] summary { margin-bottom: 4px; }
 @media (max-width: 640px) {
   .adm .intro-have { grid-template-columns: 1fr; }
 }
+
+/* LimitBox: the plan's properties are used → buy more or move up */
+.adm .limit-box { display: grid; gap: 10px; align-items: start; }
+.adm .limit-box .limit-text { display: grid; gap: 4px; }
+.adm .limit-box .limit-nudge { font-weight: 600; color: #1f6f4a; }
+.adm .limit-box .limit-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.adm .limit-box .banner { margin: 0; }

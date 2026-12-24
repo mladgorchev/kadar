@@ -204,11 +204,14 @@ export function Dashboard(props: {
   const metrics = (
     <div className="m-grid">
       <button type="button" className="m-card" onClick={() => props.onOpen({ view: "plan" })}>
-        <span className="m-label">{u?.kind === "start" ? "Безплатни имоти" : "Имоти този месец"}</span>
+        <span className="m-label">{u?.kind === "trial" ? "Пробен период" : u?.kind === "none" ? "Купени имоти" : "Имоти този месец"}</span>
         <span className="m-main">
           <span>
-            <span className="m-num">{u ? `${Math.min(u.used, u.limit)} от ${u.limit}` : "—"}</span>
-            <span className="m-sub">{u?.resetsAt ? `${u.kind === "start" ? "следващ безплатен от" : "нови от"} ${dayBg(u.resetsAt)}` : "по плана"}</span>
+            <span className="m-num">{u ? (u.kind === "none" ? String(u.credits) : `${Math.min(u.used, u.limit)} от ${u.limit}`) : "—"}</span>
+            <span className="m-sub">
+              {u?.kind === "none" ? "изберете план" : u?.resetsAt ? `${u.kind === "trial" ? "до" : "нови от"} ${dayBg(u.resetsAt)}` : "по плана"}
+              {u && u.kind !== "none" && u.credits > 0 ? `, + ${u.credits} купени` : ""}
+            </span>
           </span>
           {u && <Ring part={u.used / Math.max(1, u.limit)} />}
         </span>

@@ -21,7 +21,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const ctx = await requireCtx(req);
   if (ctx instanceof Response) return ctx;
-  if (!publishOn() || !allowed(ctx)) return NextResponse.json({ error: "Публикуването е в платените планове." }, { status: 403 });
+  if (!publishOn() || !allowed(ctx)) return NextResponse.json({ error: "Публикуването е в платените планове. Изберете план в „План и плащане“." }, { status: 403 });
   if (ctx.role === "member") return NextResponse.json({ error: "Профилите се свързват от собственика или администратор на екипа." }, { status: 403 });
   const body = await req.json().catch(() => null);
   const platform = body?.platform as Platform;

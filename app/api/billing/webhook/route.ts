@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { syncSubscription } from "@/lib/billing";
+import { addCredits, syncSubscription } from "@/lib/billing";
 import { stripe, type StripeSubscription, verifySignature } from "@/lib/stripe";
 import { getAdmin } from "@/lib/supabase-admin";
 
@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 /**
  * Stripe's webhook (Stripe Dashboard → Developers → Webhooks → this URL). Checked with STRIPE_WEBHOOK_SECRET.
- * Events: checkout.session.completed, customer.subscription.created / updated / deleted.
+ * Events: checkout.session.completed (plans and bought properties), customer.subscription.created / updated / deleted.
  * The subscription is always read again from Stripe, so events arriving out of order can't set an old state.
  */
 export async function POST(req: Request) {
@@ -25,6 +25,20 @@ export async function POST(req: Request) {
   const obj = event.data?.object ?? {};
   try {
     let subId: string | null = null;
+    if (event.type === "checkout.session.completed" && obj.mode === "payment") {
+      // Extra properties bought without a plan (app/api/billing/credits): added once per session.
+      const meta = (obj.metadata as Record<string, string>) ?? {};
+      const ws = (obj.client_reference_id as string) || meta.workspace_id || "";
+      const n = Number(meta.credits);
+      if (ws && Number.isInteger(n) && n > 0 && obj.payment_status === "paid") {
+        if (typeof obj.customer === "string") {
+          await getAdmin()?.from("workspaces").update({ stripe_customer_id: obj.customer }).eq("id", ws).is("stripe_customer_id", null);
+        }
+        const added = await addCredits(ws, n, `cs:${obj.id}`, Number(meta.eur) || Number(obj.amount_total ?? 0) / 100);
+        return NextResponse.json({ received: true, credits: added ? n : 0 });
+      }
+      return NextResponse.json({ received: true });
+    }
     if (event.type === "checkout.session.completed") {
       // Link the customer to the workspace first, so the subscription finds it.
       const ws = (obj.client_reference_id as string) || ((obj.metadata as Record<string, string>)?.workspace_id ?? "");

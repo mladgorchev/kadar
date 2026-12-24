@@ -102,8 +102,10 @@ export async function countForImages(ctx: Ctx, prop: PropertyRecord): Promise<{ 
   const { usageFor } = await import("./billing");
   const { usage, firsts } = await usageFor(ctx);
   if (firsts.has(d.key)) return { ok: true };
-  if (!mayMake(usage, firsts, d.key) && usage) {
-    const msg = limitMessage(ctx.plan, usage);
+  const m = mayMake(usage, firsts, d.key);
+  const { useCredit } = await import("./billing");
+  if ((!m || (m === "credit" && !(await useCredit(ctx.workspaceId, d.key, `count:${prop.id}:${d.key}`).catch(() => false)))) && usage) {
+    const msg = limitMessage(ctx.plan, { ...usage, credits: 0 });
     return { ok: false, error: d.recount ? `${RECOUNT_NOTE} ${msg}` : msg, usage };
   }
   const props = getProperties();

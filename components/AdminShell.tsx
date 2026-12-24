@@ -16,7 +16,7 @@ export interface ShellWorkspace {
   name?: string | null;
   workspace: { id: string; name: string; plan: string };
   workspaces: { id: string; name: string }[];
-  usage: { kind: "start" | "month"; used: number; limit: number; resetsAt: string | null } | null;
+  usage: { kind: "trial" | "month" | "none"; used: number; limit: number; resetsAt: string | null; credits: number } | null;
 }
 
 export type NavKey = "home" | "properties" | "leads" | "brand" | "social" | "calendar" | "team" | "marketing" | "plan" | "profile";
@@ -43,7 +43,7 @@ interface Props {
   children: React.ReactNode;
 }
 
-const PLAN_NAME: Record<string, string> = { free: "Безплатен план", agent: "План Агент", agency: "План Агенция", unlimited: "Без ограничение" };
+const PLAN_NAME: Record<string, string> = { free: "Без план", start: "План Старт", agent: "План Агент", agency: "План Агенция", unlimited: "Без ограничение" };
 
 const initials = (s: string) =>
   s
@@ -204,13 +204,17 @@ export function AdminShell(props: Props) {
           {ws?.usage && (
             <button type="button" className={`plan-box${active === "plan" ? " on" : ""}`} onClick={() => nav("plan")} title="План и плащане">
               <span className="plan-box-top">
-                <strong>{PLAN_NAME[ws.workspace.plan] ?? "План"}</strong>
+                <strong>{ws.usage?.kind === "trial" ? "Пробен период" : (PLAN_NAME[ws.workspace.plan] ?? "План")}</strong>
                 <span className="plan-box-link">План</span>
               </span>
               <span>
-                {ws.usage.kind === "start" ? "Безплатни имоти" : "Този месец"}: {Math.min(ws.usage.used, ws.usage.limit)} от {ws.usage.limit}
+                {ws.usage.kind === "none"
+                  ? ws.usage.credits > 0
+                    ? `Купени имоти: ${ws.usage.credits}`
+                    : "Изберете план"
+                  : `${ws.usage.kind === "trial" ? "Пробен период" : "Този месец"}: ${Math.min(ws.usage.used, ws.usage.limit)} от ${ws.usage.limit}${ws.usage.credits > 0 ? ` + ${ws.usage.credits}` : ""}`}
               </span>
-              <div className={`meter${ws.usage.used >= ws.usage.limit ? " full" : ""}`}>
+              <div className={`meter${ws.usage.used >= ws.usage.limit && !(ws.usage.credits > 0) ? " full" : ""}`}>
                 <div style={{ width: `${Math.min(100, (ws.usage.used / Math.max(1, ws.usage.limit)) * 100)}%` }} />
               </div>
             </button>
@@ -220,7 +224,7 @@ export function AdminShell(props: Props) {
               <button type="button" className="ws-btn" title={wsName} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
                 <span className="avatar">{initials(wsName)}</span>
                 <span className="nav-label">{wsName}</span>
-                {ws.workspace.plan === "free" && <span className="tag nav-label">безплатен</span>}
+                {ws.workspace.plan === "free" && <span className="tag nav-label">{ws.usage?.kind === "trial" ? "пробен" : "без план"}</span>}
               </button>
               {menu && (
                 <div className="popover" role="menu">

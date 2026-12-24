@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import "../landing.css";
 import { APP_NAME } from "@/lib/brand";
-import { PLAN_CARDS, PRICE_FAQ } from "@/lib/plan-cards";
-import { FREE_START, PAID_PLANS, PROPERTY_VIDEOS_CAP, PROPERTY_VIDEOS_DAYS } from "@/lib/plans";
+import { EXTRA_LINE, PLAN_CARDS, PRICE_FAQ, TRIAL_LINE } from "@/lib/plan-cards";
+import { CREDIT_PACKS, PAID_PLANS, PROPERTY_VIDEOS_CAP, PROPERTY_VIDEOS_DAYS, TRIAL_DAYS, TRIAL_PROPERTIES } from "@/lib/plans";
 import { CONTACT_EMAIL, SIGNUP_URL, SiteFooter, SiteHeader } from "@/components/Site";
 import { breadcrumbs, faqPage, JsonLd, organization, pageMeta, SITE, software, webPage, website } from "@/lib/seo";
 
-const DESCRIPTION = `Видео, банери и текстове за обявите Ви, с AI асистент: ${FREE_START} имота безплатно, после от €${PAID_PLANS.agent.priceEur} на месец. Плащате за имотите, не за всяко видео или банер.`;
+const DESCRIPTION = `Видео, банери и текстове за обявите Ви, с AI асистент: ${TRIAL_DAYS} дни безплатно, после от €${PAID_PLANS.start.priceEur} на месец или €${CREDIT_PACKS.one.eur} на имот. Плащате за имотите, не за всяко видео или банер.`;
 export const metadata: Metadata = pageMeta({ title: `Цени – ${APP_NAME}`, description: DESCRIPTION, path: "/ceni", shareTitle: `Цени на ${APP_NAME}` });
 
 // After signing up, paid plans open the plan page in the app.
@@ -14,16 +14,19 @@ const planUrl = SIGNUP_URL.includes("next=") ? SIGNUP_URL.replace("next=/app", `
 
 /** What each plan includes, side by side. */
 const SAME = `безплатни, до ${PROPERTY_VIDEOS_CAP} за ${PROPERTY_VIDEOS_DAYS} дни`;
-const ROWS: { label: string; free: string; agent: string; agency: string }[] = [
-  { label: "Нови имоти", free: `${FREE_START} за начало, после 1 на месец`, agent: `${PAID_PLANS.agent.limit} на месец`, agency: `${PAID_PLANS.agency.limit} на месец` },
-  { label: "Видеа за същия имот", free: SAME, agent: SAME, agency: SAME },
-  { label: "Глас, субтитри, цена на екрана", free: "✓", agent: "✓", agency: "✓" },
-  { label: "Вашето лого, цветове и шрифт", free: "✓", agent: "✓", agency: "✓" },
-  { label: "Български и английски", free: "✓", agent: "✓", agency: "✓" },
-  { label: "Текст с хаштагове за социалните мрежи", free: "✓", agent: "✓", agency: "✓" },
-  { label: `Надпис „Създадено с ${APP_NAME}“`, free: "да", agent: "не", agency: "не" },
-  { label: "Екип (покани колеги)", free: "✓", agent: "✓", agency: "✓" },
-  { label: "Марки на няколко агенции", free: "✓", agent: "✓", agency: "✓" },
+const P = PAID_PLANS;
+const ROWS: { label: string; start: string; agent: string; agency: string }[] = [
+  { label: "Нови имоти на месец", start: `${P.start.limit}`, agent: `${P.agent.limit}`, agency: `${P.agency.limit}` },
+  { label: "Още имоти, ако свършат", start: `€${CREDIT_PACKS.one.eur} за 1, €${CREDIT_PACKS.five.eur} за 5`, agent: `€${CREDIT_PACKS.one.eur} за 1, €${CREDIT_PACKS.five.eur} за 5`, agency: `€${CREDIT_PACKS.one.eur} за 1, €${CREDIT_PACKS.five.eur} за 5` },
+  { label: "Видеа за същия имот", start: SAME, agent: SAME, agency: SAME },
+  { label: "Видео, банери, карусел, страница на имота", start: "✓", agent: "✓", agency: "✓" },
+  { label: "Вашето лого, цветове и видео интро", start: "✓", agent: "✓", agency: "✓" },
+  { label: "Публикуване във Facebook, Instagram, TikTok", start: "✓", agent: "✓", agency: "✓" },
+  { label: "Календар за публикациите", start: "✓", agent: "✓", agency: "✓" },
+  { label: "Хора в екипа", start: "1", agent: `${P.agent.people}`, agency: `до ${P.agency.people}` },
+  { label: "Телефонът на агента по имота", start: "—", agent: "✓", agency: "✓" },
+  { label: "Заявките за оглед по имейл", start: "на Вас", agent: "на Вас", agency: "на целия екип" },
+  { label: "При плащане за година", start: `€${P.start.yearEur}`, agent: `€${P.agent.yearEur}`, agency: `€${P.agency.yearEur}` },
 ];
 
 export default function Prices() {
@@ -65,8 +68,8 @@ export default function Prices() {
                       <li key={x}>{x}</li>
                     ))}
                   </ul>
-                  {p.key === "free" && <a className="btn sx-ghost" href={SIGNUP_URL}>Започнете безплатно</a>}
-                  {(p.key === "agent" || p.key === "agency") && (
+                  {p.yearPrice && <p className="sx-price-for">или {p.yearPrice} на месец при плащане за година</p>}
+                  {(p.key === "start" || p.key === "agent" || p.key === "agency") && (
                     <a className={`btn ${p.key === "agent" ? "cta" : "primary"}`} href={planUrl}>Изберете {p.name}</a>
                   )}
                   {p.key === "large" &&
@@ -78,7 +81,13 @@ export default function Prices() {
                 </div>
               ))}
             </div>
-            <p className="sx-fine">Цените са в евро, без ДДС, за фирми. Плащане с карта всеки месец, фактура по имейл. Спирате по всяко време.</p>
+            <p className="sx-fine">
+              <strong>{TRIAL_LINE}</strong> {EXTRA_LINE} Без абонамент: имот по имот, по €{CREDIT_PACKS.one.eur}. Цените са в евро, без ДДС, за фирми.
+              Плащане с карта, фактура по имейл. Спирате по всяко време.
+            </p>
+            <div className="sx-actions center">
+              <a className="btn cta sx-big" href={SIGNUP_URL}>Опитайте {TRIAL_DAYS} дни безплатно</a>
+            </div>
           </div>
         </section>
 
@@ -90,16 +99,16 @@ export default function Prices() {
                 <thead>
                   <tr>
                     <th />
-                    <th>Безплатен</th>
-                    <th className="hl">{PAID_PLANS.agent.label}</th>
-                    <th>{PAID_PLANS.agency.label}</th>
+                    <th>{P.start.label}</th>
+                    <th className="hl">{P.agent.label}</th>
+                    <th>{P.agency.label}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {ROWS.map((r) => (
                     <tr key={r.label}>
                       <th scope="row">{r.label}</th>
-                      <td>{r.free}</td>
+                      <td>{r.start}</td>
                       <td className="hl">{r.agent}</td>
                       <td>{r.agency}</td>
                     </tr>
@@ -124,8 +133,8 @@ export default function Prices() {
 
         <section className="sx-cta">
           <div className="sx-wrap narrow center">
-            <h2>Опитайте с {FREE_START} имота</h2>
-            <p>Без карта. Ако Ви харесва, изберете план по-късно.</p>
+            <h2>Опитайте {TRIAL_DAYS} дни безплатно</h2>
+            <p>До {TRIAL_PROPERTIES} имота, всичко включено, без карта. После изберете план или плащайте имот по имот.</p>
             <div className="sx-actions center">
               <a className="btn cta sx-big" href={SIGNUP_URL}>Започнете безплатно</a>
             </div>

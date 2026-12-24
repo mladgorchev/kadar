@@ -13,7 +13,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (ctx instanceof Response) return ctx;
   const { id } = await params;
   if (!isId(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (!publishOn() || !allowed(ctx)) return NextResponse.json({ error: "Публикуването е в платените планове." }, { status: 403 });
+  if (!publishOn() || !allowed(ctx)) return NextResponse.json({ error: "Публикуването е в платените планове. Изберете план в „План и плащане“." }, { status: 403 });
   const body = await req.json().catch(() => null);
   const count = Number(body?.count);
   if (!Number.isInteger(count) || count < 1 || count > 10) return NextResponse.json({ error: "Между 1 и 10 изображения." }, { status: 400 });

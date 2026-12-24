@@ -3,8 +3,8 @@ import { NextResponse } from "next/server";
 import { personName, requireCtx } from "@/lib/auth";
 import { copyIntroToJob } from "@/lib/intro";
 import { getAdmin } from "@/lib/supabase-admin";
-import { allowance } from "@/lib/billing";
-import { capMessage, limitMessage, RECOUNT_NOTE, showTagFor } from "@/lib/plans";
+import { allowance, useCredit } from "@/lib/billing";
+import { capMessage, featuresOf, limitMessage, RECOUNT_NOTE, showTagFor } from "@/lib/plans";
 import { type CountDecision, decideCount } from "@/lib/property-count";
 import { getAgencies, isId } from "@/lib/agencies";
 import { getProperties, type PropertyRecord } from "@/lib/properties";
@@ -80,15 +80,23 @@ export async function POST(req: Request) {
   }
   if (ctx.plan !== "unlimited") {
     if (count?.capped) return NextResponse.json({ error: capMessage(count.capped.until), code: "cap" }, { status: 429 });
-    const { ok, usage } = await allowance(ctx, count ? count.key : propertyKey(property));
-    if (!ok && usage) {
-      const msg = limitMessage(ctx.plan, usage);
+    const key = count ? count.key : propertyKey(property);
+    const { ok, credit, usage } = await allowance(ctx, key);
+    // Over the plan's limit, a bought property is used (once: later videos of it are free like any other).
+    const paidWithCredit = ok && credit && ctx.userId ? await useCredit(ctx.workspaceId, key, `job:${id}`).catch(() => false) : !credit;
+    if ((!ok || !paidWithCredit) && usage) {
+      const msg = limitMessage(ctx.plan, { ...usage, credits: 0 });
       return NextResponse.json({ error: count?.recount ? `${RECOUNT_NOTE} ${msg}` : msg, code: "limit", usage }, { status: 402 });
     }
   }
 
   // „Видео интро“: the recording of the agent on the property (else the person making the video), if they have one on.
   const agency = parseAgency(body.data.agency);
+  // The agent's own name and phone („телефон на агента“) are in the Агент and Агенция plans and the trial.
+  if (agency.agent && !featuresOf({ plan: ctx.plan, createdAt: ctx.createdAt }).agentContact) {
+    delete agency.agent;
+    if (typeof body.data.agency?.officePhone === "string") agency.phone = body.data.agency.officePhone;
+  }
   let intro: { file: string; name: string; agency: string } | undefined;
   if (ctx.userId && store.kind === "supabase") {
     try {

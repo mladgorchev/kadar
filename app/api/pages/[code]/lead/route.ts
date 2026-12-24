@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { featuresFor } from "@/lib/billing";
 import { emailOn, sendEmail } from "@/lib/email";
 import { addLead, getPublicPage, LEAD_LIMITS, memberEmails, pagePath, refTitle, validPhone } from "@/lib/pages";
 import { propertyTitle } from "@/lib/properties";
@@ -39,7 +40,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ code: s
     if (emailOn() && page.workspaceId) {
       const site = process.env.SITE_URL?.replace(/\/$/, "") || new URL(req.url).origin;
       const title = refTitle(page.ref, propertyTitle(page.data));
-      const to = await memberEmails(page.workspaceId).catch(() => []);
+      // The whole team in the Агенция plan (and the trial); the owner and admins otherwise.
+      const all = (await featuresFor(page.workspaceId).catch(() => null))?.teamLeads ?? false;
+      const to = await memberEmails(page.workspaceId, all).catch(() => []);
       await sendEmail({
         to,
         subject: `Заявка за оглед: ${title}`,

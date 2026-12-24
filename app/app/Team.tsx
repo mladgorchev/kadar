@@ -1,5 +1,6 @@
 "use client";
 
+import { PLAN_LABEL } from "@/lib/plans";
 import { useCallback, useEffect, useState } from "react";
 import { PageHeader } from "@/components/AdminShell";
 import { accountsOn, apiFetch, loginUrl, WS_KEY } from "@/lib/client-auth";
@@ -23,7 +24,7 @@ export interface WorkspaceInfo {
   workspace: { id: string; name: string; plan: string };
   workspaces: { id: string; name: string }[];
   role: "owner" | "admin" | "member";
-  usage: { kind: "start" | "month"; used: number; limit: number; resetsAt: string | null } | null;
+  usage: { kind: "trial" | "month" | "none"; used: number; limit: number; resetsAt: string | null; credits: number } | null;
   /** How new properties are numbered; null until migration 0008. */
   refs?: { prefix: string; suffix: string; next: number } | null;
 }
@@ -220,8 +221,8 @@ export function Team(props: { info: WorkspaceInfo | null; onWorkspaceChanged: ()
               )}
               <div className="card-section">
                 <p className="muted">
-                  План: {({ free: "Безплатен", agent: "Агент", agency: "Агенция", unlimited: "Без ограничение" } as Record<string, string>)[info.workspace.plan] ?? info.workspace.plan}
-                  {info.usage ? `, ${info.usage.kind === "start" ? "безплатни имоти" : "този месец"} ${Math.min(info.usage.used, info.usage.limit)} от ${info.usage.limit}` : ""}.{" "}
+                  План: {info.usage?.kind === "trial" ? "Пробен период" : (PLAN_LABEL[info.workspace.plan as keyof typeof PLAN_LABEL] ?? info.workspace.plan)}
+                  {info.usage && info.usage.kind !== "none" ? `, ${info.usage.kind === "trial" ? "пробни имоти" : "този месец"} ${Math.min(info.usage.used, info.usage.limit)} от ${info.usage.limit}` : ""}.{" "}
                   <a href="/app?view=plan">План и плащане</a>
                 </p>
               </div>

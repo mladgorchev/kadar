@@ -1,5 +1,7 @@
 "use client";
 
+import { LimitBox } from "./LimitBox";
+import type { BillingView } from "./Plan";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { bestCover, checkPhoto, type PhotoCheck } from "@/lib/photo-check";
 import type { TargetState } from "./Assistant";
@@ -46,7 +48,7 @@ import {
   type VideoItem,
   type Voice,
   atLimit,
-  limitText,
+  onCredit,
   usageLine,
   type PlanUsage,
   type LogEntry,
@@ -112,6 +114,11 @@ export function PropertyPage(props: {
   /** The branding a video of this property uses: its client's, or the current one. */
   brandFor: (agencyId: string | null) => AgencyState;
   usage: PlanUsage | null;
+  plan: string;
+  billing?: BillingView;
+  /** The plan shows the agent's own name and phone (Агент, Агенция, trial). */
+  agentContact: boolean;
+  onBought: () => void;
   /** Opens „Социални мрежи“, where the agency's accounts are connected. */
   onSocial?: () => void;
   notes: string[];
@@ -502,7 +509,7 @@ export function PropertyPage(props: {
 
   // ---- Voice text, video, post text ----
   // With „телефон на агента“ in the brand, the agent's name and phone take the office's place everywhere below.
-  const brand = withAgent(props.brandFor(loaded?.agencyId ?? null), agent);
+  const brand = withAgent(props.brandFor(loaded?.agencyId ?? null), props.agentContact ? agent : null);
   const words = script.trim() ? script.trim().split(/\s+/).length : 0;
   const estSec = words ? Math.round(words / 2.1 + 3.7) : 0;
   const rendering = !!job && job.status !== "done" && job.status !== "error";
@@ -1437,12 +1444,12 @@ export function PropertyPage(props: {
                         (counted ? (
                           <p className="field-hint">Още видеа за този имот са безплатни, докато снимките са същите. {usageLine(props.usage)}.</p>
                         ) : blocked ? (
-                          <div className="banner warn limit-banner">
-                            <span>{limitText(props.usage)} Още видеа за вече направените имоти са безплатни.</span>
-                            <button type="button" className="primary" onClick={props.onPlan}>
-                              Виж плановете
-                            </button>
-                          </div>
+                          <LimitBox usage={props.usage} plan={props.plan} billing={props.billing} onPlan={props.onPlan} onBought={props.onBought} />
+                        ) : onCredit(props.usage) ? (
+                          <p className="field-hint">
+                            Имотите по плана за месеца са използвани: видеото ще използва 1 от купените имоти (остават {props.usage.credits}). Още видеа за
+                            същия имот после са безплатни.
+                          </p>
                         ) : (
                           <p className="field-hint">{usageLine(props.usage)}. Още видеа за същия имот са безплатни, докато снимките са същите.</p>
                         ))}

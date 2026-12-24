@@ -1,5 +1,5 @@
 import { APP_NAME } from "./brand";
-import { FREE_START, PAID_PLANS } from "./plans";
+import { CREDIT_PACKS, PAID_PLANS, TRIAL_DAYS, TRIAL_PROPERTIES } from "./plans";
 
 /** The public site's address, without a trailing slash. */
 export const SITE = (process.env.SITE_URL || "https://ogledom.bg").replace(/\/$/, "");
@@ -60,7 +60,8 @@ export const software = () => ({
   image: `${SITE}/opengraph-image`,
   publisher: { "@id": IDS.org },
   offers: [
-    { "@type": "Offer", name: "Безплатен", price: 0, priceCurrency: "EUR", url: `${SITE}/ceni`, description: `${FREE_START} имота за начало, после 1 на месец` },
+    { "@type": "Offer", name: "Пробен период", price: 0, priceCurrency: "EUR", url: `${SITE}/ceni`, description: `${TRIAL_DAYS} дни, до ${TRIAL_PROPERTIES} имота, всичко включено` },
+    { "@type": "Offer", name: "Имот", price: CREDIT_PACKS.one.eur, priceCurrency: "EUR", url: `${SITE}/ceni`, description: "Един имот без абонамент" },
     ...Object.values(PAID_PLANS).map((p) => ({
       "@type": "Offer",
       name: p.label,

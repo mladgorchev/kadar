@@ -1,7 +1,7 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { markdown } from "./blog";
-import { FREE_MONTHLY, FREE_START, PROPERTY_VIDEOS_CAP, PROPERTY_VIDEOS_DAYS } from "./plans";
+import { PROPERTY_VIDEOS_CAP, PROPERTY_VIDEOS_DAYS, TRIAL_DAYS, TRIAL_PROPERTIES } from "./plans";
 
 /**
  * The legal pages: content/legal/<slug>.md, with title, description and updated date in the header.
@@ -31,8 +31,8 @@ export async function getLegal(slug: "usloviya" | "poveritelnost"): Promise<Lega
   const values: Record<string, string> = {
     EMAIL: `[${CONTACT}](mailto:${CONTACT})`,
     ADDRESS: address,
-    FREE_START: String(FREE_START),
-    FREE_MONTHLY: String(FREE_MONTHLY),
+    TRIAL_DAYS: String(TRIAL_DAYS),
+    TRIAL_PROPERTIES: String(TRIAL_PROPERTIES),
     CAP: String(PROPERTY_VIDEOS_CAP),
     CAP_DAYS: String(PROPERTY_VIDEOS_DAYS),
     RETENTION: String(Math.max(1, Number(process.env.PHOTO_RETENTION_DAYS ?? 90) || 90)),

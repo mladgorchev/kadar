@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 const siteUrl = (req: Request) => (process.env.SITE_URL || new URL(req.url).origin).replace(/\/$/, "");
 
 /**
- * POST {plan: "agent" | "agency"}: a Stripe Checkout page for the plan (owner or admin). Business customers only:
+ * POST {plan: "start" | "agent" | "agency", interval?: "month" | "year"}: a Stripe Checkout page for the plan (owner or admin). Business customers only:
  * company name, address and ЕИК/VAT number are asked for, and go on the invoices. A workspace that already pays
  * changes plan in the customer portal instead.
  */
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
       mode: "subscription",
       customer,
       client_reference_id: ctx.workspaceId,
-      line_items: [{ price: await priceFor(plan), quantity: 1 }],
+      line_items: [{ price: await priceFor(plan, body?.interval === "year" ? "year" : "month"), quantity: 1 }],
       subscription_data: { metadata: { workspace_id: ctx.workspaceId, plan } },
       metadata: { workspace_id: ctx.workspaceId },
       allow_promotion_codes: true,

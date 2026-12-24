@@ -4,7 +4,7 @@ import "../../landing.css";
 import "../blog.css";
 import { APP_NAME } from "@/lib/brand";
 import { dateBg, getPost, getPosts, isOut } from "@/lib/blog";
-import { FREE_START } from "@/lib/plans";
+import { TRIAL_DAYS } from "@/lib/plans";
 import { Arrow, SIGNUP_URL, SiteFooter, SiteHeader } from "@/components/Site";
 import { breadcrumbs, IDS, JsonLd, organization, pageMeta, SITE, website } from "@/lib/seo";
 
@@ -83,7 +83,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
         <section className="sx-cta">
           <div className="sx-wrap narrow center">
             <h2>{post.cta?.title || "Видео, банери и текстове за обявата, с AI асистент"}</h2>
-            <p>{post.cta?.text ? `${post.cta.text} ` : ""}Първите {FREE_START} имота са безплатни. Без карта.</p>
+            <p>{post.cta?.text ? `${post.cta.text} ` : ""}Опитайте {TRIAL_DAYS} дни безплатно, с всичко. Без карта.</p>
             <div className="sx-actions center">
               <a className="btn cta sx-big" href={SIGNUP_URL}>Започнете безплатно</a>
             </div>

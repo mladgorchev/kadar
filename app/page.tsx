@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./landing.css";
 import { DemoForm } from "@/components/DemoForm";
 import { APP_NAME } from "@/lib/brand";
-import { PLAN_CARDS } from "@/lib/plan-cards";
-import { FREE_START, PROPERTY_VIDEOS_CAP, PROPERTY_VIDEOS_DAYS } from "@/lib/plans";
+import { EXTRA_LINE, PLAN_CARDS, TRIAL_LINE } from "@/lib/plan-cards";
+import { CREDIT_PACKS, PAID_PLANS, PROPERTY_VIDEOS_CAP, PROPERTY_VIDEOS_DAYS, TRIAL_DAYS } from "@/lib/plans";
 import { faqPage, JsonLd, organization, pageMeta, SITE, SITE_DESCRIPTION, software, webPage, website } from "@/lib/seo";
 import { Arrow, CONTACT_EMAIL, SIGNUP_URL, SiteFooter, SiteHeader } from "@/components/Site";
 import { DemoVideo } from "./DemoVideo";
@@ -65,7 +65,7 @@ const FEATURES = [
 ];
 
 const FAQ = [
-  { q: "Колко струва?", a: `Първите ${FREE_START} имота са безплатни, после по 1 на месец. Платените планове са от €19 на месец, без надпис в края на видеото.` },
+  { q: "Колко струва?", a: `${TRIAL_DAYS} дни безплатно, с всичко. После планове от €${PAID_PLANS.start.priceEur} на месец (${PAID_PLANS.start.limit} имота) или имот по имот за €${CREDIT_PACKS.one.eur}, без абонамент.` },
   { q: "Какво ми трябва?", a: "Снимките на имота и основните данни: цена, площ, квартал. Ако обявата е в alo.bg, стига и линкът към нея. Нищо не се инсталира: работи в браузъра и на телефона." },
   { q: "Какво прави Помощникът?", a: "Превръща молбата Ви в стъпки: смяна на статус и цена, подобряване на снимките, видео, банер, текст или публикуване. Виждате стъпките, махате каквото не искате и натискате „Направи“. Асистентът не вижда адреса на имота и не публикува нищо без Вас." },
   { q: "Къде мога да го използвам?", a: "Видеото е вертикално (9:16, и 4:5 за Facebook), около 20–30 секунди: за обявата в alo.bg и imot.bg, Reels, TikTok, Stories и Viber. Банерите и каруселът са за публикации и Stories." },
@@ -99,7 +99,7 @@ export default function Landing() {
                 <a className="btn sx-big sx-ghost" href="/ceni">Вижте цените</a>
               </div>
               <p className="sx-note">
-                {FREE_START} имота безплатно. Без карта. Или <a href="#proba">направете видео от Ваша обява без регистрация ↓</a>
+                {TRIAL_DAYS} дни безплатно. Без карта. Или <a href="#proba">направете видео от Ваша обява без регистрация ↓</a>
               </p>
             </div>
             <div className="sx-hero-media" id="example">
@@ -232,7 +232,9 @@ export default function Landing() {
                 </div>
               ))}
             </div>
-            <p className="sx-fine">Цените са в евро, без ДДС. Още видеа за един и същи имот са безплатни.</p>
+            <p className="sx-fine">
+              {TRIAL_LINE} {EXTRA_LINE} Цените са в евро, без ДДС. Още видеа за един и същи имот са безплатни.
+            </p>
           </div>
         </section>
 
@@ -253,7 +255,7 @@ export default function Landing() {
         {/* Call to action */}
         <section className="sx-cta" id="contact">
           <div className="sx-wrap narrow center">
-            <h2>Първите {FREE_START} имота са безплатни</h2>
+            <h2>Опитайте {TRIAL_DAYS} дни безплатно</h2>
             <p>Регистрацията отнема минута. Не е нужна карта.</p>
             <div className="sx-actions center">
               <a className="btn cta sx-big" href={SIGNUP_URL}>Започнете безплатно</a>

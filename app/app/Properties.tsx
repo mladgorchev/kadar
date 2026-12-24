@@ -1,5 +1,7 @@
 "use client";
 
+import { LimitBox } from "./LimitBox";
+import type { BillingView } from "./Plan";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/components/AdminShell";
 import { formatPrice } from "@/lib/format";
@@ -18,7 +20,6 @@ import {
   uploadPhotos,
   eachLimited,
   atLimit,
-  limitText,
   type Api,
   type PlanUsage,
   type PropertySummary,
@@ -34,6 +35,9 @@ export function PropertiesList(props: {
   onOpen: (id: string) => void;
   onNew: () => void;
   usage?: PlanUsage | null;
+  plan?: string;
+  billing?: BillingView;
+  onBought?: () => void;
   onPlan?: () => void;
 }) {
   const { list, agencies, multi } = props;
@@ -58,14 +62,7 @@ export function PropertiesList(props: {
       <div className="list-wrap">
         {props.note && <div className="banner crit">{props.note}</div>}
         {full && props.usage && (
-          <div className="banner warn limit-banner">
-            <span>{limitText(props.usage)} Още видеа за вече направените имоти са безплатни.</span>
-            {props.onPlan && (
-              <button type="button" className="primary" onClick={props.onPlan}>
-                Виж плановете
-              </button>
-            )}
-          </div>
+          <LimitBox usage={props.usage} plan={props.plan ?? "free"} billing={props.billing} onPlan={props.onPlan} onBought={props.onBought ?? (() => {})} />
         )}
         {list === null && !props.note && <p className="muted">Зареждаме…</p>}
         {list && list.length === 0 && (

@@ -1,5 +1,6 @@
 import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
+import { seatsLeft } from "@/lib/billing";
 import { canManage, hashToken, requireCtx } from "@/lib/auth";
 import { getAdmin } from "@/lib/supabase-admin";
 
@@ -12,6 +13,14 @@ export async function POST(req: Request) {
   const ctx = await requireCtx(req);
   if (ctx instanceof Response) return ctx;
   if (!ctx.userId || !canManage(ctx)) return NextResponse.json({ error: "Само собственик или администратор може да кани хора." }, { status: 403 });
+  const seats = await seatsLeft(ctx.workspaceId, true);
+  if (seats.left <= 0) {
+    const msg =
+      seats.people <= 1
+        ? "Вашият план е за един човек. За екип изберете план „Агент“ (2 души) или „Агенция“ (до 10) в „План и плащане“."
+        : `Планът е за до ${seats.people} души, заедно с неизползваните покани. За повече изберете по-голям план в „План и плащане“.`;
+    return NextResponse.json({ error: msg, code: "seats" }, { status: 402 });
+  }
   const body = await req.json().catch(() => null);
   const role = body?.role === "admin" && ctx.role === "owner" ? "admin" : "member";
   const token = randomBytes(24).toString("base64url");

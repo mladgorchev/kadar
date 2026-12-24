@@ -1,4 +1,5 @@
 import type { Ctx } from "./auth";
+import { featuresOf } from "./plans";
 import { getProperties, MAX_POSTS, withLog, type PublishedPost } from "./properties";
 import { getStore } from "./store";
 import * as service from "./zernio";
@@ -7,7 +8,7 @@ import type { Platform } from "./zernio";
 /**
  * „Публикувай“: each workspace connects its Facebook page, Instagram and TikTok once, then posts a property's
  * video with the channel's text, now or later, and sees likes and views. Through a posting service (lib/zernio.ts).
- * A paid-plan feature: each connected account costs us money.
+ * In the paid plans and the trial: each connected account costs us money.
  */
 
 export { PLATFORMS, type Platform } from "./zernio";
@@ -15,7 +16,7 @@ export const publishOn = service.zernioOn;
 export const PLATFORM_NAME: Record<Platform, string> = { facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok" };
 
 export function allowed(ctx: Ctx): boolean {
-  return ctx.plan !== "free";
+  return featuresOf({ plan: ctx.plan, createdAt: ctx.createdAt }).publish;
 }
 
 const profiles = new Map<string, string>();

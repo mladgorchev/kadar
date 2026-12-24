@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "../landing.css";
 import { APP_NAME } from "@/lib/brand";
-import { FREE_START } from "@/lib/plans";
+import { TRIAL_DAYS } from "@/lib/plans";
 import { FEATURES, posterOf } from "@/lib/features";
 import { SIGNUP_URL, SiteFooter, SiteHeader } from "@/components/Site";
 import { LazyVideo } from "@/components/LazyVideo";
@@ -87,7 +87,7 @@ export default function Features() {
         <section className="sx-cta">
           <div className="sx-wrap narrow center">
             <h2>Пробвайте с Ваша обява</h2>
-            <p>Първите {FREE_START} имота са безплатни. Регистрацията отнема минута, без карта.</p>
+            <p>Опитайте {TRIAL_DAYS} дни безплатно, с всичко. Регистрацията отнема минута, без карта.</p>
             <div className="sx-actions center">
               <a className="btn cta sx-big" href={SIGNUP_URL}>Започнете безплатно</a>
               <a className="btn sx-big sx-ghost-light" href="/ceni">Цени</a>

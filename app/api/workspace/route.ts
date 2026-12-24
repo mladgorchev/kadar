@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { accountsEnabled, canManage, listMemberships, requireCtx } from "@/lib/auth";
 import { usageFor } from "@/lib/billing";
+import { featuresOf, trialOf } from "@/lib/plans";
 import { billingEnabled } from "@/lib/stripe";
 import { getAdmin } from "@/lib/supabase-admin";
 
@@ -12,7 +13,9 @@ export async function GET(req: Request) {
   if (ctx instanceof Response) return ctx;
   try {
     const workspaces = ctx.userId ? await listMemberships(ctx.userId) : [];
-    const { usage, billing } = ctx.userId ? await usageFor(ctx) : { usage: null, billing: null };
+    const info = ctx.userId ? await usageFor(ctx) : null;
+    const usage = info?.usage ?? null;
+    const billing = info?.billing ?? null;
     const refs = ctx.userId ? await refsOf(ctx.workspaceId) : null;
     return NextResponse.json({
       accounts: accountsEnabled(),
@@ -22,6 +25,8 @@ export async function GET(req: Request) {
       role: ctx.role,
       workspaces,
       usage,
+      features: info?.features ?? featuresOf({ plan: ctx.plan }),
+      trialEndsAt: ctx.plan === "free" ? trialOf(billing?.created_at ?? ctx.createdAt).end.toISOString() : null,
       refs,
       billing: {
         enabled: billingEnabled(),
@@ -29,6 +34,9 @@ export async function GET(req: Request) {
         periodEnd: billing?.period_end ?? null,
         cancelAt: billing?.cancel_at ?? null,
         hasCustomer: !!billing?.stripe_customer_id,
+        subscribed: !!billing?.stripe_subscription_id && ["active", "trialing", "past_due"].includes(billing?.plan_status ?? ""),
+        yearly: !!billing?.period_start && !!billing?.period_end && Date.parse(billing.period_end) - Date.parse(billing.period_start) > 40 * 86_400_000,
+        boughtEur: info?.boughtEur ?? 0,
         canManage: canManage(ctx),
       },
     });
