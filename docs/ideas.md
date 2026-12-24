@@ -14,7 +14,11 @@ with a cloned voice. Two ways for Огледом:
    works in Bulgarian today. Can't say the property's name or price, so the words stay general.
 2. **An AI avatar (later, a paid add-on).** HeyGen's API: a digital twin from about 15 s of recording; per-minute prices
    in 2026 range from about $0.60 (older engine) to about $4.83 (newest), so an 8-second intro is roughly $0.08–0.65.
-   Says the property's own line. Bulgarian lip-sync through the API is not yet confirmed.
+   Says the property's own line. HeyGen lists Bulgarian for voices and lip-sync; a cloned Bulgarian voice is not yet tested.
+   **Decided 24 Dec 2026:** Агенция plan only (the reason to move up from Агент). Waiting on the owner's quality test
+   with their own digital twin in HeyGen's web app; build only if it sounds and looks natural. Then: a HeyGen API key
+   (secure form), „AI интро“ next to „Видео интро“ in Профил (about 15 s recorded once, with consent), the property's
+   own line from its texts, „Видео с AI аватар“ on screen, never in the listing-site copy.
 
 Rules either way: only the broker themself, with their written consent kept on file, deletable at any time; never a
 made-up „broker“. An AI avatar or cloned voice is a deepfake under the EU AI Act (Art. 50, in force since 2 Aug 2026):
