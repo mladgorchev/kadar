@@ -3,14 +3,18 @@
  * Продаден, Отдаден. One still image in the agency's colours, font
  * and logo, drawn in the browser on a canvas (the preview is the file that is downloaded).
  *
- * Two layouts: "photo" (one photo over the whole image, a round badge, text at the bottom) and "collage" (a large
- * photo with a corner ribbon, a coloured card with the title, a row of facts and two more photos, a contact bar).
+ * Four layouts: "photo" (one photo over the whole image, a status block, text at the bottom), "collage" (a large
+ * photo with a corner ribbon, a coloured band with the title, a row of facts and two more photos, a contact bar),
+ * and "minimal" and "premium" (lib/banner-looks.ts), which match the video layouts of the same name.
+ * Every corner is square and photos run to the edges: rounded boxes read as a template, not a brand.
  * Two sizes: "post" 1080×1350 (4:5, Facebook and Instagram feed) and "story" 1080×1920 (9:16, Stories, TikTok).
  */
 import { formatPrice } from "./format";
+import { drawMinimal, drawPremium, type Sheet } from "./banner-looks";
+import type { VideoLayout } from "./style";
 
 export type BannerKind = "new" | "exclusive" | "reduced" | "openhouse" | "reserved" | "sold" | "rented";
-export type BannerLayout = "photo" | "collage";
+export type BannerLayout = "photo" | "collage" | "minimal" | "premium";
 export type BannerFormat = "post" | "story";
 
 /** In the order of a property's life. */
@@ -33,7 +37,12 @@ export function bannerPill(kind: BannerKind): "price" | "date" | null {
 export const BANNER_LAYOUTS: { key: BannerLayout; label: string }[] = [
   { key: "photo", label: "Голяма снимка" },
   { key: "collage", label: "Колаж" },
+  { key: "minimal", label: "Минимален" },
+  { key: "premium", label: "Премиум" },
 ];
+
+/** The banner layout that goes with the agency's video layout (Марка → Изглед на видеото). */
+export const bannerLayoutFor = (v: VideoLayout | undefined): BannerLayout => (v === "minimal" || v === "premium" ? v : "photo");
 export const BANNER_FORMATS: { key: BannerFormat; label: string; w: number; h: number }[] = [
   { key: "post", label: "Публикация 4:5", w: 1080, h: 1350 },
   { key: "story", label: "Story 9:16", w: 1080, h: 1920 },
@@ -144,15 +153,11 @@ export function shade(hex: string, t: number): string {
 
 export type Ctx = CanvasRenderingContext2D;
 
+/** A box path. Corners are square on every banner and slide; `r` is kept so callers read as before. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function rr(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
-  const k = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
-  ctx.moveTo(x + k, y);
-  ctx.arcTo(x + w, y, x + w, y + h, k);
-  ctx.arcTo(x + w, y + h, x, y + h, k);
-  ctx.arcTo(x, y + h, x, y, k);
-  ctx.arcTo(x, y, x + w, y, k);
-  ctx.closePath();
+  ctx.rect(x, y, w, h);
 }
 
 /** The photo cropped to fill the box (like CSS object-fit: cover), with rounded corners. */
@@ -300,35 +305,24 @@ function drawPhoto(ctx: Ctx, b: BannerInput, W: number, H: number) {
   const top = story ? 170 : m;
   logoCard(ctx, b, m, top, 96, 380);
 
-  // Round badge, slightly turned.
-  const R = 176;
-  const cx = W - m - R + 18;
-  const cy = top + R - 10;
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(-0.16);
-  ctx.shadowColor = "rgba(0,0,0,0.3)";
-  ctx.shadowBlur = 30;
-  ctx.shadowOffsetY = 8;
-  ctx.fillStyle = status;
-  ctx.beginPath();
-  ctx.arc(0, 0, R, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.shadowColor = "transparent";
-  ctx.strokeStyle = "rgba(255,255,255,0.55)";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(0, 0, R - 16, 0, Math.PI * 2);
-  ctx.stroke();
-  const ink = inkOn(status);
-  const word = statusWord(b.kind, b.type);
-  const parts = word.includes(" ") ? word.split(" ") : [word];
-  const sizes = parts.map((p) => fit(ctx, p, b.headWeight, b.headFont, R * 1.55, 78, 30));
-  const size = Math.min(...sizes);
-  ctx.font = font(b.headWeight, size, b.headFont);
-  const lh = size * 1.05;
-  parts.forEach((p, i) => text(ctx, p, 0, (i - (parts.length - 1) / 2) * lh, ink, "center", "middle"));
-  ctx.restore();
+  // The status on a flat block at the top right, with a thin inner outline.
+  {
+    const word = statusWord(b.kind, b.type);
+    const size = fit(ctx, word, b.headWeight, b.headFont, 470, 60, 30);
+    const bw = ctx.measureText(word).width + 84;
+    const bh = size + 72;
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.25)";
+    ctx.shadowBlur = 24;
+    ctx.fillStyle = status;
+    ctx.fillRect(W - m - bw, top, bw, bh);
+    ctx.restore();
+    ctx.strokeStyle = "rgba(255,255,255,0.6)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(W - m - bw + 12, top + 12, bw - 24, bh - 24);
+    ctx.font = font(b.headWeight, size, b.headFont);
+    text(ctx, word, W - m - bw / 2, top + bh / 2 + 2, inkOn(status), "center", "middle");
+  }
 
   // Bottom up: contact bar, then prices, title, place and facts.
   const { kicker, call } = bannerLines(b.kind);
@@ -342,9 +336,8 @@ function drawPhoto(ctx: Ctx, b: BannerInput, W: number, H: number) {
       text(ctx, b.tag, W - m, H - (story ? 230 : 30), "rgba(255,255,255,0.7)", "right");
     }
   } else if (story) {
-    // A card above the apps' bottom buttons, the photo's fade below it.
-    rr(ctx, m - 24, barY, W - (m - 24) * 2, barH, 30);
-    ctx.fill();
+    // The bar runs to the bottom edge; its text stays above the apps' buttons.
+    ctx.fillRect(0, barY, W, H - barY);
   } else ctx.fillRect(0, barY, W, H - barY);
   const barInk = inkOn(b.brandColor);
   const sub = barInk === "#ffffff" ? "rgba(255,255,255,0.78)" : "rgba(21,32,27,0.7)";
@@ -420,9 +413,9 @@ function drawPhoto(ctx: Ctx, b: BannerInput, W: number, H: number) {
 function drawCollage(ctx: Ctx, b: BannerInput, W: number, H: number) {
   const status = b.accentColor || DEFAULT_STATUS[b.kind];
   const story = b.format === "story";
-  const m = 40;
-  const gap = 20;
-  const r = 30;
+  const m = 0; // edge to edge: the parts are split by thin lines of the background
+  const gap = 8;
+  const r = 0;
   ctx.fillStyle = shade(b.brandColor, 0.9);
   ctx.fillRect(0, 0, W, H);
 
@@ -430,8 +423,8 @@ function drawCollage(ctx: Ctx, b: BannerInput, W: number, H: number) {
   const extra = b.photos.slice(1, b.facts.length ? 3 : 4);
   const tiles: ("facts" | HTMLImageElement)[] = [...(b.facts.length ? (["facts"] as const) : []), ...extra];
   // Heights: card, tiles, bar; the photo takes what's left. Stories keep clear of the apps' buttons.
-  const top = story ? 150 : m;
-  const bottom = story ? 210 : m;
+  const top = 0;
+  const bottom = story ? 210 : 0;
   const cardH = story ? 360 : 300;
   const tileH = tiles.length ? (story ? 330 : 240) : 0;
   const hasBar = !!(b.phone.trim() || b.agencyName.trim());
@@ -461,7 +454,7 @@ function drawCollage(ctx: Ctx, b: BannerInput, W: number, H: number) {
   fit(ctx, word, b.headWeight, b.headFont, d * 1.45, 60, 28);
   text(ctx, word, 0, 3, inkOn(status), "center", "middle");
   ctx.restore();
-  logoCard(ctx, b, W - m - 28, top + 28, 88, 340, true);
+  logoCard(ctx, b, W - m - 28, story ? 170 : top + 28, 88, 340, true);
 
   // Coloured card: kicker, title, place; for a lower price, the prices on the right, else a tick.
   let y = top + photoH + gap;
@@ -517,9 +510,7 @@ function drawCollage(ctx: Ctx, b: BannerInput, W: number, H: number) {
     const cx = m + innerW - pad - R;
     const cy = y + cardH / 2;
     ctx.fillStyle = status;
-    ctx.beginPath();
-    ctx.arc(cx, cy, R, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
     ctx.strokeStyle = inkOn(status);
     ctx.lineWidth = 12;
     ctx.lineCap = "round";
@@ -574,8 +565,8 @@ function drawCollage(ctx: Ctx, b: BannerInput, W: number, H: number) {
   if (tileH) y += tileH + gap;
   ctx.fillStyle = status;
   if (hasBar) {
-    rr(ctx, m, y, innerW, barH, r);
-    ctx.fill();
+    // In a story the bar runs to the bottom edge; its text stays above the apps' buttons.
+    ctx.fillRect(m, y, innerW, story ? H - y : barH);
   } else y -= gap;
   const sInk = inkOn(status);
   if (b.phone.trim()) {
@@ -602,7 +593,38 @@ export function drawBanner(canvas: HTMLCanvasElement, b: BannerInput) {
   const ctx = canvas.getContext("2d")!;
   ctx.clearRect(0, 0, f.w, f.h);
   if (b.layout === "collage") drawCollage(ctx, b, f.w, f.h);
+  else if (b.layout === "minimal") drawMinimal(ctx, sheetOf(b), f.w, f.h);
+  else if (b.layout === "premium") drawPremium(ctx, sheetOf(b), f.w, f.h);
   else drawPhoto(ctx, b, f.w, f.h);
+}
+
+/** A banner's input for the minimal and premium looks. */
+function sheetOf(b: BannerInput): Sheet {
+  const { kicker, call } = bannerLines(b.kind);
+  const pill = bannerPill(b.kind);
+  return {
+    label: statusWord(b.kind, b.type),
+    title: b.title,
+    place: b.place,
+    facts: b.facts,
+    price: pill === "price" ? b.newPrice : null,
+    oldPrice: b.kind === "reduced" ? b.oldPrice : null,
+    date: pill === "date" ? b.when.trim() : "",
+    kicker,
+    call,
+    phone: b.phone,
+    agencyName: b.agencyName,
+    logo: b.logo,
+    photo: b.photos[0],
+    brandColor: b.brandColor,
+    accentColor: b.accentColor,
+    headFont: b.headFont,
+    headWeight: b.headWeight,
+    bodyFont: b.bodyFont,
+    tag: b.tag,
+    story: b.format === "story",
+    hint: "",
+  };
 }
 
 /** An image for a canvas (CORS-enabled, so the canvas can be saved), or null if it doesn't load. */

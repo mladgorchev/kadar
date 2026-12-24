@@ -2,9 +2,11 @@
  * A carousel post for a property: 1080×1350 slides (4:5, Facebook and Instagram feed) drawn in the browser on a
  * canvas, like the banners. A cover (the first photo, price, title, facts), the next photos with the agency's
  * logo, and a contact slide in the brand colour. Instagram and Facebook take up to 10 images in one post.
+ * With the agency's Минимален or Премиум video layout, the slides are drawn in that look (lib/banner-looks.ts).
  */
 import { cover, type Ctx, fit, fitBlock, font, inkOn, logoCard, rr, shade, text } from "./banner";
 import { formatPrice } from "./format";
+import { drawLookContact, drawLookPhoto, drawMinimal, drawPremium, type Sheet } from "./banner-looks";
 
 export const SLIDE_W = 1080;
 export const SLIDE_H = 1350;
@@ -27,6 +29,7 @@ export interface CarouselInput {
   bodyFont: string;
   tag: string | null;
   lang: "bg" | "en";
+  look?: "classic" | "minimal" | "premium";
 }
 
 export type Slide = { kind: "cover" } | { kind: "photo"; index: number } | { kind: "contact" };
@@ -221,6 +224,37 @@ export function drawSlide(canvas: HTMLCanvasElement, c: CarouselInput, s: Slide)
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
   ctx.clearRect(0, 0, W, H);
+  const look = c.look && c.look !== "classic" ? c.look : null;
+  if (look) {
+    const w = words(c);
+    const sheet: Sheet = {
+      label: "",
+      title: c.title,
+      place: c.place,
+      facts: c.facts,
+      price: c.price,
+      oldPrice: null,
+      date: "",
+      kicker: "",
+      call: c.phone.trim() ? w.call : w.viewing,
+      phone: c.phone,
+      agencyName: c.agencyName,
+      logo: c.logo,
+      photo: c.photos[s.kind === "photo" ? s.index : 0],
+      brandColor: c.brandColor,
+      accentColor: c.accentColor,
+      headFont: c.headFont,
+      headWeight: c.headWeight,
+      bodyFont: c.bodyFont,
+      tag: c.tag,
+      story: false,
+      hint: c.photos.length > 1 ? w.more : "",
+    };
+    if (s.kind === "cover") (look === "minimal" ? drawMinimal : drawPremium)(ctx, { ...sheet, tag: null }, W, H);
+    else if (s.kind === "photo") drawLookPhoto(ctx, look, sheet, W, H, String(s.index + 1).padStart(2, "0"));
+    else drawLookContact(ctx, look, sheet, W, H, w.like);
+    return;
+  }
   if (s.kind === "cover") drawCover(ctx, c);
   else if (s.kind === "photo") drawPhotoSlide(ctx, c, s.index);
   else drawContact(ctx, c);

@@ -6,6 +6,7 @@ import {
   BANNER_FORMATS,
   BANNER_KINDS,
   BANNER_LAYOUTS,
+  bannerLayoutFor,
   bannerCaption,
   bannerFileName,
   bannerPill,
@@ -91,7 +92,7 @@ export function BannerCard(props: {
   const [day, setDay] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [layout, setLayout] = useState<BannerLayout>("photo");
+  const [layout, setLayout] = useState<BannerLayout>(bannerLayoutFor(brand.style.layout));
   const [format, setFormat] = useState<BannerFormat>(props.initialFormat ?? "post");
   const [oldPrice, setOldPrice] = useState(props.initialOldPrice ? String(props.initialOldPrice) : "");
   const [newPrice, setNewPrice] = useState(form.priceEur);
@@ -373,8 +374,8 @@ export function BannerCard(props: {
 }
 
 /**
- * A banner drawn off screen, as BannerCard draws it, for „Кажете какво да направя“: the 4:5 post format, the big
- * photo layout. Returns the JPEG and its post text; throws when something it needs is missing.
+ * A banner drawn off screen, as BannerCard draws it, for „Кажете какво да направя“: the 4:5 post format, the
+ * layout that goes with the agency's video layout. Returns the JPEG and its post text; throws when something it needs is missing.
  */
 export async function renderBanner(o: {
   form: PropertyForm;
@@ -413,7 +414,7 @@ export async function renderBanner(o: {
   const canvas = document.createElement("canvas");
   drawBanner(canvas, {
     kind,
-    layout: "photo",
+    layout: bannerLayoutFor(brand.style.layout),
     format: "post",
     title,
     type: form.type,

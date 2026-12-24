@@ -104,6 +104,7 @@ export function CarouselCard(props: {
           bodyFont: body,
           tag: props.tag ? madeWith("bg") : null,
           lang: "bg" as const,
+          look: brand.style.layout ?? "classic",
         };
         slides.forEach((s, i) => {
           const c = canvases.current[i];
@@ -117,7 +118,7 @@ export function CarouselCard(props: {
     return () => {
       live = false;
     };
-  }, [images, n, title, place, facts.join("|"), price, brand.name, brand.phone, brand.brandColor, brand.accentColor, brand.font, props.tag]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [images, n, title, place, facts.join("|"), price, brand.name, brand.phone, brand.brandColor, brand.accentColor, brand.font, brand.style.layout, props.tag]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const base = bannerFileName("new", title).replace(/^nova-oferta-?/, "").replace(/\.jpg$/, "") || "imot";
   const fileName = (i: number) => `${base}-${String(i + 1).padStart(2, "0")}.jpg`;
