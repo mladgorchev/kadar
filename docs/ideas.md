@@ -3,6 +3,24 @@
 Features for later, newest first. Each has what it is, why, and the rules it must keep.
 Not built until the owner says so.
 
+## The broker at the start of the video (asked 24 Dec 2026, not decided)
+
+AgentReels (Poland) and HeyGen start listing videos with the agent talking: an AI avatar made from a short recording,
+with a cloned voice. Two ways for Огледом:
+
+1. **A real intro, recorded once (recommended first).** In Профил the broker records 5–8 seconds on the phone
+   („Здравейте, аз съм Мария от Морски Имоти. Вижте този апартамент.“). It plays before every video of their
+   properties (with „телефон на агента“, the agent on the property). Real person: no AI label, no extra cost per video,
+   works in Bulgarian today. Can't say the property's name or price, so the words stay general.
+2. **An AI avatar (later, a paid add-on).** HeyGen's API: a digital twin from about 15 s of recording; per-minute prices
+   in 2026 range from about $0.60 (older engine) to about $4.83 (newest), so an 8-second intro is roughly $0.08–0.65.
+   Says the property's own line. Bulgarian lip-sync through the API is not yet confirmed.
+
+Rules either way: only the broker themself, with their written consent kept on file, deletable at any time; never a
+made-up „broker“. An AI avatar or cloned voice is a deepfake under the EU AI Act (Art. 50, in force since 2 Aug 2026):
+the video must say so on screen („Видео с AI аватар“), and Meta's „AI info“ label applies. alo.bg 7.8 forbids
+misleading AI media, so the listing-site copy stays without the intro.
+
 ## From the Polish competitor (AgentReels) and Otodom (built 24 Dec 2026)
 
 Compared on 24 Dec 2026. Built: the free trial video from a listing link (/proba and #proba on the home page), the photo
