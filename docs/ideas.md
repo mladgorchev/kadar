@@ -19,6 +19,17 @@ with a cloned voice. Two ways for Огледом:
    with their own digital twin in HeyGen's web app; build only if it sounds and looks natural. Then: a HeyGen API key
    (secure form), „AI интро“ next to „Видео интро“ in Профил (about 15 s recorded once, with consent), the property's
    own line from its texts, „Видео с AI аватар“ on screen, never in the listing-site copy.
+   **Owner's test, 24 Dec:** the face and lips look OK; the Bulgarian pronunciation is a bit off, as with ElevenLabs.
+   **Plan agreed:**
+   - Pay-as-you-go API works: an avatar from one 15 s+ clip, and the agent approves once on HeyGen's own consent
+     page (a link that works once, for 24 h). Uploading our own consent video is Enterprise only.
+   - A guided recording in Профил: a face frame, look at the camera, light in front, quiet room, about 20 s, don't walk.
+   - The agent appears as a round bubble in the corner over the property's real photos, saying its line. Not walking
+     in front of the house with an AI background: it shows a scene that didn't happen, and AI full-body video looks fake.
+   - Pronunciation: test HeyGen's voice clone, our ElevenLabs voice, and stress hints / a short list of fixed words.
+   - Every person in an Агенция team makes their own avatar; each video uses the avatar of the property's agent
+     (as „Видео интро“ does), else the recorded intro, else none. Only the person themself can make or delete it,
+     never the owner for them. Leaving the team or deleting it removes it here and in HeyGen.
 
 Rules either way: only the broker themself, with their written consent kept on file, deletable at any time; never a
 made-up „broker“. An AI avatar or cloned voice is a deepfake under the EU AI Act (Art. 50, in force since 2 Aug 2026):
