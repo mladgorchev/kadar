@@ -1,5 +1,6 @@
 import { Logo } from "./Logo";
 import { HeaderAccount } from "./HeaderAccount";
+import { MobileMenu } from "./MobileMenu";
 import { APP_NAME } from "@/lib/brand";
 
 /** Where "Опитайте безплатно" goes: sign-up with accounts, else straight to the app. */
@@ -20,6 +21,7 @@ export function SiteHeader({ active }: { active?: "home" | "features" | "prices"
           <a href="/blog" className={active === "blog" ? "on" : ""}>Блог</a>
         </nav>
         <HeaderAccount loginUrl={LOGIN_URL} signupUrl={SIGNUP_URL} />
+        <MobileMenu active={active} loginUrl={LOGIN_URL} signupUrl={SIGNUP_URL} />
       </div>
     </header>
   );

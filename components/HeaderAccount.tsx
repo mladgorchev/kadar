@@ -59,7 +59,7 @@ export function HeaderAccount({ loginUrl, signupUrl }: { loginUrl: string; signu
   return (
     <div className="sx-header-actions" style={who === undefined ? { visibility: "hidden" } : undefined}>
       <a className="sx-link" href={loginUrl}>Вход</a>
-      <a className="btn cta sx-btn" href={signupUrl}>Опитайте безплатно</a>
+      <a className="btn cta sx-btn" href={signupUrl}>Опитайте<span className="sx-long"> безплатно</span></a>
     </div>
   );
 }
