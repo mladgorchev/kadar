@@ -3,6 +3,18 @@
 Features for later, newest first. Each has what it is, why, and the rules it must keep.
 Not built until the owner says so.
 
+## Listings on Огледом (asked 25 Dec 2026, not decided)
+
+Asked: let agents list properties on Огледом itself. Recommended order:
+1. **An agency page** (e.g. ogledom.bg/a/<agency>): logo, contacts and all its published property pages
+   (/i/[code]) with their videos, opt-in. Many small agencies have no website of their own („живеят в порталите“):
+   this gives them one for free and is a selling point in outreach. Sold or expired properties leave the page.
+2. **A city catalogue** (e.g. ogledom.bg/imoti/plovdiv) only once there are enough agencies in a city to make it
+   worth visiting; until then a half-empty portal hurts buyers and SEO (thin pages).
+Not a full portal competing with alo.bg / imot.bg. Care: the same text as on the portals ranks below the
+original (each page needs the video, a gallery and its own text); only the agent's own properties; prices and
+availability must stay current (an agent confirms, or the page hides after 30 days without an update).
+
 ## The broker at the start of the video (asked 24 Dec 2026; step 1 built the same day)
 
 AgentReels (Poland) and HeyGen start listing videos with the agent talking: an AI avatar made from a short recording,
