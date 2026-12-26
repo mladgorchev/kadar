@@ -2,6 +2,8 @@ import { randomBytes } from "crypto";
 import { type AgencyRecord } from "./agencies";
 import { personName, personPhone } from "./auth";
 import { type PropertyData, parsePropertyData } from "./properties";
+import { featuresOf, type Plan } from "./plans";
+import { hasPhoto } from "./people";
 import { getAdmin } from "./supabase-admin";
 
 /**
@@ -47,6 +49,12 @@ export interface PublicPage {
   settings: PageSettings;
   /** `agent` is set (and `phone` is theirs) when the agency shows the agent's contact and the property has one. */
   agency: (Pick<AgencyRecord, "name" | "phone" | "brandColor" | "accentColor" | "font" | "logo"> & { agent?: string }) | null;
+  /** The agency's id and, when its own page is on, that page's address (ogledom.bg/a/<slug>). */
+  agencyId: string | null;
+  siteSlug: string | null;
+  /** The agent shown (their user id and whether they have a photo), when `agency.agent` is set. */
+  agentId: string | null;
+  agentPhoto: boolean;
   videoJobId: string | null;
   free: boolean;
   /** Номер на имота, shown on the page so a buyer can quote it. */
@@ -179,19 +187,32 @@ export async function getPublicPage(code: string): Promise<PublicPage | null> {
   const r = data as { id: string; workspace_id: string | null; agency_id: string | null; data: unknown; photos: unknown; page: unknown; page_code: string; ref?: string | null };
   const [agency, job, ws] = await Promise.all([
     r.agency_id
-      ? a.from("agencies").select("name, phone, brand_color, accent_color, font, logo, style").eq("id", r.agency_id).maybeSingle()
+      ? a.from("agencies").select("*").eq("id", r.agency_id).maybeSingle()
       : Promise.resolve({ data: null }),
     a.from("jobs").select("id").eq("property_id", r.id).eq("status", "done").order("created_at", { ascending: false }).limit(1).maybeSingle(),
-    r.workspace_id ? a.from("workspaces").select("plan").eq("id", r.workspace_id).maybeSingle() : Promise.resolve({ data: null }),
+    r.workspace_id ? a.from("workspaces").select("plan, created_at").eq("id", r.workspace_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
-  const ag = agency.data as { name: string; phone: string; brand_color: string; accent_color: string | null; font: string | null; logo: string | null; style?: { contact?: string } | null } | null;
+  const ag = agency.data as {
+    name: string;
+    phone: string;
+    brand_color: string;
+    accent_color: string | null;
+    font: string | null;
+    logo: string | null;
+    style?: { contact?: string } | null;
+    site_slug?: string | null;
+    site?: { on?: boolean } | null;
+  } | null;
+  const w = ws.data as { plan?: string; created_at?: string } | null;
   const details = parsePropertyData(r.data);
   // „Телефон на агента“: the agent's name and work phone from their profile, when they gave one.
-  let agent: { name: string; phone: string } | null = null;
-  if (ag?.style?.contact === "agent" && details.agentId) {
+  // Only on plans that include it (Агент and up, or the trial), as in the videos.
+  let agent: { name: string; phone: string; photo: boolean } | null = null;
+  const agentOk = featuresOf({ plan: (w?.plan ?? "free") as Plan, createdAt: w?.created_at ?? null }).agentContact;
+  if (ag?.style?.contact === "agent" && agentOk && details.agentId) {
     const { data: u } = await a.auth.admin.getUserById(details.agentId).catch(() => ({ data: null }));
     const phone = personPhone(u?.user?.user_metadata);
-    if (phone) agent = { name: personName(u?.user?.user_metadata) ?? "", phone };
+    if (phone) agent = { name: personName(u?.user?.user_metadata) ?? "", phone, photo: hasPhoto(u?.user?.user_metadata) };
   }
   return {
     code: r.page_code,
@@ -212,8 +233,12 @@ export async function getPublicPage(code: string): Promise<PublicPage | null> {
           logo: ag.logo,
         }
       : null,
+    agencyId: r.agency_id,
+    siteSlug: ag?.site_slug && ag.site?.on === true ? ag.site_slug : null,
+    agentId: agent ? details.agentId : null,
+    agentPhoto: agent?.photo ?? false,
     videoJobId: (job.data as { id: string } | null)?.id ?? null,
-    free: ((ws.data as { plan?: string } | null)?.plan ?? "free") === "free",
+    free: (w?.plan ?? "free") === "free",
   };
 }
 

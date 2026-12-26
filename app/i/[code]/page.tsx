@@ -1,14 +1,13 @@
-import { statusWord } from "@/lib/banner";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { APP_NAME } from "@/lib/brand";
-import { BRAND_FONTS } from "@/lib/fonts";
 import { formatPrice, formatSize, placeLine } from "@/lib/format";
+import { agentPath, fontCss, getAgencySite, sitePath } from "@/lib/sites";
 import { countView, getPublicPage, tourEmbed } from "@/lib/pages";
 import { propertyTitle } from "@/lib/properties";
-import { Gallery } from "./Gallery";
+import { Gallery, ReadMore, ShareButton } from "./Gallery";
+import { Avatar, Icon, type IconName, PropCard, PublicFoot, statusLabel } from "../ui";
 import { LeadForm } from "./LeadForm";
 import "../page.css";
 
@@ -51,142 +50,271 @@ export default async function PropertyPublicPage({ params }: Props) {
   const a = page.agency;
   const brand = a?.brandColor || "#1e5aa8";
   const accent = a?.accentColor || brand;
-  const fontKey = a?.font && a.font in BRAND_FONTS ? a.font : "default";
-  const f = BRAND_FONTS[fontKey];
+  const font = fontCss(a?.font ?? "default");
   const title = propertyTitle(d);
   const place = placeLine(d);
-  const price = page.settings.showPrice ? formatPrice(d.priceEur) : "";
-  // The property's status: a label on the photos; a cut price shows the old one; sold or let asks for similar ones.
+  const showPrice = page.settings.showPrice;
+  const price = showPrice ? formatPrice(d.priceEur) : "";
   const status = d.status ?? "active";
-  const label = status === "active" ? "" : statusWord(status, d.type).toLowerCase().replace(/^./, (c) => c.toUpperCase());
-  const oldPrice = status === "reduced" && page.settings.showPrice && d.oldPrice ? formatPrice(d.oldPrice) : "";
+  const label = statusLabel(status, d.type);
+  const oldPrice = status === "reduced" && showPrice && d.oldPrice ? formatPrice(d.oldPrice) : "";
   const closed = status === "sold" || status === "rented";
-  const facts = [formatSize(d.sizeM2), d.rooms.trim(), d.floor.trim() ? `етаж ${d.floor.trim()}` : "", d.construction.trim()].filter(Boolean);
+  const perM2 = showPrice && d.priceEur && d.sizeM2 ? formatPrice(d.priceEur / d.sizeM2) : "";
+  const facts: { icon: IconName; label: string; value: string }[] = [
+    { icon: "area" as const, label: "Площ", value: formatSize(d.sizeM2) },
+    { icon: "rooms" as const, label: "Стаи", value: d.rooms.trim() },
+    { icon: "floor" as const, label: "Етаж", value: d.floor.trim() },
+    { icon: "build" as const, label: "Строителство", value: d.construction.trim() },
+    { icon: "euro" as const, label: "Цена на м²", value: perM2 },
+  ].filter((f) => f.value);
   const tour = page.settings.tourUrl;
   const embed = tour ? tourEmbed(tour) : null;
   const video = page.settings.showVideo && page.videoJobId ? `/api/pages/${code}/video` : null;
   const phone = a?.phone.trim() ?? "";
   const tel = phone.replace(/[^\d+]/g, "");
-  const paragraphs = d.description.split(/\n\s*\n|\n/).map((p) => p.trim()).filter(Boolean);
+  const paragraphs = d.description
+    .split(/\n\s*\n|\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const site = page.siteSlug ? sitePath(page.siteSlug) : null;
+  // „Още имоти“: up to three other properties of the agency, when its page is on.
+  const more = page.agencyId && site ? await getAgencySite({ agencyId: page.agencyId }).catch(() => null) : null;
+  const others = (more?.active ?? []).filter((c) => c.code !== code).slice(0, 3);
+  const agentLink = site && page.agentId && more?.agents.some((x) => x.id === page.agentId) ? agentPath(page.siteSlug!, page.agentId.slice(0, 8)) : null;
+  const who = a?.agent || a?.name || "";
   const style = {
     "--pp-brand": brand,
     "--pp-accent": accent,
     "--pp-head": `"pp-head", var(--font), system-ui, sans-serif`,
-    "--pp-head-weight": f.bold ? 700 : 400,
+    "--pp-head-weight": font.weight,
   } as React.CSSProperties;
 
   return (
     <div className="pp" style={style}>
-      <style>{`@font-face{font-family:"pp-head";src:url(/api/fonts/${f.file}) format("truetype");font-display:swap;}`}</style>
+      <style>{font.face}</style>
       <header className="pp-top">
         <div className="pp-wrap pp-top-in">
-          {a?.logo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img className="pp-logo" src={a.logo} alt={a.name || "Лого"} />
-          ) : (
-            <span className="pp-name">{a?.name || ""}</span>
-          )}
-          {tel && (
-            <a className="pp-btn pp-call-top" href={`tel:${tel}`}>
-              {phone}
-            </a>
-          )}
+          <a className="pp-brandlink" href={site ?? undefined}>
+            {a?.logo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="pp-logo" src={a.logo} alt={a.name || "Лого"} />
+            ) : (
+              <span className="pp-name">{a?.name || ""}</span>
+            )}
+          </a>
+          <nav className="pp-top-nav">
+            {site && (
+              <a className="pp-top-link" href={site}>
+                Всички имоти
+              </a>
+            )}
+            {tel && (
+              <a className="pp-btn pp-call-top" href={`tel:${tel}`}>
+                <Icon name="phone" size={17} /> {phone}
+              </a>
+            )}
+          </nav>
         </div>
       </header>
 
       <main className="pp-wrap">
-        {label && <p className={`pp-status pp-${status}`}>{label}</p>}
-        {page.photos.length > 0 && (
-          <Gallery code={code} count={page.photos.length} title={title} />
-        )}
-        {page.photos.length > 1 && <p className="pp-hint">{page.photos.length} снимки · плъзнете настрани, докоснете за цял екран</p>}
-
-        <section className="pp-head">
-          <h1>{title}</h1>
-          {place && <p className="pp-place">{place}</p>}
-          {price && (
-            <p className="pp-price-row">
-              <span className="pp-price">{price}</span>
-              {oldPrice && <s className="pp-old">{oldPrice}</s>}
+        <div className="pp-titlebar">
+          <div>
+            <h1>{title}</h1>
+            <p className="pp-sub">
+              {place && (
+                <span>
+                  <Icon name="pin" size={16} /> {place}
+                </span>
+              )}
+              {page.ref && <span>№ {page.ref}</span>}
             </p>
-          )}
-          {facts.length > 0 && (
-            <ul className="pp-facts">
-              {facts.map((x) => (
-                <li key={x}>{x}</li>
-              ))}
-            </ul>
-          )}
-          {page.ref && <p className="pp-ref">Реф. № {page.ref}</p>}
-        </section>
+          </div>
+          <ShareButton title={title} />
+        </div>
+
+        <Gallery code={code} count={page.photos.length} title={title} label={label} status={status} video={!!video} />
 
         <div className="pp-cols">
           <div className="pp-main">
-            {video && (
-              <section className="pp-card">
-                <h2>Видео</h2>
-                <video className="pp-video" src={video} controls playsInline preload="metadata" poster={page.photos.length ? `/api/pages/${code}/photo/0` : undefined} />
+            <section className="pp-section pp-overview">
+              <h2>
+                {[d.type.trim() || "Имот", place ? `в ${place}` : ""]
+                  .filter(Boolean)
+                  .join(" ")
+                  .replace(/^./, (c) => c.toUpperCase())}
+              </h2>
+              {facts.length > 0 && (
+                <ul className="pp-facts">
+                  {facts.map((f) => (
+                    <li key={f.label}>
+                      <Icon name={f.icon} size={22} />
+                      <span>
+                        <small>{f.label}</small>
+                        <strong>{f.value}</strong>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            {who && (
+              <section className="pp-section pp-host">
+                {a?.agent && page.agentId ? (
+                  <Avatar id={page.agentId} name={a.agent} photo={page.agentPhoto} size={52} />
+                ) : a?.logo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img className="pp-host-logo" src={a.logo} alt="" />
+                ) : null}
+                <div>
+                  <strong>{a?.agent ? `Брокер: ${a.agent}` : `Предлага ${a?.name}`}</strong>
+                  <span>{a?.agent ? a?.name : "Агенция за недвижими имоти"}</span>
+                </div>
               </section>
             )}
+
+            {paragraphs.length > 0 && (
+              <section className="pp-section">
+                <h2>За имота</h2>
+                <ReadMore paragraphs={paragraphs} />
+              </section>
+            )}
+
+            {video && (
+              <section className="pp-section" id="video">
+                <h2>Видео</h2>
+                <div className="pp-video-wrap">
+                  <video
+                    className="pp-video"
+                    src={video}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    poster={page.photos.length ? `/api/pages/${code}/photo/0` : undefined}
+                  />
+                </div>
+              </section>
+            )}
+
             {tour && (
-              <section className="pp-card">
+              <section className="pp-section">
                 <h2>3D разходка</h2>
-                {embed ? (
+                {embed && (
                   <div className="pp-tour">
-                    <iframe src={embed} title={`3D разходка: ${title}`} allow="fullscreen; xr-spatial-tracking; gyroscope; accelerometer" allowFullScreen loading="lazy" />
+                    <iframe
+                      src={embed}
+                      title={`3D разходка: ${title}`}
+                      allow="fullscreen; xr-spatial-tracking; gyroscope; accelerometer"
+                      allowFullScreen
+                      loading="lazy"
+                    />
                   </div>
-                ) : null}
+                )}
                 <a className="pp-btn pp-ghost" href={tour} target="_blank" rel="noopener noreferrer nofollow">
-                  {embed ? "Отвори на цял екран" : "Разгледайте имота в 3D"}
+                  <Icon name="cube" size={18} /> {embed ? "Отвори на цял екран" : "Разгледайте имота в 3D"}
                 </a>
               </section>
             )}
-            {paragraphs.length > 0 && (
-              <section className="pp-card">
-                <h2>За имота</h2>
-                {paragraphs.map((p, i) => (
-                  <p key={i}>{p}</p>
-                ))}
+
+            {place && (
+              <section className="pp-section">
+                <h2>Къде се намира</h2>
+                <p className="pp-where">
+                  <Icon name="pin" size={20} /> {place}
+                </p>
+                <p className="pp-muted">Точният адрес се казва при оглед.</p>
+              </section>
+            )}
+
+            {who && (
+              <section className="pp-section pp-agent">
+                <h2>{a?.agent ? "Вашият брокер" : "Агенцията"}</h2>
+                <div className="pp-agent-card">
+                  {a?.agent && page.agentId ? (
+                    <Avatar id={page.agentId} name={a.agent} photo={page.agentPhoto} size={84} />
+                  ) : a?.logo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img className="pp-agent-logo" src={a.logo} alt="" />
+                  ) : null}
+                  <div className="pp-agent-info">
+                    <strong>{who}</strong>
+                    {a?.agent && <span>{a.name}</span>}
+                    <div className="pp-agent-actions">
+                      {tel && (
+                        <a className="pp-btn" href={`tel:${tel}`}>
+                          <Icon name="phone" size={17} /> {phone}
+                        </a>
+                      )}
+                      {(agentLink || site) && (
+                        <a className="pp-btn pp-ghost" href={agentLink ?? site!}>
+                          {agentLink ? "Всички имоти на брокера" : "Всички имоти на агенцията"}
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </div>
               </section>
             )}
           </div>
 
           <aside className="pp-side" id="ogled">
-            <section className="pp-card pp-lead">
+            <section className="pp-book">
+              {price ? (
+                <p className="pp-book-price">
+                  <strong>{price}</strong>
+                  {oldPrice && <s>{oldPrice}</s>}
+                </p>
+              ) : (
+                <p className="pp-book-price">
+                  <strong className="pp-ask">Цена при запитване</strong>
+                </p>
+              )}
+              {perM2 && <p className="pp-book-sub">{perM2} на м²</p>}
               <h2>{closed ? "Търсите подобен имот?" : "Заявете оглед"}</h2>
               <p className="pp-muted">
                 {closed
                   ? `Този имот вече е ${status === "sold" ? "продаден" : "отдаден"}. Оставете телефон и ${a?.name ? `„${a.name}“` : "агенцията"} ще Ви предложи подобни.`
-                  : `Оставете телефон и ${a?.name ? `„${a.name}“` : "агенцията"} ще Ви се обади.`}
+                  : `Оставете телефон и ${a?.agent || (a?.name ? `„${a.name}“` : "агенцията")} ще Ви се обади.`}
               </p>
               <LeadForm code={code} agency={a?.name ?? ""} />
+              {tel && (
+                <a className="pp-book-call" href={`tel:${tel}`}>
+                  или се обадете: <strong>{phone}</strong>
+                </a>
+              )}
             </section>
-            {(phone || a?.name) && (
-              <section className="pp-card pp-contact">
-                {a?.name && <p className="pp-contact-name">{a.name}</p>}
-                {a?.agent && <p className="pp-contact-agent">{a.agent}</p>}
-                {tel && (
-                  <a className="pp-btn" href={`tel:${tel}`}>
-                    Обадете се: {phone}
-                  </a>
-                )}
-              </section>
-            )}
           </aside>
         </div>
+
+        {others.length > 0 && (
+          <section className="pp-more-list">
+            <div className="pp-more-head">
+              <h2>Още имоти от {a?.name}</h2>
+              <a href={site!}>
+                Всички {more!.active.length} <Icon name="arrow" size={16} />
+              </a>
+            </div>
+            <div className="pc-grid">
+              {others.map((c) => (
+                <PropCard key={c.code} c={c} />
+              ))}
+            </div>
+          </section>
+        )}
       </main>
 
-      <footer className="pp-foot">
-        <a href="/?utm_source=property_page&utm_medium=referral" rel="noopener">
-          Страница, създадена с {APP_NAME}
-        </a>
-      </footer>
+      <PublicFoot name={a?.name ?? ""} phone={a?.phone ?? ""} site={site} />
 
-      {/* Phones: calling and asking for a viewing stay in reach. */}
+      {/* Phones: the price and the request stay in reach. */}
       <nav className="pp-bar" aria-label="Контакт">
+        <div className="pp-bar-price">
+          {price ? <strong>{price}</strong> : <strong>{title}</strong>}
+          {place && <span>{place}</span>}
+        </div>
         {tel && (
-          <a className="pp-btn pp-ghost" href={`tel:${tel}`}>
-            Обадете се
+          <a className="pp-round" href={`tel:${tel}`} aria-label={`Обадете се: ${phone}`}>
+            <Icon name="phone" size={20} />
           </a>
         )}
         <a className="pp-btn" href="#ogled">

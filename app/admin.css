@@ -1097,3 +1097,11 @@ details.howto[open] summary { margin-bottom: 4px; }
 .adm .limit-box .limit-nudge { font-weight: 600; color: #1f6f4a; }
 .adm .limit-box .limit-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .adm .limit-box .banner { margin: 0; }
+
+/* Марка → Страница на агенцията; Профил → Снимка */
+.slug-field:focus-within { outline: 2px solid var(--brand, #1e5aa8); outline-offset: -1px; }
+.slug-field { display: flex; align-items: center; gap: 0; border: 1px solid var(--line, #d9dcda); border-radius: 10px; padding-left: 12px; background: #fff; }
+.slug-field input { border: 0 !important; box-shadow: none !important; background: transparent !important; outline: none; padding-left: 2px !important; min-width: 0; flex: 1; }
+.slug-field .muted { white-space: nowrap; }
+.photo-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.photo-row img, .photo-row .photo-empty { width: 88px; height: 88px; border-radius: 50%; object-fit: cover; background: var(--field, #f1f2f1); display: grid; place-items: center; color: var(--muted, #6b716e); font-size: 13px; }

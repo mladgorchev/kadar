@@ -3,10 +3,10 @@
 Features for later, newest first. Each has what it is, why, and the rules it must keep.
 Not built until the owner says so.
 
-## Listings on Огледом (asked 25 Dec 2026, not decided)
+## Listings on Огледом (asked 25 Dec 2026; step 1 built 26 Dec 2026)
 
 Asked: let agents list properties on Огледом itself. Recommended order:
-1. **An agency page** (e.g. ogledom.bg/a/<agency>): logo, contacts and all its published property pages
+1. **An agency page** (built: ogledom.bg/a/<slug>, with agent pages and agent photos): logo, contacts and all its published property pages
    (/i/[code]) with their videos, opt-in. Many small agencies have no website of their own („живеят в порталите“):
    this gives them one for free and is a selling point in outreach. Sold or expired properties leave the page.
 2. **A city catalogue** (e.g. ogledom.bg/imoti/plovdiv) only once there are enough agencies in a city to make it

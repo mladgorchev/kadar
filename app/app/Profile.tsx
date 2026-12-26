@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/AdminShell";
 import { accountsOn, browserSupabase } from "@/lib/client-auth";
 import { IntroCard } from "./IntroCard";
+import { PhotoCard } from "./PhotoCard";
 import type { WorkspaceInfo } from "./Team";
 
 /**
@@ -95,6 +96,7 @@ export function Profile(props: { info: WorkspaceInfo | null; onSaved: () => void
               </p>
             </div>
           </section>
+          <PhotoCard />
           <IntroCard />
           <section className="card">
             <div className="card-head"><h2>Агенция и фактури</h2></div>

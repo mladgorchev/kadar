@@ -16,6 +16,7 @@ import { autoColors, VIDEO_LAYOUTS, type StyleColor, type VideoLayout, type Vide
 import { Team } from "./Team";
 import Marketing from "./Marketing";
 import { Profile } from "./Profile";
+import { SiteCard } from "./SiteCard";
 import { JobWatcher, revealVideos } from "./JobWatcher";
 import { Plan, type BillingView } from "./Plan";
 import { agencyPayload, APP, BLANK_AGENCY, json, NeedsCode, titleOf, toAgencyState, type AgencyState, type PropertySummary, type SavedAgency, type PlanUsage, type PlanFeatures } from "./shared";
@@ -583,6 +584,7 @@ export default function Home() {
               избран агент или телефон остава телефонът на офиса.
             </p>
           </section>
+          {agencyId && accountsOn && <SiteCard api={api} agencyId={agencyId} canEdit={ws?.role !== "member"} />}
           <section className="card">
             <div className="card-head"><h2>Марка</h2></div>
             <div className="grid">
