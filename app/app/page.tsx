@@ -17,6 +17,7 @@ import { Team } from "./Team";
 import Marketing from "./Marketing";
 import { Profile } from "./Profile";
 import { SiteCard } from "./SiteCard";
+import { AloFeedCard } from "./AloFeedCard";
 import { JobWatcher, revealVideos } from "./JobWatcher";
 import { Plan, type BillingView } from "./Plan";
 import { agencyPayload, APP, BLANK_AGENCY, json, NeedsCode, titleOf, toAgencyState, type AgencyState, type PropertySummary, type SavedAgency, type PlanUsage, type PlanFeatures } from "./shared";
@@ -585,6 +586,7 @@ export default function Home() {
             </p>
           </section>
           {agencyId && accountsOn && <SiteCard api={api} agencyId={agencyId} canEdit={ws?.role !== "member"} />}
+          {agencyId && accountsOn && ws?.role !== "member" && <AloFeedCard api={api} agencyId={agencyId} />}
           <section className="card">
             <div className="card-head"><h2>Марка</h2></div>
             <div className="grid">

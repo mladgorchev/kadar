@@ -11,6 +11,7 @@ import type { PlannedStep } from "@/lib/assistant";
 import { CarouselCard } from "./CarouselCard";
 import { Lightbox } from "@/components/Lightbox";
 import { PhotoCompare } from "./PhotoCompare";
+import { AloCard } from "./AloCard";
 import { PageCard } from "./PageCard";
 import { PLATFORM_NAME, PublishCard, type Media, type PostView, type Product, type PublishState } from "./PublishCard";
 import { BANNER_TABS, CHANNEL_TABS, ChannelText, isChannel, History, NEXT, StatusMenu, TABS, VideoGet, type Channel, type Network, type Tab } from "./PropertyLife";
@@ -1553,6 +1554,7 @@ export function PropertyPage(props: {
             )}
             {channel === "portals" && (
               <div className="stack-l">
+                <AloCard api={api} propertyId={id} onPlan={props.onPlan} onBrand={() => props.onOpenBrand(null)} />
                 <ChannelText key="portal" kind="portal" value={texts.portal ?? ""} priceEur={form.priceEur} canWrite={canWrite} onChange={(v) => setText("portal", v)} write={() => writeText("portal")} onCopied={() => logEvent("text", "обява за сайт, копиран")} />
                 <VideoGet channel="portals" text={texts.portal ?? ""} fileName={`${fileBase}-obyava.mp4`} onShared={() => logEvent("share", "видео в сайт за обяви")} video={latest} format="listing" label="Видео към обявата" onMake={() => go("promo", "video")} />
                 {doneVideos.length > 0 && (

@@ -3,7 +3,7 @@
 Features for later, newest first. Each has what it is, why, and the rules it must keep.
 Not built until the owner says so.
 
-## Publish to alo.bg with one button (asked 26 Dec 2026, waiting for the spec)
+## Publish to alo.bg with one button (asked 26 Dec 2026; built 26 Dec 2026, see README)
 
 alo.bg has an import for agencies (alo.bg/import_specification.php, schema at alo.bg/import_json_schema.php): a JSON
 file or a URL with an array of listings; listings without errors are renewed for 30 days, unchanged ones are extended,
@@ -12,8 +12,10 @@ and listings missing from the feed may be archived; a status report is read thro
 properties; the agency adds that URL once in its alo.bg profile (or Огледом starts the import, if the API allows it);
 the status of each listing shows in the app. Only the agency's own properties; original photos only (no banners,
 labels or contacts in the media, alo.bg rules 7.13/7.14); town and neighbourhood, never the street address.
-Open: how the agency's API key is issued, whether a paid alo.bg business account is needed, the category, town and
-neighbourhood codes and the required fields: read from the official spec before building, never guessed.
+Still open: whether alo.bg re-reads the address by itself or the agency starts each import; whether a paid alo.bg
+business account is needed; alo.bg's list of towns and neighbourhoods (import_specification.php?action=list_locations),
+so the neighbourhood goes in alo.bg's own field instead of free text („Друг“ район); reading the import report
+(import_info_api) to show each listing's status in the app.
 
 ## Listings on Огледом (asked 25 Dec 2026; step 1 built 26 Dec 2026)
 
