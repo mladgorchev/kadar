@@ -3,6 +3,19 @@
 Features for later, newest first. Each has what it is, why, and the rules it must keep.
 Not built until the owner says so.
 
+## More listing sites after alo.bg (researched 26 Dec 2026, not decided)
+
+Same pattern as alo.bg (a feed or API per agency, the property data from Детайли):
+- **Realistimo** (realistimo.com): documented XML feed (realistimo.com/en/docs/import/xml/) plus REST (API key, POST
+  /start, /latest-log, callback). Needs an agency_uid from Realistimo and broker ids set up during integration.
+  Most ready to build.
+- **bazar.bg**: has an „Импорт на обяви“ help page (bazar.bg/help/Импорт-на-обяви); format to be read first.
+- **imoti.net**: firms may publish „чрез автоматичен импорт“, but no public spec; ask imoti.net for the format.
+- **OLX.bg**: developer portal (developer.olx.bg) lets an account manage its own ads with an API key, but notes that
+  real-estate categories can be excluded per country; ask OLX before building.
+- **imot.bg, homes.bg, imoteka.bg**: no public import found; CRMs do publish to imot.bg, so ask about a partner import.
+Never scrapers or unofficial APIs.
+
 ## Publish to alo.bg with one button (asked 26 Dec 2026; built 26 Dec 2026, see README)
 
 alo.bg has an import for agencies (alo.bg/import_specification.php, schema at alo.bg/import_json_schema.php): a JSON
