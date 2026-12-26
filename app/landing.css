@@ -319,28 +319,7 @@
 }
 @media (prefers-reduced-motion: reduce) { .demo-steps li.now .demo-dot { animation: none; } }
 
-/* „Един център за всички имоти“ */
-.sx-hub-grid { display: grid; gap: 40px; align-items: center; }
-@media (min-width: 960px) { .sx-hub-grid { grid-template-columns: 1fr 1fr; gap: 64px; } }
-.sx-hub-points { list-style: none; padding: 0; margin: 26px 0 0; display: grid; gap: 14px; }
-.sx-hub-points li { position: relative; padding-left: 30px; color: var(--sx-ink-2); line-height: 1.55; }
-.sx-hub-points li::before { content: ""; position: absolute; left: 0; top: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--sx-green-card); box-shadow: inset 0 0 0 5px #fff, inset 0 0 0 9px #1f8a55; }
-.sx-hub-points strong { color: var(--sx-ink); }
-.sx-hub { position: relative; background: #fff; border: 1px solid var(--sx-line); border-radius: var(--sx-radius); box-shadow: var(--sx-shadow); padding: 22px; }
-.sx-hub-card { display: grid; grid-template-columns: 64px 1fr; gap: 4px 14px; align-items: center; padding: 14px; border-radius: 16px; background: var(--sx-green-card); position: relative; }
-.sx-hub-photo { grid-row: span 2; width: 64px; height: 64px; border-radius: 12px; background: url("/vazmozhnosti/hub-photo.jpg") center / cover, #c9d8cf; }
-.sx-hub-card strong { display: block; font-size: 1.05rem; }
-.sx-hub-card span { color: var(--sx-ink-2); font-size: 0.92rem; }
-.sx-hub-tag { grid-column: 2; justify-self: start; margin-top: 4px; font-size: 0.78rem !important; font-weight: 700; color: #155c39 !important; background: #fff; padding: 2px 10px; border-radius: 999px; }
-.sx-hub-list { list-style: none; margin: 14px 0 0 32px; padding: 0 0 0 0; position: relative; display: grid; gap: 8px; }
-.sx-hub-list::before { content: ""; position: absolute; left: -18px; top: -14px; bottom: 26px; width: 2px; background: repeating-linear-gradient(var(--sx-line) 0 6px, transparent 6px 10px); }
-.sx-hub-list li { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 10px 14px; border: 1px solid var(--sx-line); border-radius: 14px; background: #fff; animation: sx-hub-in 0.5s both; }
-.sx-hub-list li:nth-child(2) { animation-delay: 0.08s; } .sx-hub-list li:nth-child(3) { animation-delay: 0.16s; } .sx-hub-list li:nth-child(4) { animation-delay: 0.24s; } .sx-hub-list li:nth-child(5) { animation-delay: 0.32s; } .sx-hub-list li:nth-child(6) { animation-delay: 0.4s; }
-@keyframes sx-hub-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .sx-hub-list li { animation: none; } }
-.sx-hub-dot { position: absolute; left: -24px; top: 50%; width: 14px; height: 2px; background: var(--sx-line); }
-.sx-hub-dot::after { content: ""; position: absolute; right: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: #1f8a55; }
-.sx-hub-list strong { display: block; font-size: 0.98rem; }
-.sx-hub-list span { color: var(--sx-ink-2); font-size: 0.86rem; }
-.sx-hub-list em { font-style: normal; font-size: 0.78rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--sx-sand); color: var(--sx-ink); white-space: nowrap; grid-row: span 2; }
-@media (max-width: 600px) { .sx-hub { padding: 14px; } .sx-hub-list { margin-left: 22px; } .sx-hub-list::before { left: -14px; } .sx-hub-dot { left: -20px; width: 10px; } .sx-hub-list li { padding: 10px 12px; } }
+
+/* The free try in the hero */
+.sx-hero-form { margin-top: 24px; max-width: 520px; }
+.sx-hero-form .demo-box { padding: 22px; }
