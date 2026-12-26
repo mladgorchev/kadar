@@ -17,7 +17,7 @@ export const metadata: Metadata = pageMeta({
   title: `${APP} – видео за обявата на имота за една минута`,
   description: SITE_DESCRIPTION,
   path: "/",
-  shareTitle: `${APP}: видео за обявата с глас на български, за една минута`,
+  shareTitle: `${APP}: AI асистент за рекламата на имоти – видео за обявата за една минута`,
 });
 
 const tel = PHONE.replace(/[^\d+]/g, "");
@@ -35,12 +35,12 @@ const STEPS = [
 
 /** „Освен видеото“: the rest of the app, in one short list. The full list is on /vazmozhnosti. */
 const FEATURES = [
+  { t: "Публикуване по график", d: "Facebook, Instagram и TikTok направо от Огледом, сега или по график, по един пост на ден." },
   {
     t: "Банери „Продаден“ и „Нова цена“",
     d: "„Нова оферта“, „Намалена цена“, „Продаден“ и други, плюс карусел от снимките, с логото и телефона на агенцията.",
   },
   { t: "Помощник, който Ви разбира", d: "Пишете като на колега: „намали цената на 139 000 и направи банер“. Виждате стъпките и натискате „Направи“." },
-  { t: "Публикуване по график", d: "Facebook, Instagram и TikTok направо от Огледом, сега или по график, по един пост на ден." },
   { t: "По-добри снимки", d: "Светлина, цветове и острота за всяка снимка, със сравнение преди и след. Оригиналът се пази." },
   { t: "Текст за всяко място", d: "Описание за alo.bg и imot.bg и публикации с хаштагове, готови за копиране." },
   { t: "Страница на имота и заявки", d: "Линк и QR код със снимките, видеото и „Заявете оглед“. Заявките идват в Огледом." },
@@ -96,7 +96,7 @@ export default function Landing() {
         <section className="sx-hero" id="proba">
           <div className="sx-wrap sx-hero-grid">
             <div>
-              <p className="sx-eyebrow">За брокери и агенции за недвижими имоти</p>
+              <p className="sx-eyebrow">AI асистент за рекламата на имоти</p>
               <h1>
                 Видео за обявата Ви
                 <span> за една минута.</span>
@@ -141,8 +141,8 @@ export default function Landing() {
         {/* The rest of the app, short */}
         <section className="sx-section" id="features">
           <div className="sx-wrap">
-            <p className="sx-eyebrow dark">И още</p>
-            <h2 className="sx-h2">Освен видеото</h2>
+            <p className="sx-eyebrow dark">Освен видеото</p>
+            <h2 className="sx-h2">Всичко за рекламата на имота</h2>
             <div className="sx-features">
               {FEATURES.map((f) => (
                 <div className="sx-feature" key={f.t}>
