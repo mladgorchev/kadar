@@ -5,6 +5,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import type { Lang, Property, VoiceGender } from "./types";
 import { parseLang, parseProperty, parseVoice } from "./validate";
+import { FURNITURE } from "./alo";
 
 /**
  * Properties (имоти): the main record. Details and photos are entered once, then any number of videos
@@ -49,7 +50,18 @@ export interface PropertyData extends Property {
   originals: Record<string, string>;
   /** The team member handling the property (user id), whose name and phone show when the agency picks „на агента“. */
   agentId: string;
+  /** Продажба or наем; "" = not said (taken as a sale, unless the words say „под наем“). */
+  deal: "sale" | "rent" | "";
+  /** The district town (област), for listing sites such as alo.bg; "" = the city when it is a district town. */
+  region: string;
+  /** Обзавеждане: Обзаведен, Частично обзаведен, Необзаведен or "". */
+  furniture: string;
+  /** Двор in м² (houses); null = not said. */
+  yard: number | null;
+  /** Година на строителство; null = not said. */
+  built: number | null;
 }
+
 
 export interface CountMark {
   key: string;
@@ -124,6 +136,11 @@ export function parsePropertyData(v: unknown): PropertyData {
     address: typeof o.address === "string" ? o.address.replace(/\s+/g, " ").trim().slice(0, 160) : "",
     agentId: typeof o.agentId === "string" && /^[0-9a-f-]{36}$/.test(o.agentId) ? o.agentId : "",
     status: STATUSES.includes(o.status as PropertyStatus) ? (o.status as PropertyStatus) : "active",
+    deal: o.deal === "sale" || o.deal === "rent" ? o.deal : "",
+    region: typeof o.region === "string" ? o.region.trim().slice(0, 40) : "",
+    furniture: typeof o.furniture === "string" && FURNITURE.includes(o.furniture) ? o.furniture : "",
+    yard: typeof o.yard === "number" && Number.isFinite(o.yard) && o.yard >= 0 && o.yard <= 100000 ? Math.round(o.yard) : null,
+    built: typeof o.built === "number" && Number.isInteger(o.built) && o.built >= 1800 && o.built <= 2050 ? o.built : null,
     oldPrice: typeof o.oldPrice === "number" && Number.isFinite(o.oldPrice) && o.oldPrice > 0 ? o.oldPrice : null,
     texts: parseTexts(o.texts),
     posts: Array.isArray(o.posts) ? (o.posts as unknown[]).map(parsePost).filter((p): p is PublishedPost => !!p).slice(-MAX_POSTS) : [],

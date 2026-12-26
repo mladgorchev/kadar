@@ -241,7 +241,7 @@ export async function getAgencySite(by: { slug: string } | { agencyId: string })
       place: placeLine(d),
       city: d.city.trim(),
       type: d.type.trim(),
-      price: s.showPrice ? formatPrice(d.priceEur) : "",
+      price: s.showPrice && d.priceEur ? formatPrice(d.priceEur) + (d.deal === "rent" ? " / месец" : "") : "",
       oldPrice: s.showPrice && status === "reduced" && d.oldPrice ? formatPrice(d.oldPrice) : "",
       priceEur: s.showPrice ? d.priceEur : null,
       sizeM2: d.sizeM2,

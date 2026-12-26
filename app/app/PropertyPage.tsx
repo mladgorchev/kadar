@@ -12,6 +12,7 @@ import { CarouselCard } from "./CarouselCard";
 import { Lightbox } from "@/components/Lightbox";
 import { PhotoCompare } from "./PhotoCompare";
 import { AloCard } from "./AloCard";
+import { ALO_REGIONS, FURNITURE, regionOf } from "@/lib/alo";
 import { PageCard } from "./PageCard";
 import { PLATFORM_NAME, PublishCard, type Media, type PostView, type Product, type PublishState } from "./PublishCard";
 import { BANNER_TABS, CHANNEL_TABS, ChannelText, isChannel, History, NEXT, StatusMenu, TABS, VideoGet, type Channel, type Network, type Tab } from "./PropertyLife";
@@ -352,7 +353,7 @@ export function PropertyPage(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form, script, lang, voice, texts]);
 
-  const setF = (k: keyof PropertyForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const setF = (k: keyof PropertyForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   // ---- Photos ----
   const savePhotoOrder = async (names: string[]) => {
@@ -1136,6 +1137,13 @@ export function PropertyPage(props: {
               </div>
               <div className="grid">
                 <label>
+                  <span>Сделка</span>
+                  <select value={form.deal || "sale"} onChange={setF("deal")}>
+                    <option value="sale">Продажба</option>
+                    <option value="rent">Наем</option>
+                  </select>
+                </label>
+                <label>
                   <span>Вид имот</span>
                   <input list="types" value={form.type} onChange={setF("type")} placeholder="тристаен апартамент" />
                   <datalist id="types">
@@ -1151,6 +1159,15 @@ export function PropertyPage(props: {
                 <label>
                   <span>Град</span>
                   <input value={form.city} onChange={setF("city")} placeholder="Бургас" disabled={lockCity} title={lockCity ? lockNote : undefined} />
+                </label>
+                <label>
+                  <span>Област</span>
+                  <select value={form.region || regionOf({ region: "", city: form.city })} onChange={setF("region")}>
+                    <option value="">Изберете…</option>
+                    {ALO_REGIONS.map((r) => (
+                      <option key={r}>{r}</option>
+                    ))}
+                  </select>
                 </label>
                 <label>
                   <span>Квартал</span>
@@ -1183,6 +1200,25 @@ export function PropertyPage(props: {
                     ))}
                   </datalist>
                 </label>
+                <label>
+                  <span>Година на строителство</span>
+                  <input value={form.built} onChange={setF("built")} inputMode="numeric" maxLength={4} placeholder="2019" />
+                </label>
+                <label>
+                  <span>Обзавеждане</span>
+                  <select value={form.furniture} onChange={setF("furniture")}>
+                    <option value="">Не е посочено</option>
+                    {FURNITURE.map((f) => (
+                      <option key={f}>{f}</option>
+                    ))}
+                  </select>
+                </label>
+                {/къща|вила/i.test(`${form.type} ${form.title}`) && (
+                  <label>
+                    <span>Двор (м²)</span>
+                    <input value={form.yard} onChange={setF("yard")} inputMode="numeric" placeholder="450" />
+                  </label>
+                )}
                 {loaded.ref !== null && (
                   <label>
                     <span>Номер на имота</span>
@@ -1554,7 +1590,7 @@ export function PropertyPage(props: {
             )}
             {channel === "portals" && (
               <div className="stack-l">
-                <AloCard api={api} propertyId={id} onPlan={props.onPlan} onBrand={() => props.onOpenBrand(null)} />
+                <AloCard api={api} propertyId={id} onPlan={props.onPlan} onBrand={() => props.onOpenBrand(null)} onDetails={() => go("details")} />
                 <ChannelText key="portal" kind="portal" value={texts.portal ?? ""} priceEur={form.priceEur} canWrite={canWrite} onChange={(v) => setText("portal", v)} write={() => writeText("portal")} onCopied={() => logEvent("text", "обява за сайт, копиран")} />
                 <VideoGet channel="portals" text={texts.portal ?? ""} fileName={`${fileBase}-obyava.mp4`} onShared={() => logEvent("share", "видео в сайт за обяви")} video={latest} format="listing" label="Видео към обявата" onMake={() => go("promo", "video")} />
                 {doneVideos.length > 0 && (

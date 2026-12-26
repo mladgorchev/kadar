@@ -1,4 +1,3 @@
-import { createHmac } from "crypto";
 import type { PropertyData } from "./properties";
 
 /**
@@ -14,6 +13,9 @@ import type { PropertyData } from "./properties";
  */
 
 export type AloDeal = "sale" | "rent";
+
+/** Обзавеждане in the property details (alo.bg's values for apartments). */
+export const FURNITURE = ["Обзаведен", "Частично обзаведен", "Необзаведен"];
 
 /** The agent's choices for alo.bg, kept in properties.alo.fields. Keys are alo.bg field names plus deal/cat/region/location/section. */
 export type AloFields = Record<string, string>;
@@ -188,8 +190,12 @@ export const ALO_REGIONS = [
 
 const low = (s: string) => s.toLowerCase();
 
+/** The district town: as given in Детайли, else the city when it is one. */
+export const regionOf = (d: { region: string; city: string }) => d.region || (ALO_REGIONS.includes(d.city.trim()) ? d.city.trim() : "");
+
 /** Sale or rent, from the words of the listing; the agent can change it. */
 export function guessDeal(d: PropertyData): AloDeal {
+  if (d.deal) return d.deal;
   return /под наем|за наем|отдава|\bнаем\b/i.test(`${d.title} ${d.type} ${d.description.slice(0, 300)}`) ? "rent" : "sale";
 }
 
@@ -242,6 +248,8 @@ function auto(d: PropertyData, cat: Cat, key: string): string {
   }
   if (key === "suitable_for")
     return /магазин/.test(t) ? "Магазин" : /кабинет/.test(t) ? "Кабинет" : /салон/.test(t) ? "Салон за красота" : /офис/.test(t) ? "Офис" : "";
+  if (key === "furniture" && d.furniture) return cat.id === 543 ? d.furniture.replace(/н$/, "на") : d.furniture;
+  if (key === "area_yard" && d.yard != null) return String(d.yard);
   if (key === "furniture" && cat.id === 540)
     return /частично обзаведен/i.test(d.description)
       ? "Частично обзаведен"
@@ -268,7 +276,8 @@ export interface AloPlan {
 
 /** The category, the answers so far and what's missing, for the card in the app and for the feed. */
 export function aloPlan(d: PropertyData, fields: AloFields, photos: number): AloPlan {
-  const deal: AloDeal = fields.deal === "rent" || fields.deal === "sale" ? fields.deal : guessDeal(d);
+  // Deal, district and town come from Детайли only, so a change there is never hidden by an old answer here.
+  const deal: AloDeal = guessDeal(d);
   const asked = Number(fields.cat);
   const cat = ALO_CATS[asked] && ALO_CATS[asked].deal === deal ? ALO_CATS[asked] : ALO_CATS[guessCat(d, deal)];
   const choices = cat.choices.map((c) => {
@@ -277,13 +286,13 @@ export function aloPlan(d: PropertyData, fields: AloFields, photos: number): Alo
     return { ...c, value: okV || auto(d, cat, c.key) };
   });
   const city = d.city.trim();
-  const region = fields.region || (ALO_REGIONS.includes(city) ? city : "");
-  const location = fields.location || city;
+  const region = regionOf(d);
+  const location = city;
   const section = fields.section ?? "";
   const missing: string[] = [];
   if (d.priceEur == null || d.priceEur <= 0) missing.push("Цена");
   if (!region) missing.push("Област");
-  if (!location) missing.push("Населено място");
+  if (!location) missing.push("Град");
   if (cat.area?.required) {
     if (d.sizeM2 == null) missing.push("Площ");
     else if (d.sizeM2 < cat.area.min || d.sizeM2 > cat.area.max) missing.push(`Площ между ${cat.area.min} и ${cat.area.max} м² за тази категория`);
@@ -344,18 +353,10 @@ export function aloAd(
   if (cat.id === 456) {
     const fl = /^\s*(\d{1,2})\b/.exec(d.floor)?.[1];
     if (fl && Number(fl) >= 1 && Number(fl) <= 99) ad.floor_number = Number(fl);
-    const yr = /\b(18\d\d|19\d\d|20[0-4]\d|2050)\b/.exec(d.construction)?.[1];
-    if (yr) ad.construction_year = Number(yr);
+    const yr = d.built ?? Number(/\b(18\d\d|19\d\d|20[0-4]\d|2050)\b/.exec(d.construction)?.[1] ?? 0);
+    if (yr) ad.construction_year = yr;
   }
   const tel = aloPhone(phone);
   if (tel) ad.contacts = { phones: [tel] };
   return { ad, plan };
 }
-
-/** The secret part of an agency's feed address: it can't be guessed from the agency's id. */
-export function feedToken(agencyId: string): string {
-  const secret = process.env.FEED_SECRET || process.env.CRON_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "local-feed-secret";
-  return createHmac("sha256", secret).update(`alo:${agencyId}`).digest("base64url").slice(0, 32);
-}
-
-export const feedPath = (agencyId: string) => `/api/alo/${agencyId}/${feedToken(agencyId)}`;

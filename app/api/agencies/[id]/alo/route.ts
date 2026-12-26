@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireCtx } from "@/lib/auth";
 import { getAgencies, isId } from "@/lib/agencies";
-import { feedPath } from "@/lib/alo";
-import { feedCount } from "@/lib/alo-feed";
+import { feedCount, feedPath } from "@/lib/alo-feed";
 import { SITE } from "@/lib/seo";
 
 export const runtime = "nodejs";

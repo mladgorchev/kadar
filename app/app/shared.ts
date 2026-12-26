@@ -29,6 +29,15 @@ export const emptyProperty = {
   description: "",
   /** Street address for the agency's own use: shown only in the app, never sent to the AI or put on anything public. */
   address: "",
+  /** Продажба / наем ("" = продажба). */
+  deal: "",
+  /** Област (district town), for listing sites; "" = the city when it is one. */
+  region: "",
+  furniture: "",
+  /** Двор, м² (houses). */
+  yard: "",
+  /** Година на строителство. */
+  built: "",
 };
 export type PropertyForm = typeof emptyProperty;
 
@@ -49,7 +58,7 @@ export function fromForm(f: PropertyForm) {
     const n = Number(s.replace(/\s/g, "").replace(",", "."));
     return s.trim() && Number.isFinite(n) ? n : null;
   };
-  return { ...f, priceEur: num(f.priceEur), sizeM2: num(f.sizeM2) };
+  return { ...f, priceEur: num(f.priceEur), sizeM2: num(f.sizeM2), yard: num(f.yard), built: num(f.built) };
 }
 
 /** The name a property goes by in the app: its address when there is one, else its title. */

@@ -1,6 +1,6 @@
-import { timingSafeEqual } from "crypto";
+import { createHmac, timingSafeEqual } from "crypto";
 import { personPhone } from "./auth";
-import { aloAd, aloPlan, feedPath, feedToken, parseAloState, type AloFields, type AloPlan, type AloState } from "./alo";
+import { aloAd, aloPlan, parseAloState, type AloFields, type AloPlan, type AloState } from "./alo";
 import { featuresOf, type Plan } from "./plans";
 import { parsePropertyData, type PropertyStatus } from "./properties";
 import { SITE } from "./seo";
@@ -10,6 +10,14 @@ import { getAdmin } from "./supabase-admin";
  * Storage and the feed for alo.bg (see lib/alo.ts). The choice lives in properties.alo (migration 0012); the feed
  * (/api/alo/<agency>/<token>) lists the agency's marked properties that are still on offer, in alo.bg's format.
  */
+
+/** The secret part of an agency's feed address: it can't be guessed from the agency's id. */
+export function feedToken(agencyId: string): string {
+  const secret = process.env.FEED_SECRET || process.env.CRON_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "local-feed-secret";
+  return createHmac("sha256", secret).update(`alo:${agencyId}`).digest("base64url").slice(0, 32);
+}
+
+export const feedPath = (agencyId: string) => `/api/alo/${agencyId}/${feedToken(agencyId)}`;
 
 const db = () => {
   const a = getAdmin();

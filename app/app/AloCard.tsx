@@ -25,7 +25,19 @@ interface AloView {
  * import address, set once in Марка). What alo.bg needs and the property doesn't say is asked here, with alo.bg's
  * own values.
  */
-export function AloCard({ api, propertyId, onPlan, onBrand }: { api: Api; propertyId: string; onPlan?: () => void; onBrand?: () => void }) {
+export function AloCard({
+  api,
+  propertyId,
+  onPlan,
+  onBrand,
+  onDetails,
+}: {
+  api: Api;
+  propertyId: string;
+  onPlan?: () => void;
+  onBrand?: () => void;
+  onDetails?: () => void;
+}) {
   const [v, setV] = useState<AloView | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -61,7 +73,12 @@ export function AloCard({ api, propertyId, onPlan, onBrand }: { api: Api; proper
   };
   const set = (key: string, value: string) => save({ fields: { [key]: value } });
 
+  const [edit, setEdit] = useState(false);
   const p = v?.plan;
+  // Missing things that belong in Детайли are sent there; only alo.bg's own questions are asked here.
+  const DETAILS = ["Цена", "Област", "Град", "Площ", "Заглавие", "Снимки"];
+  const fromDetails = (p?.missing ?? []).filter((m) => DETAILS.some((x) => m.startsWith(x)));
+  const asked = (p?.choices ?? []).filter((c) => c.required && !c.value);
   const on = !!v?.state.on;
   return (
     <section className="card" id="alo">
@@ -84,74 +101,76 @@ export function AloCard({ api, propertyId, onPlan, onBrand }: { api: Api; proper
             </p>
           ) : (
             <p className="field-hint">
-              Имотът отива в профила на агенцията в alo.bg със снимките, цената, описанието и телефона. Без банери и надписи върху снимките и без точния адрес.
-              Цената, снимките и текстът се обновяват сами при всеки импорт; продаденият имот излиза от alo.bg.
+              Имотът отива в профила на агенцията в alo.bg с данните от „Детайли“, снимките, текста за сайтове и телефона. Без банери и надписи върху снимките и
+              без точния адрес. Промените се пренасят при всеки импорт; продаденият имот излиза от alo.bg.
             </p>
           )}
-          <div className="alo-grid">
-            <label>
-              <span>Сделка</span>
-              <select value={p.deal} onChange={(e) => save({ fields: { deal: e.target.value, cat: "" } })} disabled={busy}>
-                <option value="sale">Продажба</option>
-                <option value="rent">Наем</option>
-              </select>
-            </label>
-            <label>
-              <span>Категория в alo.bg</span>
-              <select value={String(p.cat)} onChange={(e) => set("cat", e.target.value)} disabled={busy}>
-                {v.cats[p.deal].map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label.replace(/^(Продажби|Наеми) » /, "")}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {p.choices.map((c) => (
-              <label key={c.key}>
-                <span>
-                  {c.label}
-                  {!c.required && <span className="muted"> (по желание)</span>}
-                </span>
-                {c.options ? (
-                  <select value={c.value} onChange={(e) => set(c.key, e.target.value)} disabled={busy} className={c.required && !c.value ? "need" : ""}>
-                    <option value="">Изберете…</option>
-                    {c.options.map((o) => (
-                      <option key={o}>{o}</option>
+          <p className="alo-summary">
+            <strong>{p.catLabel.replace(/^(Продажби|Наеми) » /, p.deal === "rent" ? "Под наем: " : "Продажба: ")}</strong>
+            {[
+              ...p.choices.filter((c) => c.value).map((c) => (c.number ? `${c.label.replace(/ \(.*\)$/, "")} ${c.value} м²` : c.value)),
+              [p.location, p.region && p.region !== p.location ? `обл. ${p.region}` : ""].filter(Boolean).join(", "),
+            ]
+              .filter(Boolean)
+              .map((x) => ` · ${x}`)}
+          </p>
+          {fromDetails.length > 0 && (
+            <p className="field-hint warn-text">
+              Попълнете в Детайли: {fromDetails.join(", ")}.{" "}
+              {onDetails && (
+                <button type="button" className="link-btn" onClick={onDetails}>
+                  Към Детайли
+                </button>
+              )}
+            </p>
+          )}
+          {(asked.length > 0 || edit) && (
+            <div className="alo-grid">
+              {edit && (
+                <label>
+                  <span>Категория в alo.bg</span>
+                  <select value={String(p.cat)} onChange={(e) => set("cat", e.target.value)} disabled={busy}>
+                    {v.cats[p.deal].map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.label.replace(/^(Продажби|Наеми) » /, "")}
+                      </option>
                     ))}
                   </select>
-                ) : (
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={c.number?.min}
-                    max={c.number?.max}
-                    defaultValue={c.value}
-                    onBlur={(e) => e.target.value !== c.value && set(c.key, e.target.value)}
-                    disabled={busy}
-                  />
-                )}
-              </label>
-            ))}
-            <label>
-              <span>Област</span>
-              <select value={p.region} onChange={(e) => set("region", e.target.value)} disabled={busy} className={!p.region ? "need" : ""}>
-                <option value="">Изберете…</option>
-                {v.regions.map((r) => (
-                  <option key={r}>{r}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>Населено място</span>
-              <input
-                defaultValue={p.location}
-                key={p.location}
-                onBlur={(e) => e.target.value.trim() !== p.location && set("location", e.target.value)}
-                disabled={busy}
-              />
-            </label>
-          </div>
-          {p.missing.length > 0 && <p className="field-hint warn-text">За alo.bg липсва: {p.missing.join(", ")}.</p>}
+                </label>
+              )}
+              {(edit ? p.choices : asked).map((c) => (
+                <label key={c.key}>
+                  <span>
+                    {c.label}
+                    {!c.required && <span className="muted"> (по желание)</span>}
+                  </span>
+                  {c.options ? (
+                    <select value={c.value} onChange={(e) => set(c.key, e.target.value)} disabled={busy} className={c.required && !c.value ? "need" : ""}>
+                      <option value="">Изберете…</option>
+                      {c.options.map((o) => (
+                        <option key={o}>{o}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={c.number?.min}
+                      max={c.number?.max}
+                      defaultValue={c.value}
+                      onBlur={(e) => e.target.value !== c.value && set(c.key, e.target.value)}
+                      disabled={busy}
+                    />
+                  )}
+                </label>
+              ))}
+            </div>
+          )}
+          {!edit && (
+            <button type="button" className="link-btn alo-edit" onClick={() => setEdit(true)}>
+              Промени категорията или полетата за alo.bg
+            </button>
+          )}
           {v.allowed && (
             <div className="row">
               {!on ? (

@@ -54,12 +54,13 @@ export default async function PropertyPublicPage({ params }: Props) {
   const title = propertyTitle(d);
   const place = placeLine(d);
   const showPrice = page.settings.showPrice;
-  const price = showPrice ? formatPrice(d.priceEur) : "";
+  const rent = d.deal === "rent";
+  const price = showPrice && d.priceEur ? formatPrice(d.priceEur) + (rent ? " / месец" : "") : "";
   const status = d.status ?? "active";
   const label = statusLabel(status, d.type);
   const oldPrice = status === "reduced" && showPrice && d.oldPrice ? formatPrice(d.oldPrice) : "";
   const closed = status === "sold" || status === "rented";
-  const perM2 = showPrice && d.priceEur && d.sizeM2 ? formatPrice(d.priceEur / d.sizeM2) : "";
+  const perM2 = showPrice && !rent && d.priceEur && d.sizeM2 ? formatPrice(d.priceEur / d.sizeM2) : "";
   const facts: { icon: IconName; label: string; value: string }[] = [
     { icon: "area" as const, label: "Площ", value: formatSize(d.sizeM2) },
     { icon: "rooms" as const, label: "Стаи", value: d.rooms.trim() },
