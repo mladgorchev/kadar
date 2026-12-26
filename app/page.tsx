@@ -135,56 +135,6 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* One hub: the property is entered once and goes everywhere */}
-        <section className="sx-section sx-hub-sec" id="edno-myasto">
-          <div className="sx-wrap sx-hub-grid">
-            <div>
-              <p className="sx-eyebrow dark">Един център за всички имоти</p>
-              <h2 className="sx-h2">Въвеждате имота веднъж. Огледом го пуска навсякъде.</h2>
-              <p className="sx-lead">
-                Снимките, цената, площта и описанието стоят на едно място. Оттам правите видеото и банерите, публикувате във Facebook, Instagram и
-                TikTok, пращате обявата в alo.bg и споделяте страницата на имота, без да пишете едно и също в пет сайта.
-              </p>
-              <ul className="sx-hub-points">
-                <li>
-                  <strong>Цената се сменя на едно място.</strong> Кажете на Помощника „намали на 139 000 и направи банер“: обновява имота,
-                  страницата, сайта на агенцията и обявата в alo.bg при следващия импорт.
-                </li>
-                <li>
-                  <strong>Продаден? Едно изречение.</strong> „Продаден, направи банер“: статусът се сменя, банерът е готов, имотът излиза от
-                  alo.bg и минава в „Наскоро продадени“ в сайта на агенцията.
-                </li>
-                <li>
-                  <strong>Целият екип вижда всичко.</strong> Всеки имот, публикация и заявка за оглед са на едно място, не в телефона на
-                  един брокер.
-                </li>
-              </ul>
-            </div>
-            <div className="sx-hub" aria-label="Къде отива имотът от Огледом">
-              <div className="sx-hub-card">
-                <span className="sx-hub-photo" aria-hidden="true" />
-                <div>
-                  <strong>Тристаен, Лазур</strong>
-                  <span>€168 000 · 92 м² · 12 снимки</span>
-                </div>
-                <span className="sx-hub-tag">Въведен веднъж</span>
-              </div>
-              <ul className="sx-hub-list">
-                {HUB.map((h) => (
-                  <li key={h.name}>
-                    <span className="sx-hub-dot" aria-hidden="true" />
-                    <div>
-                      <strong>{h.name}</strong>
-                      <span>{h.note}</span>
-                    </div>
-                    <em>{h.how}</em>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-
         {/* Free try: a video from the visitor's own listing, without an account */}
         <section className="sx-section demo-sec" id="proba">
           <div className="sx-wrap demo-grid">
@@ -245,6 +195,56 @@ export default function Landing() {
                 </li>
               ))}
             </ol>
+          </div>
+        </section>
+
+        {/* One hub: the property is entered once and goes everywhere */}
+        <section className="sx-section sx-hub-sec" id="edno-myasto">
+          <div className="sx-wrap sx-hub-grid">
+            <div>
+              <p className="sx-eyebrow dark">Един център за всички имоти</p>
+              <h2 className="sx-h2">Въвеждате имота веднъж. Огледом го пуска навсякъде.</h2>
+              <p className="sx-lead">
+                Снимките, цената, площта и описанието стоят на едно място. Оттам правите видеото и банерите, публикувате във Facebook, Instagram и
+                TikTok, пращате обявата в alo.bg и споделяте страницата на имота, без да пишете едно и също в пет сайта.
+              </p>
+              <ul className="sx-hub-points">
+                <li>
+                  <strong>Цената се сменя на едно място.</strong> Кажете на Помощника „намали на 139 000 и направи банер“: обновява имота,
+                  страницата, сайта на агенцията и обявата в alo.bg при следващия импорт.
+                </li>
+                <li>
+                  <strong>Продаден? Едно изречение.</strong> „Продаден, направи банер“: статусът се сменя, банерът е готов, имотът излиза от
+                  alo.bg и минава в „Наскоро продадени“ в сайта на агенцията.
+                </li>
+                <li>
+                  <strong>Целият екип вижда всичко.</strong> Всеки имот, публикация и заявка за оглед са на едно място, не в телефона на
+                  един брокер.
+                </li>
+              </ul>
+            </div>
+            <div className="sx-hub" aria-label="Къде отива имотът от Огледом">
+              <div className="sx-hub-card">
+                <span className="sx-hub-photo" aria-hidden="true" />
+                <div>
+                  <strong>Тристаен, Лазур</strong>
+                  <span>€168 000 · 92 м² · 12 снимки</span>
+                </div>
+                <span className="sx-hub-tag">Въведен веднъж</span>
+              </div>
+              <ul className="sx-hub-list">
+                {HUB.map((h) => (
+                  <li key={h.name}>
+                    <span className="sx-hub-dot" aria-hidden="true" />
+                    <div>
+                      <strong>{h.name}</strong>
+                      <span>{h.note}</span>
+                    </div>
+                    <em>{h.how}</em>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         </section>
 
