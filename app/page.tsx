@@ -95,7 +95,7 @@ export default function Landing() {
         {/* Hero: the promise and the free try, side by side with a real video */}
         <section className="sx-hero" id="proba">
           <div className="sx-wrap sx-hero-grid">
-            <div>
+            <div className="sx-hero-text">
               <p className="sx-eyebrow">AI асистент за рекламата на имоти</p>
               <h1>
                 Видео за обявата Ви
@@ -105,18 +105,20 @@ export default function Landing() {
                 С глас на български, субтитри, цената и Вашето лого, готово за Facebook, Instagram и TikTok. Пробвайте с линк към Ваша обява в alo.bg, без
                 регистрация.
               </p>
-              <div className="sx-hero-form">
-                <DemoForm signupUrl={SIGNUP_URL} />
-              </div>
-              <p className="sx-note">
-                Или <a href={SIGNUP_URL}>започнете {TRIAL_DAYS} дни безплатно</a> с Вашите снимки, без карта · <a href="/ceni">Цени</a>
-              </p>
             </div>
             <div className="sx-hero-media" id="example">
               <Phone />
               <span className="sx-float f1">Глас на български</span>
               <span className="sx-float f2">Вашето лого</span>
               <span className="sx-float f3">Публикувано ✓</span>
+            </div>
+            <div className="sx-hero-try">
+              <div className="sx-hero-form">
+                <DemoForm signupUrl={SIGNUP_URL} />
+              </div>
+              <p className="sx-note">
+                Или <a href={SIGNUP_URL}>започнете {TRIAL_DAYS} дни безплатно</a> с Вашите снимки, без карта · <a href="/ceni">Цени</a>
+              </p>
             </div>
           </div>
         </section>
