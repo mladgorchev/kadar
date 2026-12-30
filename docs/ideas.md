@@ -3,6 +3,27 @@
 Features for later, newest first. Each has what it is, why, and the rules it must keep.
 Not built until the owner says so.
 
+## Phone (and Viber/WhatsApp) through the whole video (seen 30 Dec 2026, not decided)
+
+- **What:** a small line with the phone next to the price for the whole video, not only on the end card. As an
+  option, a Viber or WhatsApp icon by the number.
+- **Why:** most viewers stop before the end, so they never see the phone. A viral walkthrough of a prefab house
+  (6.4K likes on Facebook) kept the price and a WhatsApp number on screen throughout. In Bulgaria most buyers
+  write on Viber rather than call.
+- **Rules:** small and in the agency's colours (one line, one icon, nothing blinking); discreet in Премиум. Social
+  videos only: never in the version for listing sites (alo.bg rule 7.14, no contacts in media). The icon is off
+  by default.
+- **Test first:** ask in the calls: „Повече Ви звънят или Ви пишат по Viber?“ Build when an agent asks for it.
+
+## Agent's own phone clips turned into a video (seen 30 Dec 2026, not decided)
+
+- **What:** the agent uploads a few short walkthrough clips from the phone; Огледом adds the price, subtitles,
+  voice and logo, without editing by hand.
+- **Why:** real walkthroughs earn trust (the prefab-house video above). Most agents won't film, so it's an extra,
+  not the main product.
+- **Test first:** the question „Снимате ли видео на място?“ in the form and the calls. Build if 3–4 agencies
+  answer „да, но нямаме време да го монтираме“.
+
 ## More listing sites after alo.bg (researched 26 Dec 2026, not decided)
 
 Same pattern as alo.bg (a feed or API per agency, the property data from Детайли):
