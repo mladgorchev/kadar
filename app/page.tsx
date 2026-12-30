@@ -49,7 +49,7 @@ const FEATURES = [
 const FAQ = [
   {
     q: "Колко струва?",
-    a: `${TRIAL_DAYS} дни безплатно, с всичко. После планове от €${PAID_PLANS.start.priceEur} на месец (${PAID_PLANS.start.limit} имота) или имот по имот за €${CREDIT_PACKS.one.eur}, без абонамент.`,
+    a: `${TRIAL_DAYS} дни безплатно, с всичко. После планове от ${PAID_PLANS.start.priceEur} € на месец (${PAID_PLANS.start.limit} имота) или имот по имот за ${CREDIT_PACKS.one.eur} €, без абонамент.`,
   },
   {
     q: "Какво ми трябва?",

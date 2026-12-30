@@ -8,7 +8,7 @@
  *  - agency:    40 new properties per month, 10 people, viewing requests emailed to the whole team
  *               (a price's metadata.limit can set another number, for large agencies on their own price).
  *  - unlimited: the owner's workspace; no limits.
- * Over the limit a property can be bought on its own (credits, never expire): €5, or 5 for €15.
+ * Over the limit a property can be bought on its own (credits, never expire): 5 €, or 5 for 15 €.
  * Prices live in Stripe (scripts/stripe-setup.ts makes them, monthly and yearly); these are shown on the plan page.
  */
 export type Plan = "free" | "start" | "agent" | "agency" | "unlimited";
@@ -162,9 +162,9 @@ const dateBg = (iso: string) => new Date(iso).toLocaleDateString("bg-BG", { day:
 
 /** The message when the limit is reached, for the API's 402 answer. */
 export function limitMessage(plan: Plan, usage: Usage): string {
-  const extra = `Купете още имот (€${CREDIT_PACKS.one.eur}) или изберете план в „План и плащане“.`;
+  const extra = `Купете още имот (${CREDIT_PACKS.one.eur} €) или изберете план в „План и плащане“.`;
   if (usage.kind === "trial") return `Използвахте ${usage.limit}-те имота от пробния период. ${extra}`;
-  if (usage.kind === "none") return `Пробният период свърши. Изберете план или купете имот (€${CREDIT_PACKS.one.eur}) в „План и плащане“.`;
+  if (usage.kind === "none") return `Пробният период свърши. Изберете план или купете имот (${CREDIT_PACKS.one.eur} €) в „План и плащане“.`;
   const when = usage.resetsAt ? dateBg(usage.resetsAt) : "1-во число на следващия месец";
   return plan === "free" ? extra : `Използвахте имотите за този месец (${usage.limit}); нови по плана от ${when} ${extra}`;
 }

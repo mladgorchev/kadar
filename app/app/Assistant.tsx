@@ -112,7 +112,7 @@ export function ideasFor(target: Target | null, recent: RecentProperty | null): 
   else out.push("Банер „Ексклузивно“ и пост във Facebook");
   if (s.videos) out.push("Напиши текстове за Facebook, Instagram и сайтовете за обяви");
   out.push("Продаден е: статус, банер „Продаден“ и пост");
-  if (s.status === "active") out.push("Намали цената на €…");
+  if (s.status === "active") out.push("Намали цената на … €");
   return out.slice(0, 4);
 }
 

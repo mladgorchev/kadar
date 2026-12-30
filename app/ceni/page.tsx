@@ -6,7 +6,7 @@ import { CREDIT_PACKS, PAID_PLANS, PROPERTY_VIDEOS_CAP, PROPERTY_VIDEOS_DAYS, TR
 import { CONTACT_EMAIL, SIGNUP_URL, SiteFooter, SiteHeader } from "@/components/Site";
 import { breadcrumbs, faqPage, JsonLd, organization, pageMeta, SITE, software, webPage, website } from "@/lib/seo";
 
-const DESCRIPTION = `Видео, банери и текстове за обявите Ви, с AI асистент: ${TRIAL_DAYS} дни безплатно, после от €${PAID_PLANS.start.priceEur} на месец или €${CREDIT_PACKS.one.eur} на имот. Плащате за имотите, не за всяко видео или банер.`;
+const DESCRIPTION = `Видео, банери и текстове за обявите Ви, с AI асистент: ${TRIAL_DAYS} дни безплатно, после от ${PAID_PLANS.start.priceEur} € на месец или ${CREDIT_PACKS.one.eur} € на имот. Плащате за имотите, не за всяко видео или банер.`;
 export const metadata: Metadata = pageMeta({ title: `Цени – ${APP_NAME}`, description: DESCRIPTION, path: "/ceni", shareTitle: `Цени на ${APP_NAME}` });
 
 // After signing up, paid plans open the plan page in the app.
@@ -17,7 +17,7 @@ const SAME = `безплатни, до ${PROPERTY_VIDEOS_CAP} за ${PROPERTY_VI
 const P = PAID_PLANS;
 const ROWS: { label: string; start: string; agent: string; agency: string }[] = [
   { label: "Нови имоти на месец", start: `${P.start.limit}`, agent: `${P.agent.limit}`, agency: `${P.agency.limit}` },
-  { label: "Още имоти, ако свършат", start: `€${CREDIT_PACKS.one.eur} за 1, €${CREDIT_PACKS.five.eur} за 5`, agent: `€${CREDIT_PACKS.one.eur} за 1, €${CREDIT_PACKS.five.eur} за 5`, agency: `€${CREDIT_PACKS.one.eur} за 1, €${CREDIT_PACKS.five.eur} за 5` },
+  { label: "Още имоти, ако свършат", start: `${CREDIT_PACKS.one.eur} € за 1, ${CREDIT_PACKS.five.eur} € за 5`, agent: `${CREDIT_PACKS.one.eur} € за 1, ${CREDIT_PACKS.five.eur} € за 5`, agency: `${CREDIT_PACKS.one.eur} € за 1, ${CREDIT_PACKS.five.eur} € за 5` },
   { label: "Видеа за същия имот", start: SAME, agent: SAME, agency: SAME },
   { label: "Видео, банери, карусел, страница на имота", start: "✓", agent: "✓", agency: "✓" },
   { label: "Вашето лого, цветове и видео интро", start: "✓", agent: "✓", agency: "✓" },
@@ -26,7 +26,7 @@ const ROWS: { label: string; start: string; agent: string; agency: string }[] = 
   { label: "Хора в екипа", start: "1", agent: `${P.agent.people}`, agency: `до ${P.agency.people}` },
   { label: "Телефонът на агента по имота", start: "—", agent: "✓", agency: "✓" },
   { label: "Заявките за оглед по имейл", start: "на Вас", agent: "на Вас", agency: "на целия екип" },
-  { label: "При плащане за година", start: `€${P.start.yearEur}`, agent: `€${P.agent.yearEur}`, agency: `€${P.agency.yearEur}` },
+  { label: "При плащане за година", start: `${P.start.yearEur} €`, agent: `${P.agent.yearEur} €`, agency: `${P.agency.yearEur} €` },
 ];
 
 export default function Prices() {
@@ -82,7 +82,7 @@ export default function Prices() {
               ))}
             </div>
             <p className="sx-fine">
-              <strong>{TRIAL_LINE}</strong> {EXTRA_LINE} Без абонамент: имот по имот, по €{CREDIT_PACKS.one.eur}. Цените са в евро, без ДДС, за фирми.
+              <strong>{TRIAL_LINE}</strong> {EXTRA_LINE} Без абонамент: имот по имот, по {CREDIT_PACKS.one.eur} €. Цените са в евро, без ДДС, за фирми.
               Плащане с карта, фактура по имейл. Спирате по всяко време.
             </p>
             <div className="sx-actions center">

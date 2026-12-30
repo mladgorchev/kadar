@@ -9,7 +9,7 @@ import { limitText, type PlanUsage } from "./shared";
 const NEXT: Record<string, PaidPlan | null> = { free: "start", start: "agent", agent: "agency", agency: null };
 
 /**
- * When the plan's properties (or the trial's) are used: buy more right here (1 for €5, 5 for €15) or move up a plan.
+ * When the plan's properties (or the trial's) are used: buy more right here (1 for 5 €, 5 for 15 €) or move up a plan.
  * With a paid plan the purchase goes on the next invoice in one click; without one it opens Stripe's payment page.
  * After a few purchases in a month it says how much the next plan would have saved.
  */
@@ -47,7 +47,7 @@ export function LimitBox(props: { usage: PlanUsage; plan: string; billing?: Bill
   if (next && props.plan !== "free" && b && b.boughtEur >= CREDIT_PACKS.five.eur - CREDIT_PACKS.one.eur) {
     const cur = PAID_PLANS[props.plan as PaidPlan];
     const nx = PAID_PLANS[next];
-    nudge = `Този месец купихте имоти за €${b.boughtEur}. С „${nx.label}“ имате ${nx.limit - cur.limit} имота повече на месец за €${nx.priceEur - cur.priceEur} разлика.`;
+    nudge = `Този месец купихте имоти за ${b.boughtEur} €. С „${nx.label}“ имате ${nx.limit - cur.limit} имота повече на месец за ${nx.priceEur - cur.priceEur} € разлика.`;
   }
 
   return (
@@ -63,16 +63,16 @@ export function LimitBox(props: { usage: PlanUsage; plan: string; billing?: Bill
         {canBuy && (
           <>
             <button type="button" className="primary" disabled={!!busy} onClick={() => buy("one")}>
-              {busy === "one" ? "…" : `+1 имот за €${CREDIT_PACKS.one.eur}`}
+              {busy === "one" ? "…" : `+1 имот за ${CREDIT_PACKS.one.eur} €`}
             </button>
             <button type="button" disabled={!!busy} onClick={() => buy("five")}>
-              {busy === "five" ? "…" : `+5 имота за €${CREDIT_PACKS.five.eur}`}
+              {busy === "five" ? "…" : `+5 имота за ${CREDIT_PACKS.five.eur} €`}
             </button>
           </>
         )}
         {next && props.onPlan && (
           <button type="button" className={nudge ? "cta" : "link-btn"} onClick={props.onPlan}>
-            {props.plan === "free" ? "Виж плановете" : `${PAID_PLANS[next].label}: ${PAID_PLANS[next].limit} имота за €${PAID_PLANS[next].priceEur}`}
+            {props.plan === "free" ? "Виж плановете" : `${PAID_PLANS[next].label}: ${PAID_PLANS[next].limit} имота за ${PAID_PLANS[next].priceEur} €`}
           </button>
         )}
       </div>

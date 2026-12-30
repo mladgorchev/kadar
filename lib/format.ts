@@ -1,12 +1,12 @@
 import type { Lang, Property } from "./types";
 
-/** 125000 -> "€125 000": the euro sign first, no space after it, groups of three with a regular space. */
+/** 125000 -> "125 000 €": Bulgarian style (as the BNB and the Institute for Bulgarian Language advise), the euro sign after the amount. */
 export function formatPrice(eur: number | null): string {
   if (!eur || eur <= 0) return "";
   const s = Math.round(eur)
     .toString()
     .replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-  return `€${s}`;
+  return `${s} €`;
 }
 
 /**

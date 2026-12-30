@@ -1,6 +1,6 @@
 /**
  * Creates (or brings up to date) what Ogledom needs in a Stripe account: the Старт, Агент and Агенция prices (monthly
- * and yearly, the year at 10 months' price), the extra-property packs (1 for €5, 5 for €15), the founders' discount
+ * and yearly, the year at 10 months' price), the extra-property packs (1 for 5 €, 5 for 15 €), the founders' discount
  * (30% off any plan for as long as they stay, first 20 agencies, code OSNOVATEL) and the customer portal.
  * Old prices of our products that no longer match are archived. Safe to run again. Once per account and mode:
  *   STRIPE_SECRET_KEY=sk_… npx tsx scripts/stripe-setup.ts
@@ -31,7 +31,7 @@ async function price(productId: string, key: string, eur: number, interval: "mon
   const found = await stripe<{ data: Price[] }>("GET", "prices", { lookup_keys: [key], active: true, limit: 1 });
   const p = found.data[0];
   if (p && p.unit_amount === eur * 100 && p.currency === "eur" && p.product === productId && (p.recurring?.interval ?? null) === interval) {
-    console.log(`price ${key}: ${p.id} (€${eur})`);
+    console.log(`price ${key}: ${p.id} (${eur} €)`);
     return p.id;
   }
   const made = await stripe<Price>("POST", "prices", {
@@ -44,7 +44,7 @@ async function price(productId: string, key: string, eur: number, interval: "mon
     tax_behavior: "exclusive",
     metadata,
   });
-  console.log(`price ${key}: created ${made.id} (€${eur}${interval ? `/${interval}` : ""})`);
+  console.log(`price ${key}: created ${made.id} (${eur} €${interval ? `/${interval}` : ""})`);
   return made.id;
 }
 
@@ -91,7 +91,7 @@ async function main() {
     });
     console.log(`coupon: created ${FOUNDER.coupon}`);
   } else console.log(`coupon: ${FOUNDER.coupon}`);
-  // The code moves from the old coupon (€7 off the old €19 plan) to the new one.
+  // The code moves from the old coupon (7 € off the old 19 € plan) to the new one.
   const codes = await stripe<{ data: { id: string; coupon?: { id: string }; promotion?: { coupon?: string | { id: string } } }[] }>("GET", "promotion_codes", { code: FOUNDER.code, active: true, limit: 5 });
   const couponOf = (c: (typeof codes.data)[number]) => c.coupon?.id ?? (typeof c.promotion?.coupon === "string" ? c.promotion.coupon : c.promotion?.coupon?.id);
   for (const c of codes.data) {

@@ -176,7 +176,7 @@ export function Plan(props: { info: PlanInfo | null; onRefresh: () => Promise<vo
                   <h3>{c.name}</h3>
                   <div className="plan-price">
                     <strong>{yearly && c.yearPrice ? c.yearPrice : c.price}</strong> <span className="muted">{c.per}</span>
-                    {yearly && c.yearPrice && <div className="field-hint">плащате {c.key in PAID_PLANS ? `€${PAID_PLANS[c.key as keyof typeof PAID_PLANS].yearEur}` : ""} за година</div>}
+                    {yearly && c.yearPrice && <div className="field-hint">плащате {c.key in PAID_PLANS ? `${PAID_PLANS[c.key as keyof typeof PAID_PLANS].yearEur} €` : ""} за година</div>}
                   </div>
                   <p className="muted">{c.for}</p>
                   <ul>
@@ -193,8 +193,8 @@ export function Plan(props: { info: PlanInfo | null; onRefresh: () => Promise<vo
 
         {plan !== "unlimited" && (
           <p className="muted plan-notes">
-            {TRIAL_LINE} Цените са в евро, без ДДС. Плащате с карта; фактурата идва по имейл. Допълнителен имот: €{CREDIT_PACKS.one.eur}, или 5 за €
-            {CREDIT_PACKS.five.eur}. Имате код за отстъпка? Въведете го на страницата за плащане. Може да спрете по всяко време: планът остава до края на платения
+            {TRIAL_LINE} Цените са в евро, без ДДС. Плащате с карта; фактурата идва по имейл. Допълнителен имот: {CREDIT_PACKS.one.eur} €, или 5 за
+            {CREDIT_PACKS.five.eur} €. Имате код за отстъпка? Въведете го на страницата за плащане. Може да спрете по всяко време: планът остава до края на платения
             период.
             {!b?.enabled && " Плащането с карта се включва скоро."}
             {b?.enabled && !b.canManage && " Само собственикът или администратор може да сменя плана."}
