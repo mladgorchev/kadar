@@ -310,7 +310,7 @@ In order:
 5. ~~**Как да продам апартамента си бързо** (for owners; they pick an agent) → video.~~ Written (out 3 Jan).
 6. **Как да качите видео в обява в imot.bg и alo.bg** (check each site's current steps) → video. Wait for the „video for listing sites“ version below: our normal video breaks alo.bg's rules.
 
-Later: „Имотът не се продава: 7 причини и какво да промените“, „Евро и имоти: как да пишете цената
+Written: „Имотът не се продава: 7 причини и какво да промените“ (out 7 Jan) → video. Later: „Евро и имоти: как да пишете цената
 в обявата“, „Как брокерът да намери първите си клиенти“, „Личен бранд за брокер“, „Как да отдадете
 апартамент под наем“, „Reels и TikTok за имоти: 10 идеи“.
 
